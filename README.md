@@ -2,6 +2,12 @@
 
 A private, single-owner LeetCode tracker built with Next.js, TypeScript and Postgres. Search the NeetCode 150 or paste a LeetCode problem URL, save solution versions and rate each attempt. FSRS schedules reviews by New York calendar day, never earlier than tomorrow.
 
+## Practice for an interview
+
+Solve on LeetCode, then choose **Reveal solution**. Each roadmap problem compares two original C++17 examples. Select either approach to read or copy its code. **Interview pick** is a suggested starting point based on clarity, constraints and efficiency, not a measured acceptance rate. The alternative may be a slower baseline for discussion. Space refers to auxiliary memory unless noted, including recursion and excluding returned results.
+
+References are read-only and separate from your own saved versions. New drafts default to C++. Custom problems outside the roadmap use your own solutions only.
+
 ## Run locally
 
 Use Node.js 24.x and npm. Leave `DATABASE_URL` and Vercel environment variables unset.
@@ -21,6 +27,8 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+With `g++` and libstdc++ installed, `npm test` compiles both examples for every problem and runs the same smoke case against each pair. These cases don't replace the LeetCode judge. Without `g++` the compiler test is skipped. The app never compiles or runs user code.
 
 ## Deploy privately
 

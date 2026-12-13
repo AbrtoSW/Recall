@@ -4,11 +4,16 @@ import graphs from "./graphs";
 import dp from "./dp";
 import greedy from "./greedy";
 
-export type CppExample = {
-  approach: string;
+type Implementation = {
+  name: string;
   time: string;
   space: string;
   code: string;
+};
+
+export type CppExample = Implementation & {
+  approach: string;
+  alternative: Implementation & { tradeoff: string };
 };
 
 // Only the current example crosses the server/client boundary.
