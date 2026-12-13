@@ -14,18 +14,24 @@ public:
         return false;
     }
 };`,
-    alternative: {
-      name: "Sort and compare neighbors",
-      time: "O(n log n)",
-      space: "O(log n)",
-      tradeoff: "A set can stop at the first duplicate without reordering the input. Sort when memory is tight and mutation is allowed.",
+    neetcode: {
+      file: "0217-contains-duplicate.cpp",
+      name: "One-pass hash set",
+      time: "O(n) average",
+      space: "O(n)",
+      comparison: "Both use one hash set. NeetCode checks find before insert; the primary reads the insertion result to avoid a second lookup.",
       code: `class Solution {
 public:
     bool containsDuplicate(vector<int>& nums) {
-        sort(nums.begin(), nums.end());
-        for (int i = 1; i < nums.size(); ++i) {
-            if (nums[i] == nums[i - 1]) return true;
+        unordered_set<int> s;
+
+        for (int i = 0; i < nums.size(); i++) {
+            if (s.find(nums[i]) != s.end()) {
+                return true;
+            }
+            s.insert(nums[i]);
         }
+
         return false;
     }
 };`,
@@ -48,18 +54,31 @@ public:
         return true;
     }
 };`,
-    alternative: {
-      name: "Sort both strings",
-      time: "O(n log n)",
-      space: "O(log n)",
-      tradeoff: "Counting is linear for lowercase letters. Sorting works unchanged for arbitrary bytes and needs no alphabet mapping.",
+    neetcode: {
+      file: "0242-valid-anagram.cpp",
+      name: "Parallel frequency maps",
+      time: "O(n) average",
+      space: "O(1)",
+      comparison: "NeetCode compares two hash maps, which also work for arbitrary bytes. The primary uses one fixed table for the specified lowercase alphabet.",
       code: `class Solution {
 public:
     bool isAnagram(string s, string t) {
         if (s.size() != t.size()) return false;
-        sort(s.begin(), s.end());
-        sort(t.begin(), t.end());
-        return s == t;
+
+        unordered_map<char, int> smap;
+        unordered_map<char, int> tmap;
+
+        for (int i = 0; i < s.size(); i++) {
+            smap[s[i]]++;
+            tmap[t[i]]++;
+        }
+
+        for (auto const& [key, value] : smap) {
+            if (value != tmap[key]) {
+                return false;
+            }
+        }
+        return true;
     }
 };`,
     },
@@ -73,7 +92,7 @@ public:
 public:
     vector<int> twoSum(vector<int>& nums, int target) {
         unordered_map<long long, int> index;
-        for (int i = 0; i < nums.size(); ++i) {
+        for (int i = 0; i < ssize(nums); ++i) {
             long long complement = static_cast<long long>(target) - nums[i];
             auto match = index.find(complement);
             if (match != index.end()) return {match->second, i};
@@ -82,18 +101,24 @@ public:
         return {};
     }
 };`,
-    alternative: {
-      name: "Pairwise scan",
-      time: "O(n²)",
-      space: "O(1)",
-      tradeoff: "Checking every pair uses no extra storage but gets slow on large arrays. The hash map replaces each inner scan with one lookup.",
+    neetcode: {
+      file: "0001-two-sum.cpp",
+      name: "One-pass hash map",
+      time: "O(n) average",
+      space: "O(n)",
+      comparison: "Both look up the complement before inserting. NeetCode preserves the earliest index with insert; the primary stores the latest index and reuses the lookup iterator.",
       code: `class Solution {
 public:
     vector<int> twoSum(vector<int>& nums, int target) {
-        for (int i = 0; i < nums.size(); ++i) {
-            for (int j = i + 1; j < nums.size(); ++j) {
-                if (0LL + nums[i] + nums[j] == target) return {i, j};
+        int n = nums.size();
+        unordered_map<long long, int> mp;
+
+        for (int i = 0; i < n; i++) {
+            long long complement = static_cast<long long>(target) - nums[i];
+            if (mp.find(complement) != mp.end()) {
+                return {mp[complement], i};
             }
+            mp.insert({nums[i], i});
         }
         return {};
     }
@@ -112,7 +137,7 @@ public:
         vector<vector<string>> result;
         for (const string& word : strs) {
             string key = word;
-            sort(key.begin(), key.end());
+            ranges::sort(key);
             auto [it, inserted] = groupIndex.emplace(key, result.size());
             if (inserted) result.emplace_back();
             result[it->second].push_back(word);
@@ -120,34 +145,46 @@ public:
         return result;
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0049-group-anagrams.cpp",
       name: "Letter-frequency keys",
       time: "O(n · k) average",
-      space: "O(g log k)",
-      tradeoff: "Sorted keys are easy to explain and work for any byte alphabet. For long lowercase words, count letters to avoid sorting each word.",
+      space: "O(n · k)",
+      comparison: "NeetCode avoids sorting by counting lowercase letters, then copies the groups into the result. The primary sorts each key but builds the output groups directly.",
       code: `class Solution {
 public:
     vector<vector<string>> groupAnagrams(vector<string>& strs) {
-        unordered_map<string, size_t> groupIndex;
-        vector<vector<string>> result;
-        for (const string& word : strs) {
-            int counts[26] = {};
-            for (char c : word) ++counts[c - 'a'];
-            string key;
-            for (int count : counts) key += '#' + to_string(count);
+        unordered_map<string, vector<string>> m;
+        for (int i = 0; i < strs.size(); i++) {
+            string key = getKey(strs[i]);
+            m[key].push_back(strs[i]);
+        }
 
-            auto [it, inserted] = groupIndex.emplace(key, result.size());
-            if (inserted) result.emplace_back();
-            result[it->second].push_back(word);
+        vector<vector<string>> result;
+        for (auto it = m.begin(); it != m.end(); it++) {
+            result.push_back(it->second);
         }
         return result;
+    }
+private:
+    string getKey(string str) {
+        vector<int> count(26);
+        for (int j = 0; j < str.size(); j++) {
+            count[str[j] - 'a']++;
+        }
+
+        string key = "";
+        for (int i = 0; i < count.size(); i++) {
+            key.append(to_string(count[i]) + '#');
+        }
+        return key;
     }
 };`,
     },
   },
   "top-k-frequent-elements": {
     name: "Frequency buckets",
-    approach: "Bucket the u distinct numbers by frequency, which cannot exceed n. Read buckets from highest to lowest until k numbers have been collected.",
+    approach: "Bucket each distinct number by frequency, which cannot exceed n. Read buckets from highest to lowest until k numbers have been collected.",
     time: "O(n) average",
     space: "O(n)",
     code: `class Solution {
@@ -162,38 +199,49 @@ public:
         }
 
         vector<int> result;
-        for (int count = nums.size(); count > 0; --count) {
+        for (int count = ssize(nums); count > 0; --count) {
             for (int value : buckets[count]) {
                 result.push_back(value);
-                if (result.size() == k) return result;
+                if (ssize(result) == k) return result;
             }
         }
         return result;
     }
 };`,
-    alternative: {
-      name: "Size-k min-heap",
-      time: "O(n + u log(k + 1)) average",
-      space: "O(u + k)",
-      tradeoff: "Buckets avoid heap maintenance and give linear average time. A heap saves space when the input has many repeats and k is small.",
+    neetcode: {
+      file: "0347-top-k-frequent-elements.cpp",
+      name: "Frequency buckets",
+      time: "O(n) average",
+      space: "O(n)",
+      comparison: "Both bucket by frequency. NeetCode appends a range from each bucket, while the primary adds values individually and returns as soon as it has k.",
       code: `class Solution {
 public:
     vector<int> topKFrequent(vector<int>& nums, int k) {
-        unordered_map<int, int> counts;
-        for (int value : nums) ++counts[value];
+        int n = nums.size();
 
-        using Entry = pair<int, int>;
-        priority_queue<Entry, vector<Entry>, greater<Entry>> best;
-        for (auto [value, count] : counts) {
-            best.emplace(count, value);
-            if (best.size() > k) best.pop();
+        unordered_map<int, int> m;
+        for (int i = 0; i < n; i++) {
+            m[nums[i]]++;
+        }
+
+        vector<vector<int>> buckets(n + 1);
+        for (auto it = m.begin(); it != m.end(); it++) {
+            buckets[it->second].push_back(it->first);
         }
 
         vector<int> result;
-        while (!best.empty()) {
-            result.push_back(best.top().second);
-            best.pop();
+
+        for (int i = n; i >= 0; i--) {
+            if (ssize(result) >= k) {
+                break;
+            }
+            if (!buckets[i].empty()) {
+                int take = min<int>(k - result.size(), buckets[i].size());
+                auto first = buckets[i].begin();
+                result.insert(result.end(), first, first + take);
+            }
         }
+
         return result;
     }
 };`,
@@ -207,7 +255,7 @@ public:
     code: `class Solution {
 public:
     vector<int> productExceptSelf(vector<int>& nums) {
-        int n = nums.size();
+        int n = ssize(nums);
         vector<int> result(n, 1);
         for (int i = 1; i < n; ++i) {
             result[i] = result[i - 1] * nums[i - 1];
@@ -221,25 +269,30 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Separate product arrays",
+    neetcode: {
+      file: "0238-product-of-array-except-self.cpp",
+      name: "Running prefix and suffix",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Two arrays make the left and right products explicit. Reusing the output and one running product removes both allocations.",
+      space: "O(1)",
+      comparison: "Both reuse the output for left products. NeetCode carries a separate prefix variable; the primary reads the previous output entry instead.",
       code: `class Solution {
 public:
     vector<int> productExceptSelf(vector<int>& nums) {
         int n = nums.size();
-        vector<int> left(n, 1), right(n, 1);
-        for (int i = 1; i < n; ++i) {
-            left[i] = left[i - 1] * nums[i - 1];
-        }
-        for (int i = n - 2; i >= 0; --i) {
-            right[i] = right[i + 1] * nums[i + 1];
+        vector<int> result(n, 1);
+
+        int prefix = 1;
+        for (int i = 0; i < n; i++) {
+            result[i] = prefix;
+            prefix = prefix * nums[i];
         }
 
-        vector<int> result(n);
-        for (int i = 0; i < n; ++i) result[i] = left[i] * right[i];
+        int postfix = 1;
+        for (int i = n - 1; i >= 0; i--) {
+            result[i] = result[i] * postfix;
+            postfix = postfix * nums[i];
+        }
+
         return result;
     }
 };`,
@@ -268,24 +321,35 @@ public:
         return true;
     }
 };`,
-    alternative: {
-      name: "Digit bitmasks",
+    neetcode: {
+      file: "0036-valid-sudoku.cpp",
+      name: "Row, column and box tables",
       time: "O(1)",
       space: "O(1)",
-      tradeoff: "Boolean tables show each constraint directly. Bitmasks pack the same state into fewer bytes if you are comfortable with bit operations.",
+      comparison: "Both track the same three constraints. NeetCode marks each table separately, while the primary uses one chained assignment for the same digit.",
       code: `class Solution {
 public:
     bool isValidSudoku(vector<vector<char>>& board) {
-        int rows[9] = {}, cols[9] = {}, boxes[9] = {};
-        for (int row = 0; row < 9; ++row) {
-            for (int col = 0; col < 9; ++col) {
-                if (board[row][col] == '.') continue;
-                int bit = 1 << (board[row][col] - '1');
-                int box = (row / 3) * 3 + col / 3;
-                if ((rows[row] | cols[col] | boxes[box]) & bit) return false;
-                rows[row] |= bit;
-                cols[col] |= bit;
-                boxes[box] |= bit;
+        const int cnt = 9;
+        bool row[cnt][cnt] = {false};
+        bool col[cnt][cnt] = {false};
+        bool sub[cnt][cnt] = {false};
+
+        for (int r = 0; r < cnt; ++r) {
+            for (int c = 0; c < cnt; ++c) {
+                if (board[r][c] == '.')
+                    continue;
+
+                int idx = board[r][c] - '0' - 1;
+                int area = (r / 3) * 3 + (c / 3);
+
+                if (row[r][idx] || col[c][idx] || sub[area][idx]) {
+                    return false;
+                }
+
+                row[r][idx] = true;
+                col[c][idx] = true;
+                sub[area][idx] = true;
             }
         }
         return true;
@@ -325,37 +389,42 @@ public:
         return words;
     }
 };`,
-    alternative: {
-      name: "Escaped delimiters",
+    neetcode: {
+      file: "0271-encode-and-decode-strings.cpp",
+      name: "Decimal length prefixes",
       time: "O(n)",
-      space: "O(1)",
-      tradeoff: "A length prefix lets the decoder jump over each payload. Escaping avoids numeric parsing but requires inspecting every payload byte for special characters.",
+      space: "O(L)",
+      comparison: "Both use length prefixes. NeetCode parses a substring and copies a temporary word of up to L bytes; the primary parses digits in place and constructs each word in the output.",
       code: `class Codec {
 public:
     string encode(vector<string>& strs) {
-        string encoded;
-        for (const string& word : strs) {
-            for (char c : word) {
-                if (c == '/' || c == '|') encoded += '/';
-                encoded += c;
-            }
-            encoded += '|';
+        string result;
+
+        for (const string& str : strs) {
+            result.append(to_string(str.size()));
+            result.push_back('#');
+            result.append(str);
         }
-        return encoded;
+
+        return result;
     }
 
     vector<string> decode(string s) {
-        vector<string> words;
+        vector<string> result;
+
         size_t i = 0;
         while (i < s.size()) {
-            words.emplace_back();
-            while (s[i] != '|') {
-                if (s[i] == '/') ++i;
-                words.back() += s[i++];
+            size_t j = i;
+            while (s[j] != '#') {
+                j++;
             }
-            ++i;
+            size_t length = stoull(s.substr(i, j - i));
+            string str = s.substr(j + 1, length);
+            result.push_back(str);
+            i = j + 1 + length;
         }
-        return words;
+
+        return result;
     }
 };`,
     },
@@ -371,30 +440,32 @@ public:
         unordered_set<long long> values(nums.begin(), nums.end());
         int longest = 0;
         for (long long start : values) {
-            if (values.count(start - 1)) continue;
+            if (values.contains(start - 1)) continue;
             int length = 1;
-            while (values.count(start + length)) ++length;
+            while (values.contains(start + length)) ++length;
             longest = max(longest, length);
         }
         return longest;
     }
 };`,
-    alternative: {
-      name: "Sort and scan runs",
-      time: "O(n log n)",
-      space: "O(log n)",
-      tradeoff: "Sorting saves the set but reorders the array and misses the linear-time target. Use it only if that constraint is relaxed.",
+    neetcode: {
+      file: "0128-longest-consecutive-sequence.cpp",
+      name: "Hash set and run starts",
+      time: "O(n) average",
+      space: "O(n)",
+      comparison: "Both scan only from values with no predecessor. NeetCode nests the scan under a count check; the primary skips non-starts with contains.",
       code: `class Solution {
 public:
     int longestConsecutive(vector<int>& nums) {
-        if (nums.empty()) return 0;
-        sort(nums.begin(), nums.end());
-        int run = 1, longest = 1;
-        for (int i = 1; i < nums.size(); ++i) {
-            if (nums[i] == nums[i - 1]) continue;
-            if (nums[i] == nums[i - 1] + 1LL) ++run;
-            else run = 1;
-            longest = max(longest, run);
+        unordered_set<long long> s(nums.begin(), nums.end());
+        int longest = 0;
+        for (auto n : s) {
+            if (!s.count(n - 1)) {
+                int length = 1;
+                while (s.count(n + length))
+                    ++length;
+                longest = max(longest, length);
+            }
         }
         return longest;
     }
@@ -409,7 +480,7 @@ public:
     code: `class Solution {
 public:
     bool isPalindrome(string s) {
-        int left = 0, right = static_cast<int>(s.size()) - 1;
+        int left = 0, right = ssize(s) - 1;
         while (left < right) {
             unsigned char first = s[left], last = s[right];
             if (!isalnum(first)) {
@@ -425,19 +496,34 @@ public:
         return true;
     }
 };`,
-    alternative: {
-      name: "Normalize then compare",
+    neetcode: {
+      file: "0125-valid-palindrome.cpp",
+      name: "Inward two pointers",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Building a clean string separates filtering from comparison. Two pointers avoid that allocation and can reject a mismatch early.",
+      space: "O(1)",
+      comparison: "Both compare letters and digits in place. NeetCode skips whole runs of punctuation in inner loops; the primary advances one skipped byte per iteration.",
       code: `class Solution {
 public:
     bool isPalindrome(string s) {
-        string clean;
-        for (unsigned char c : s) {
-            if (isalnum(c)) clean += static_cast<char>(tolower(c));
+        int i = 0;
+        int j = static_cast<int>(s.size()) - 1;
+
+        while (i < j) {
+            while (i < j && !isalnum(static_cast<unsigned char>(s[i]))) {
+                i++;
+            }
+            while (i < j && !isalnum(static_cast<unsigned char>(s[j]))) {
+                j--;
+            }
+            unsigned char first = s[i], last = s[j];
+            if (tolower(first) != tolower(last)) {
+                return false;
+            }
+            i++;
+            j--;
         }
-        return equal(clean.begin(), clean.end(), clean.rbegin());
+
+        return true;
     }
 };`,
     },
@@ -450,7 +536,7 @@ public:
     code: `class Solution {
 public:
     vector<int> twoSum(vector<int>& numbers, int target) {
-        int left = 0, right = static_cast<int>(numbers.size()) - 1;
+        int left = 0, right = ssize(numbers) - 1;
         while (left < right) {
             long long sum = static_cast<long long>(numbers[left]) + numbers[right];
             if (sum == target) return {left + 1, right + 1};
@@ -460,23 +546,34 @@ public:
         return {};
     }
 };`,
-    alternative: {
-      name: "Binary search per complement",
-      time: "O(n log n)",
+    neetcode: {
+      file: "0167-two-sum-ii-input-array-is-sorted.cpp",
+      name: "Opposing pointers",
+      time: "O(n)",
       space: "O(1)",
-      tradeoff: "Searching each suffix is a direct way to exploit sorted order. Two pointers avoid restarting the search for each first value.",
+      comparison: "Both narrow the same sorted interval. NeetCode appends the two one-based indices before breaking; the primary returns the pair directly.",
       code: `class Solution {
 public:
     vector<int> twoSum(vector<int>& numbers, int target) {
-        for (int i = 0; i < numbers.size(); ++i) {
-            long long needed = static_cast<long long>(target) - numbers[i];
-            auto match = lower_bound(numbers.begin() + i + 1, numbers.end(), needed);
-            if (match != numbers.end() && *match == needed) {
-                int j = match - numbers.begin();
-                return {i + 1, j + 1};
+        int i = 0;
+        int j = static_cast<int>(numbers.size()) - 1;
+
+        vector<int> result;
+
+        while (i < j) {
+            long long sum = 0LL + numbers[i] + numbers[j];
+            if (sum < target) {
+                i++;
+            } else if (sum > target) {
+                j--;
+            } else {
+                result.push_back(i + 1);
+                result.push_back(j + 1);
+                break;
             }
         }
-        return {};
+
+        return result;
     }
 };`,
     },
@@ -489,9 +586,9 @@ public:
     code: `class Solution {
 public:
     vector<vector<int>> threeSum(vector<int>& nums) {
-        sort(nums.begin(), nums.end());
+        ranges::sort(nums);
         vector<vector<int>> result;
-        int n = nums.size();
+        int n = ssize(nums);
         for (int i = 0; i + 2 < n && nums[i] <= 0; ++i) {
             if (i > 0 && nums[i] == nums[i - 1]) continue;
             int left = i + 1, right = n - 1;
@@ -512,28 +609,58 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Binary search for the third value",
-      time: "O(n² log n)",
+    neetcode: {
+      file: "0015-3sum.cpp",
+      name: "Sort and sweep with two pointers",
+      time: "O(n²)",
       space: "O(log n)",
-      tradeoff: "Fixing two values makes duplicate handling simple. The two-pointer sweep removes a logarithmic factor by advancing both endpoints monotonically.",
+      comparison: "Both sort and sweep. NeetCode compares adjacent values to skip duplicates; the primary saves the matched values and skips every copy of each.",
       code: `class Solution {
 public:
     vector<vector<int>> threeSum(vector<int>& nums) {
-        sort(nums.begin(), nums.end());
         vector<vector<int>> result;
+
         int n = nums.size();
-        for (int i = 0; i + 2 < n; ++i) {
-            if (i > 0 && nums[i] == nums[i - 1]) continue;
-            for (int j = i + 1; j + 1 < n; ++j) {
-                if (j > i + 1 && nums[j] == nums[j - 1]) continue;
-                long long third = 0LL - nums[i] - nums[j];
-                auto it = lower_bound(nums.begin() + j + 1, nums.end(), third);
-                if (it != nums.end() && *it == third) {
-                    result.push_back({nums[i], nums[j], *it});
+        if (n < 3) {
+            return result;
+        }
+
+        sort(nums.begin(), nums.end());
+
+        for (int i = 0; i < n - 2; i++) {
+            if (nums[i] > 0) {
+                break;
+            }
+            if (i > 0 && nums[i - 1] == nums[i]) {
+                continue;
+            }
+
+            int j = i + 1;
+            int k = n - 1;
+
+            while (j < k) {
+                long long sum = 0LL + nums[i] + nums[j] + nums[k];
+
+                if (sum < 0) {
+                    j++;
+                } else if (sum > 0) {
+                    k--;
+                } else {
+                    result.push_back({nums[i], nums[j], nums[k]});
+
+                    while (j < k && nums[j] == nums[j + 1]) {
+                        j++;
+                    }
+                    j++;
+
+                    while (j < k && nums[k - 1] == nums[k]) {
+                        k--;
+                    }
+                    k--;
                 }
             }
         }
+
         return result;
     }
 };`,
@@ -547,7 +674,7 @@ public:
     code: `class Solution {
 public:
     int maxArea(vector<int>& height) {
-        int left = 0, right = static_cast<int>(height.size()) - 1;
+        int left = 0, right = ssize(height) - 1;
         int best = 0;
         while (left < right) {
             int level = min(height[left], height[right]);
@@ -558,22 +685,33 @@ public:
         return best;
     }
 };`,
-    alternative: {
-      name: "All wall pairs",
-      time: "O(n²)",
+    neetcode: {
+      file: "0011-container-with-most-water.cpp",
+      name: "Two pointers on the shorter wall",
+      time: "O(n)",
       space: "O(1)",
-      tradeoff: "Checking all pairs is a useful small-input baseline but too slow at scale. Moving the shorter wall rules out many pairs at once.",
+      comparison: "Both move the shorter wall, choosing the left on ties. NeetCode stores the current area, while the primary names the limiting height instead.",
       code: `class Solution {
 public:
     int maxArea(vector<int>& height) {
-        int best = 0;
-        for (int left = 0; left < height.size(); ++left) {
-            for (int right = left + 1; right < height.size(); ++right) {
-                int level = min(height[left], height[right]);
-                best = max(best, level * (right - left));
+        int i = 0;
+        int j = static_cast<int>(height.size()) - 1;
+
+        int curr = 0;
+        int result = 0;
+
+        while (i < j) {
+            curr = (j - i) * min(height[i], height[j]);
+            result = max(result, curr);
+
+            if (height[i] <= height[j]) {
+                i++;
+            } else {
+                j--;
             }
         }
-        return best;
+
+        return result;
     }
 };`,
     },
@@ -586,7 +724,7 @@ public:
     code: `class Solution {
 public:
     int trap(vector<int>& height) {
-        int left = 0, right = static_cast<int>(height.size()) - 1;
+        int left = 0, right = ssize(height) - 1;
         int leftMax = 0, rightMax = 0, water = 0;
         while (left <= right) {
             leftMax = max(leftMax, height[left]);
@@ -602,30 +740,37 @@ public:
         return water;
     }
 };`,
-    alternative: {
-      name: "Prefix and suffix maxima",
+    neetcode: {
+      file: "0042-trapping-rain-water.cpp",
+      name: "Two pointers with running maxima",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Precomputed walls make the water level at every index explicit. Two pointers compute those levels without storing either array.",
+      space: "O(1)",
+      comparison: "NeetCode seeds both maxima from the endpoints and moves before counting water. The primary starts at zero and counts before moving, so it needs no empty-input guard.",
       code: `class Solution {
 public:
     int trap(vector<int>& height) {
-        int n = height.size();
-        if (n == 0) return 0;
-        vector<int> left(n), right(n);
-        left[0] = height[0];
-        right[n - 1] = height[n - 1];
-        for (int i = 1; i < n; ++i) {
-            left[i] = max(left[i - 1], height[i]);
+        if (height.empty()) return 0;
+        int i = 0;
+        int j = static_cast<int>(height.size()) - 1;
+
+        int maxLeft = height[i];
+        int maxRight = height[j];
+
+        int result = 0;
+
+        while (i < j) {
+            if (maxLeft <= maxRight) {
+                i++;
+                maxLeft = max(maxLeft, height[i]);
+                result += maxLeft - height[i];
+            } else {
+                j--;
+                maxRight = max(maxRight, height[j]);
+                result += maxRight - height[j];
+            }
         }
-        for (int i = n - 2; i >= 0; --i) {
-            right[i] = max(right[i + 1], height[i]);
-        }
-        int water = 0;
-        for (int i = 0; i < n; ++i) {
-            water += min(left[i], right[i]) - height[i];
-        }
-        return water;
+
+        return result;
     }
 };`,
     },
@@ -646,21 +791,24 @@ public:
         return best;
     }
 };`,
-    alternative: {
-      name: "Kadane's algorithm on price changes",
+    neetcode: {
+      file: "0121-best-time-to-buy-and-sell-stock.cpp",
+      name: "Buy and sell pointers",
       time: "O(n)",
       space: "O(1)",
-      tradeoff: "Tracking the minimum directly models buying and selling. Summing consecutive changes is equally fast and useful if the input already contains daily differences.",
+      comparison: "Both track the best purchase so far. NeetCode keeps the buy index, which is useful if asked for dates; the primary needs only the price.",
       code: `class Solution {
 public:
     int maxProfit(vector<int>& prices) {
-        int endingHere = 0, best = 0;
-        for (int i = 1; i < prices.size(); ++i) {
-            int change = prices[i] - prices[i - 1];
-            endingHere = max(0, endingHere + change);
-            best = max(best, endingHere);
+        int maxP = 0, l = 0, r = 0;
+        while (r < prices.size()) {
+            if (prices[r] > prices[l])
+                maxP = max(maxP, prices[r] - prices[l]);
+            else
+                l = r;
+            ++r;
         }
-        return best;
+        return maxP;
     }
 };`,
     },
@@ -675,7 +823,7 @@ public:
     int lengthOfLongestSubstring(string s) {
         int nextStart[256] = {};
         int left = 0, best = 0;
-        for (int right = 0; right < s.size(); ++right) {
+        for (int right = 0; right < ssize(s); ++right) {
             unsigned char current = s[right];
             left = max(left, nextStart[current]);
             nextStart[current] = right + 1;
@@ -684,26 +832,28 @@ public:
         return best;
     }
 };`,
-    alternative: {
-      name: "Frequency-based sliding window",
-      time: "O(n)",
+    neetcode: {
+      file: "0003-longest-substring-without-repeating-characters.cpp",
+      name: "Sliding window with a hash set",
+      time: "O(n) average",
       space: "O(1)",
-      tradeoff: "Last-seen positions skip directly past a duplicate. A count table shrinks one byte at a time but extends naturally to allowing several copies.",
+      comparison: "NeetCode erases bytes from a set until the window is unique. The primary jumps past the duplicate in one step using its last position; both use bounded space for byte strings.",
       code: `class Solution {
 public:
     int lengthOfLongestSubstring(string s) {
-        int counts[256] = {};
-        int left = 0, best = 0;
-        for (int right = 0; right < s.size(); ++right) {
-            unsigned char added = s[right];
-            ++counts[added];
-            while (counts[added] > 1) {
-                unsigned char removed = s[left++];
-                --counts[removed];
+        unordered_set<char> chars;
+        int maxSize = 0;
+        int i = 0, j = 0;
+        while (j < s.size()) {
+            while (chars.find(s[j]) != chars.end()) {
+                chars.erase(s[i]);
+                ++i;
             }
-            best = max(best, right - left + 1);
+            maxSize = max(maxSize, j - i + 1);
+            chars.insert(s[j]);
+            ++j;
         }
-        return best;
+        return maxSize;
     }
 };`,
     },
@@ -718,9 +868,9 @@ public:
     int characterReplacement(string s, int k) {
         array<int, 26> counts{};
         int left = 0, best = 0;
-        for (int right = 0; right < s.size(); ++right) {
+        for (int right = 0; right < ssize(s); ++right) {
             ++counts[s[right] - 'A'];
-            while (right - left + 1 > k + *max_element(counts.begin(), counts.end())) {
+            while (right - left + 1 > k + ranges::max(counts)) {
                 --counts[s[left] - 'A'];
                 ++left;
             }
@@ -729,25 +879,35 @@ public:
         return best;
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0424-longest-repeating-character-replacement.cpp",
       name: "Historical maximum frequency",
       time: "O(n)",
       space: "O(1)",
-      tradeoff: "Exact counts keep every window valid and simplify the proof. A historical maximum avoids rescanning 26 counts: a stale peak can preserve a length but cannot set a new record.",
+      comparison: "NeetCode avoids rescanning the alphabet by keeping a historical peak, so its current window can be invalid. The primary recomputes the maximum to keep every window valid.",
       code: `class Solution {
 public:
     int characterReplacement(string s, int k) {
-        int counts[26] = {};
-        int left = 0, peak = 0, best = 0;
-        for (int right = 0; right < s.size(); ++right) {
-            peak = max(peak, ++counts[s[right] - 'A']);
-            if (right - left + 1 > peak + k) {
-                --counts[s[left] - 'A'];
-                ++left;
+        vector<int> count(26);
+        int maxCount = 0;
+
+        int i = 0;
+        int j = 0;
+
+        int result = 0;
+
+        while (j < s.size()) {
+            count[s[j] - 'A']++;
+            maxCount = max(maxCount, count[s[j] - 'A']);
+            if (j - i + 1 - maxCount > k) {
+                count[s[i] - 'A']--;
+                i++;
             }
-            best = max(best, right - left + 1);
+            result = max(result, j - i + 1);
+            j++;
         }
-        return best;
+
+        return result;
     }
 };`,
     },
@@ -777,24 +937,48 @@ public:
         return false;
     }
 };`,
-    alternative: {
-      name: "Running character deficit",
+    neetcode: {
+      file: "0567-permutation-in-string.cpp",
+      name: "Fixed window with one difference table",
       time: "O(m + n)",
       space: "O(1)",
-      tradeoff: "Comparing 26 counts is easy to verify. Tracking the total missing letters avoids a full comparison per window but requires careful updates around zero.",
+      comparison: "Both slide a fixed-width window. NeetCode checks one difference table for zeros; the primary compares two arrays directly, avoiding a separate helper.",
       code: `class Solution {
 public:
     bool checkInclusion(string s1, string s2) {
-        if (s1.empty()) return true;
-        int need[26] = {};
-        for (char c : s1) ++need[c - 'a'];
-        int width = s1.size(), missing = width;
-        for (int i = 0; i < s2.size(); ++i) {
-            if (need[s2[i] - 'a']-- > 0) --missing;
-            if (i >= width && ++need[s2[i - width] - 'a'] > 0) ++missing;
-            if (missing == 0) return true;
+        int m = s1.size();
+        int n = s2.size();
+        if (m > n) {
+            return false;
         }
+
+        vector<int> count(26);
+        for (int i = 0; i < m; i++) {
+            count[s1[i] - 'a']++;
+            count[s2[i] - 'a']--;
+        }
+        if (isPermutation(count)) {
+            return true;
+        }
+
+        for (int i = m; i < n; i++) {
+            count[s2[i] - 'a']--;
+            count[s2[i - m] - 'a']++;
+            if (isPermutation(count)) {
+                return true;
+            }
+        }
+
         return false;
+    }
+private:
+    bool isPermutation(vector<int>& count) {
+        for (int i = 0; i < 26; i++) {
+            if (count[i] != 0) {
+                return false;
+            }
+        }
+        return true;
     }
 };`,
     },
@@ -811,9 +995,9 @@ public:
         int need[256] = {};
         for (unsigned char c : t) ++need[c];
 
-        int missing = t.size(), left = 0;
+        int missing = ssize(t), left = 0;
         int bestStart = 0, bestLength = INT_MAX;
-        for (int right = 0; right < s.size(); ++right) {
+        for (int right = 0; right < ssize(s); ++right) {
             unsigned char added = s[right];
             if (need[added]-- > 0) --missing;
             while (missing == 0) {
@@ -829,34 +1013,57 @@ public:
         return bestLength == INT_MAX ? "" : s.substr(bestStart, bestLength);
     }
 };`,
-    alternative: {
-      name: "Expand from every start",
-      time: "O(n² + m)",
+    neetcode: {
+      file: "0076-minimum-window-substring.cpp",
+      name: "Sliding window with a deficit map",
+      time: "O(m + n) average",
       space: "O(1)",
-      tradeoff: "Restarting at each of n source positions is a slow baseline after counting m target bytes. The sliding window reuses those counts as both endpoints advance.",
+      comparison: "Both count missing copies. NeetCode uses a hash map and an exclusive right edge, while the primary uses an inclusive edge and a fixed byte table to avoid hashing.",
       code: `class Solution {
 public:
     string minWindow(string s, string t) {
         if (t.empty()) return "";
-        array<int, 256> target{};
-        for (unsigned char c : t) ++target[c];
-        int bestStart = 0, bestLength = INT_MAX;
-        for (int left = 0; left < s.size(); ++left) {
-            auto need = target;
-            int missing = t.size();
-            for (int right = left; right < s.size(); ++right) {
-                unsigned char c = s[right];
-                if (need[c]-- > 0) --missing;
-                if (missing == 0) {
-                    if (right - left + 1 < bestLength) {
-                        bestStart = left;
-                        bestLength = right - left + 1;
-                    }
-                    break;
+        unordered_map<char, int> m;
+        for (int i = 0; i < t.size(); i++) {
+            m[t[i]]++;
+        }
+
+        int i = 0;
+        int j = 0;
+
+        int counter = t.size();
+
+        int minStart = 0;
+        int minLength = INT_MAX;
+
+        while (j < s.size()) {
+            if (m[s[j]] > 0) {
+                counter--;
+            }
+
+            m[s[j]]--;
+
+            j++;
+
+            while (counter == 0) {
+                if (j - i < minLength) {
+                    minStart = i;
+                    minLength = j - i;
                 }
+
+                m[s[i]]++;
+
+                if (m[s[i]] > 0) {
+                    counter++;
+                }
+                i++;
             }
         }
-        return bestLength == INT_MAX ? "" : s.substr(bestStart, bestLength);
+
+        if (minLength != INT_MAX) {
+            return s.substr(minStart, minLength);
+        }
+        return "";
     }
 };`,
     },
@@ -871,7 +1078,7 @@ public:
     vector<int> maxSlidingWindow(vector<int>& nums, int k) {
         deque<int> candidates;
         vector<int> result;
-        for (int i = 0; i < nums.size(); ++i) {
+        for (int i = 0; i < ssize(nums); ++i) {
             if (!candidates.empty() && candidates.front() <= i - k) {
                 candidates.pop_front();
             }
@@ -884,21 +1091,38 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Ordered multiset",
-      time: "O(n log(k + 1))",
+    neetcode: {
+      file: "0239-sliding-window-maximum.cpp",
+      name: "Monotonic deque",
+      time: "O(n)",
       space: "O(k)",
-      tradeoff: "A deque discards dominated candidates in linear total time. A multiset costs more per update but keeps every value available in sorted order.",
+      comparison: "Both maintain a monotonic deque. NeetCode keeps equal values until they expire; the primary drops older ties because the new index lasts longer.",
       code: `class Solution {
 public:
     vector<int> maxSlidingWindow(vector<int>& nums, int k) {
-        multiset<int> window;
+        deque<int> dq;
         vector<int> result;
-        for (int i = 0; i < nums.size(); ++i) {
-            if (i >= k) window.erase(window.find(nums[i - k]));
-            window.insert(nums[i]);
-            if (i >= k - 1) result.push_back(*window.rbegin());
+
+        int i = 0;
+        int j = 0;
+
+        while (j < nums.size()) {
+            while (!dq.empty() && nums[dq.back()] < nums[j]) {
+                dq.pop_back();
+            }
+            dq.push_back(j);
+
+            if (i > dq.front()) {
+                dq.pop_front();
+            }
+
+            if (j + 1 >= k) {
+                result.push_back(nums[dq.front()]);
+                i++;
+            }
+            j++;
         }
+
         return result;
     }
 };`,
@@ -925,22 +1149,39 @@ public:
         return expected.empty();
     }
 };`,
-    alternative: {
-      name: "In-place stack",
+    neetcode: {
+      file: "0020-valid-parentheses.cpp",
+      name: "Opener stack and bracket map",
       time: "O(n)",
-      space: "O(1)",
-      tradeoff: "An explicit stack keeps the input intact. If the string buffer is writable, its processed prefix can hold pending closers without a separate stack.",
+      space: "O(n)",
+      comparison: "NeetCode stacks openers and maps each closer to its match. The primary stacks expected closers directly, removing the need for map lookups.",
       code: `class Solution {
 public:
     bool isValid(string s) {
-        int depth = 0;
-        for (char bracket : s) {
-            if (bracket == '(') s[depth++] = ')';
-            else if (bracket == '[') s[depth++] = ']';
-            else if (bracket == '{') s[depth++] = '}';
-            else if (depth == 0 || s[--depth] != bracket) return false;
+        stack<char> open;
+        unordered_map<char, char> parens = {
+            {')', '('},
+            {']', '['},
+            {'}', '{'},
+        };
+
+        for (const auto& c : s) {
+            if (parens.find(c) != parens.end()) {
+                if (open.empty()) {
+                    return false;
+                }
+
+                if (open.top() != parens[c]) {
+                    return false;
+                }
+
+                open.pop();
+            } else {
+                open.push(c);
+            }
         }
-        return depth == 0;
+
+        return open.empty();
     }
 };`,
     },
@@ -971,33 +1212,44 @@ public:
         return entries.top().second;
     }
 };`,
-    alternative: {
-      name: "Separate minima stack",
+    neetcode: {
+      file: "0155-min-stack.cpp",
+      name: "Stack of minima with counts",
       time: "O(1)",
       space: "O(n)",
-      tradeoff: "Storing pairs keeps push and pop logic simple. A separate stack saves entries when new minima are rare, but equal minima must be recorded too.",
+      comparison: "NeetCode counts repeats of each active minimum in a second stack. The primary stores a minimum at every depth, simplifying pop at the cost of repeating values.",
       code: `class MinStack {
-    stack<int> values;
-    stack<int> minima;
-
 public:
     void push(int val) {
-        values.push(val);
-        if (minima.empty() || val <= minima.top()) minima.push(val);
+        stk.push(val);
+
+        if (minStk.empty() || val < minStk.top().first) {
+            minStk.push({val, 1});
+        } else if (val == minStk.top().first) {
+            minStk.top().second++;
+        }
     }
 
     void pop() {
-        if (values.top() == minima.top()) minima.pop();
-        values.pop();
+        if (stk.top() == minStk.top().first) {
+            minStk.top().second--;
+            if (minStk.top().second == 0) {
+                minStk.pop();
+            }
+        }
+        stk.pop();
     }
 
     int top() {
-        return values.top();
+        return stk.top();
     }
 
     int getMin() {
-        return minima.top();
+        return minStk.top().first;
     }
+private:
+    stack<int> stk;
+    stack<pair<int, int>> minStk;
 };`,
     },
   },
@@ -1027,29 +1279,44 @@ public:
         return values.top();
     }
 };`,
-    alternative: {
-      name: "Recursive reverse parse",
+    neetcode: {
+      file: "0150-evaluate-reverse-polish-notation.cpp",
+      name: "Operand stack",
       time: "O(n)",
       space: "O(n)",
-      tradeoff: "Parsing backward makes the expression tree explicit in the call order. Use the iterative stack for deeply nested expressions to avoid call-stack overflow.",
+      comparison: "Both pop the right operand first. NeetCode recognizes numbers by length or a digit, while the primary checks for the four operators explicitly.",
       code: `class Solution {
-    int parse(const vector<string>& tokens, int& index) {
-        const string& token = tokens[index--];
-        if (token != "+" && token != "-" && token != "*" && token != "/") {
-            return stoi(token);
-        }
-        int right = parse(tokens, index);
-        int left = parse(tokens, index);
-        if (token == "+") return left + right;
-        if (token == "-") return left - right;
-        if (token == "*") return left * right;
-        return left / right;
-    }
-
 public:
     int evalRPN(vector<string>& tokens) {
-        int index = static_cast<int>(tokens.size()) - 1;
-        return parse(tokens, index);
+        stack<int> stk;
+
+        for (int i = 0; i < tokens.size(); i++) {
+            string token = tokens[i];
+
+            if (token.size() > 1 || isdigit(static_cast<unsigned char>(token[0]))) {
+                stk.push(stoi(token));
+                continue;
+            }
+
+            int num2 = stk.top();
+            stk.pop();
+            int num1 = stk.top();
+            stk.pop();
+
+            int result = 0;
+            if (token == "+") {
+                result = num1 + num2;
+            } else if (token == "-") {
+                result = num1 - num2;
+            } else if (token == "*") {
+                result = num1 * num2;
+            } else {
+                result = num1 / num2;
+            }
+            stk.push(result);
+        }
+
+        return stk.top();
     }
 };`,
     },
@@ -1085,38 +1352,31 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Generate and validate all strings",
-      time: "O(n · 4ⁿ)",
-      space: "O(n)",
-      tradeoff: "This slow baseline tests every length-2n string. Backtracking rejects invalid prefixes immediately and avoids exploring all their completions.",
+    neetcode: {
+      file: "0022-generate-parentheses.cpp",
+      name: "Backtracking with copied prefixes",
+      time: "O(n · Cₙ)",
+      space: "O(n²)",
+      comparison: "Both prune invalid prefixes. NeetCode copies the prefix into each recursive call, while the primary backtracks in one string to keep auxiliary space linear.",
       code: `class Solution {
-    bool balanced(const string& path) {
-        int depth = 0;
-        for (char c : path) {
-            depth += c == '(' ? 1 : -1;
-            if (depth < 0) return false;
-        }
-        return depth == 0;
-    }
-
-    void build(string& path, int index, vector<string>& result) {
-        if (index == path.size()) {
-            if (balanced(path)) result.push_back(path);
-            return;
-        }
-        for (char c : {'(', ')'}) {
-            path[index] = c;
-            build(path, index + 1, result);
-        }
-    }
-
 public:
     vector<string> generateParenthesis(int n) {
         vector<string> result;
-        string path(2 * n, '(');
-        build(path, 0, result);
+        generate(n, 0, 0, "", result);
         return result;
+    }
+private:
+    void generate(int n, int open, int close, string str, vector<string>& result) {
+        if (open == n && close == n) {
+            result.push_back(str);
+            return;
+        }
+        if (open < n) {
+            generate(n, open + 1, close, str + '(', result);
+        }
+        if (open > close) {
+            generate(n, open, close + 1, str + ')', result);
+        }
     }
 };`,
     },
@@ -1131,7 +1391,7 @@ public:
     vector<int> dailyTemperatures(vector<int>& temperatures) {
         vector<int> wait(temperatures.size(), 0);
         stack<int> pending;
-        for (int day = 0; day < temperatures.size(); ++day) {
+        for (int day = 0; day < ssize(temperatures); ++day) {
             while (!pending.empty() && temperatures[pending.top()] < temperatures[day]) {
                 int earlier = pending.top();
                 pending.pop();
@@ -1142,28 +1402,35 @@ public:
         return wait;
     }
 };`,
-    alternative: {
-      name: "Backward jumps through answers",
+    neetcode: {
+      file: "0739-daily-temperatures.cpp",
+      name: "Monotonic stack of day and temperature pairs",
       time: "O(n)",
-      space: "O(1)",
-      tradeoff: "The stack makes the linear-time argument straightforward. Scanning backward saves memory by using computed waits as links to skip cooler days.",
+      space: "O(n)",
+      comparison: "Both use a decreasing stack. NeetCode stores day and temperature together; the primary stores only indices and looks temperatures up in the input.",
       code: `class Solution {
 public:
     vector<int> dailyTemperatures(vector<int>& temperatures) {
         int n = temperatures.size();
-        vector<int> wait(n, 0);
-        for (int day = n - 2; day >= 0; --day) {
-            int next = day + 1;
-            while (next < n && temperatures[next] <= temperatures[day]) {
-                if (wait[next] == 0) {
-                    next = n;
-                    break;
-                }
-                next += wait[next];
+
+        stack<pair<int, int>> stk;
+        vector<int> result(n);
+
+        for (int i = 0; i < n; i++) {
+            int currDay = i;
+            int currTemp = temperatures[i];
+
+            while (!stk.empty() && stk.top().second < currTemp) {
+                int prevDay = stk.top().first;
+                stk.pop();
+
+                result[prevDay] = currDay - prevDay;
             }
-            if (next < n) wait[day] = next - day;
+
+            stk.push({currDay, currTemp});
         }
-        return wait;
+
+        return result;
     }
 };`,
     },
@@ -1177,11 +1444,11 @@ public:
 public:
     int carFleet(int target, vector<int>& position, vector<int>& speed) {
         vector<pair<int, double>> cars;
-        for (int i = 0; i < position.size(); ++i) {
+        for (int i = 0; i < ssize(position); ++i) {
             double distance = target - position[i];
             cars.emplace_back(position[i], distance / speed[i]);
         }
-        sort(cars.rbegin(), cars.rend());
+        ranges::sort(cars, greater{});
 
         int fleets = 0;
         double fleetTime = -1;
@@ -1194,29 +1461,36 @@ public:
         return fleets;
     }
 };`,
-    alternative: {
-      name: "Direct position buckets",
-      time: "O(n + target)",
-      space: "O(target)",
-      tradeoff: "Sorting scales with the number of cars, even on sparse roads. If the target distance is small, index arrivals by position to skip sorting.",
+    neetcode: {
+      file: "0853-car-fleet.cpp",
+      name: "Sort and track fleet arrival",
+      time: "O(n log n)",
+      space: "O(n)",
+      comparison: "Both scan from nearest to farthest. NeetCode sorts ascending and iterates backward; the primary sorts descending and uses a forward range loop.",
       code: `class Solution {
 public:
     int carFleet(int target, vector<int>& position, vector<int>& speed) {
-        vector<double> arrival(target, 0);
-        for (int i = 0; i < position.size(); ++i) {
-            double distance = target - position[i];
-            arrival[position[i]] = distance / speed[i];
-        }
+        int n = position.size();
 
-        int fleets = 0;
-        double fleetTime = 0;
-        for (int pos = target - 1; pos >= 0; --pos) {
-            if (arrival[pos] > fleetTime) {
-                ++fleets;
-                fleetTime = arrival[pos];
+        vector<pair<int, double>> cars;
+        for (int i = 0; i < n; i++) {
+            double time = static_cast<double>(target - position[i]) / speed[i];
+            cars.push_back({position[i], time});
+        }
+        sort(cars.begin(), cars.end());
+
+        double maxTime = 0.0;
+        int result = 0;
+
+        for (int i = n - 1; i >= 0; i--) {
+            double time = cars[i].second;
+            if (time > maxTime) {
+                maxTime = time;
+                result++;
             }
         }
-        return fleets;
+
+        return result;
     }
 };`,
     },
@@ -1230,7 +1504,7 @@ public:
 public:
     int largestRectangleArea(vector<int>& heights) {
         stack<pair<int, int>> bars;
-        int n = heights.size(), best = 0;
+        int n = ssize(heights), best = 0;
         for (int i = 0; i <= n; ++i) {
             int height = i == n ? 0 : heights[i];
             int start = i;
@@ -1247,23 +1521,43 @@ public:
         return best;
     }
 };`,
-    alternative: {
-      name: "Running minimum for each interval",
-      time: "O(n²)",
-      space: "O(1)",
-      tradeoff: "Checking every interval is a simple but slow baseline. The stack finds each height's widest span without revisiting all possible endpoints.",
+    neetcode: {
+      file: "0084-largest-rectangle-in-histogram.cpp",
+      name: "Increasing stack with a final drain",
+      time: "O(n)",
+      space: "O(n)",
+      comparison: "NeetCode empties the stack in a second loop. The primary uses a final zero to trigger the same work and avoids pushing equal heights twice.",
       code: `class Solution {
 public:
     int largestRectangleArea(vector<int>& heights) {
-        int best = 0;
-        for (int left = 0; left < heights.size(); ++left) {
-            int shortest = heights[left];
-            for (int right = left; right < heights.size(); ++right) {
-                shortest = min(shortest, heights[right]);
-                best = max(best, shortest * (right - left + 1));
+        stack<pair<int, int>> stk;
+        int result = 0;
+
+        for (int i = 0; i < heights.size(); i++) {
+            int start = i;
+
+            while (!stk.empty() && stk.top().second > heights[i]) {
+                int index = stk.top().first;
+                int width = i - index;
+                int height = stk.top().second;
+                stk.pop();
+
+                result = max(result, height * width);
+                start = index;
             }
+
+            stk.push({start, heights[i]});
         }
-        return best;
+
+        while (!stk.empty()) {
+            int width = heights.size() - stk.top().first;
+            int height = stk.top().second;
+            stk.pop();
+
+            result = max(result, height * width);
+        }
+
+        return result;
     }
 };`,
     },
@@ -1276,9 +1570,9 @@ public:
     code: `class Solution {
 public:
     int search(vector<int>& nums, int target) {
-        int low = 0, high = static_cast<int>(nums.size()) - 1;
+        int low = 0, high = ssize(nums) - 1;
         while (low <= high) {
-            int mid = low + (high - low) / 2;
+            int mid = midpoint(low, high);
             if (nums[mid] == target) return mid;
             if (nums[mid] < target) low = mid + 1;
             else high = mid - 1;
@@ -1286,21 +1580,29 @@ public:
         return -1;
     }
 };`,
-    alternative: {
-      name: "Lower-bound search",
+    neetcode: {
+      file: "0704-binary-search.cpp",
+      name: "Iterative binary search",
       time: "O(log n)",
       space: "O(1)",
-      tradeoff: "Direct search can return on any match. Use a half-open lower bound when the first occurrence or insertion position also matters.",
+      comparison: "Both search an inclusive interval. NeetCode explicitly halves the distance between endpoints; the primary uses midpoint for the same overflow-safe calculation.",
       code: `class Solution {
 public:
     int search(vector<int>& nums, int target) {
-        int low = 0, high = nums.size();
-        while (low < high) {
+        int low = 0;
+        int high = static_cast<int>(nums.size()) - 1;
+
+        while (low <= high) {
             int mid = low + (high - low) / 2;
-            if (nums[mid] < target) low = mid + 1;
-            else high = mid;
+            if (nums[mid] < target) {
+                low = mid + 1;
+            } else if (nums[mid] > target) {
+                high = mid - 1;
+            } else {
+                return mid;
+            }
         }
-        if (low < nums.size() && nums[low] == target) return low;
+
         return -1;
     }
 };`,
@@ -1315,10 +1617,10 @@ public:
 public:
     bool searchMatrix(vector<vector<int>>& matrix, int target) {
         if (matrix.empty() || matrix[0].empty()) return false;
-        int rows = matrix.size(), cols = matrix[0].size();
+        int rows = ssize(matrix), cols = ssize(matrix[0]);
         int low = 0, high = rows * cols - 1;
         while (low <= high) {
-            int mid = low + (high - low) / 2;
+            int mid = midpoint(low, high);
             int value = matrix[mid / cols][mid % cols];
             if (value == target) return true;
             if (value < target) low = mid + 1;
@@ -1327,24 +1629,51 @@ public:
         return false;
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0074-search-a-2d-matrix.cpp",
       name: "Row then column search",
       time: "O(log m + log n)",
       space: "O(1)",
-      tradeoff: "Flattening gives one search loop. Searching row ends first avoids index conversion and makes the row-ordering assumption explicit.",
+      comparison: "NeetCode locates the row first, then searches its columns. The primary uses one binary search with division and remainder; both take logarithmic time.",
       code: `class Solution {
 public:
     bool searchMatrix(vector<vector<int>>& matrix, int target) {
         if (matrix.empty() || matrix[0].empty()) return false;
-        int low = 0, high = matrix.size();
-        while (low < high) {
-            int mid = low + (high - low) / 2;
-            if (matrix[mid].back() < target) low = mid + 1;
-            else high = mid;
+        int lowRow = 0;
+        int highRow = static_cast<int>(matrix.size()) - 1;
+
+        while (lowRow < highRow) {
+            int mid = lowRow + (highRow - lowRow) / 2;
+            if (matrix[mid][0] == target) {
+                return true;
+            }
+            if (matrix[mid][0] < target && target < matrix[mid + 1][0]) {
+                lowRow = mid;
+                break;
+            }
+            if (matrix[mid][0] < target) {
+                lowRow = mid + 1;
+            } else {
+                highRow = mid - 1;
+            }
         }
-        if (low == matrix.size()) return false;
-        const auto& row = matrix[low];
-        return binary_search(row.begin(), row.end(), target);
+
+        int lowCol = 0;
+        int highCol = matrix[0].size() - 1;
+
+        while (lowCol <= highCol) {
+            int mid = lowCol + (highCol - lowCol) / 2;
+            if (matrix[lowRow][mid] == target) {
+                return true;
+            }
+            if (matrix[lowRow][mid] < target) {
+                lowCol = mid + 1;
+            } else {
+                highCol = mid - 1;
+            }
+        }
+
+        return false;
     }
 };`,
     },
@@ -1357,9 +1686,9 @@ public:
     code: `class Solution {
 public:
     int minEatingSpeed(vector<int>& piles, int h) {
-        int low = 1, high = *max_element(piles.begin(), piles.end());
+        int low = 1, high = ranges::max(piles);
         while (low < high) {
-            int speed = low + (high - low) / 2;
+            int speed = midpoint(low, high);
             long long hours = 0;
             for (int pile : piles) {
                 hours += 1 + (pile - 1) / speed;
@@ -1370,24 +1699,40 @@ public:
         return low;
     }
 };`,
-    alternative: {
-      name: "Linear speed scan",
-      time: "O(n · M)",
+    neetcode: {
+      file: "0875-koko-eating-bananas.cpp",
+      name: "Binary search on speed",
+      time: "O(n log M)",
       space: "O(1)",
-      tradeoff: "Testing speeds in order illustrates feasibility but is too slow for large piles. Binary search skips entire ranges because required hours never increase with speed.",
+      comparison: "Both binary search on speed. NeetCode uses floating-point ceil and saves the best feasible speed; the primary rounds with integers and converges directly on the answer.",
       code: `class Solution {
 public:
     int minEatingSpeed(vector<int>& piles, int h) {
-        int largest = *max_element(piles.begin(), piles.end());
-        for (int speed = 1; speed < largest; ++speed) {
-            long long hours = 0;
-            for (int pile : piles) {
-                hours += 1 + (pile - 1) / speed;
-                if (hours > h) break;
-            }
-            if (hours <= h) return speed;
+        int n = piles.size();
+
+        int low = 1;
+        int high = 0;
+        for (int i = 0; i < n; i++) {
+            high = max(high, piles[i]);
         }
-        return largest;
+
+        int result = high;
+
+        while (low <= high) {
+            int k = low + (high - low) / 2;
+            long long hours = 0;
+            for (int i = 0; i < n; i++) {
+                hours += ceil(static_cast<double>(piles[i]) / k);
+            }
+            if (hours <= h) {
+                result = min(result, k);
+                high = k - 1;
+            } else {
+                low = k + 1;
+            }
+        }
+
+        return result;
     }
 };`,
     },
@@ -1400,27 +1745,37 @@ public:
     code: `class Solution {
 public:
     int findMin(vector<int>& nums) {
-        int low = 0, high = static_cast<int>(nums.size()) - 1;
+        int low = 0, high = ssize(nums) - 1;
         while (low < high) {
-            int mid = low + (high - low) / 2;
+            int mid = midpoint(low, high);
             if (nums[mid] > nums[high]) low = mid + 1;
             else high = mid;
         }
         return nums[low];
     }
 };`,
-    alternative: {
-      name: "Scan for the rotation point",
-      time: "O(n)",
+    neetcode: {
+      file: "0153-find-minimum-in-rotated-sorted-array.cpp",
+      name: "Binary search with a running minimum",
+      time: "O(log n)",
       space: "O(1)",
-      tradeoff: "The first drop identifies the minimum but may take a full scan. Use the binary search to satisfy the logarithmic-time requirement.",
+      comparison: "NeetCode compares against the smallest value seen so far and records it separately. The primary compares against the right endpoint to keep the minimum inside the search interval.",
       code: `class Solution {
 public:
     int findMin(vector<int>& nums) {
-        for (int i = 1; i < nums.size(); ++i) {
-            if (nums[i] < nums[i - 1]) return nums[i];
+        int l = 0;
+        int r = static_cast<int>(nums.size()) - 1;
+        int res = nums[0];
+        while (l <= r) {
+            int mid = (r - l) / 2 + l;
+            if (nums[mid] >= res) {
+                l = mid + 1;
+            } else {
+                r = mid - 1;
+            }
+            res = std::min(nums[mid], res);
         }
-        return nums.front();
+        return res;
     }
 };`,
     },
@@ -1433,9 +1788,9 @@ public:
     code: `class Solution {
 public:
     int search(vector<int>& nums, int target) {
-        int low = 0, high = static_cast<int>(nums.size()) - 1;
+        int low = 0, high = ssize(nums) - 1;
         while (low <= high) {
-            int mid = low + (high - low) / 2;
+            int mid = midpoint(low, high);
             if (nums[mid] == target) return mid;
 
             if (nums[low] <= nums[mid]) {
@@ -1449,33 +1804,38 @@ public:
         return -1;
     }
 };`,
-    alternative: {
-      name: "Find the pivot, then search",
+    neetcode: {
+      file: "0033-search-in-rotated-sorted-array.cpp",
+      name: "Binary search by sorted half",
       time: "O(log n)",
       space: "O(1)",
-      tradeoff: "One search needs no separate pivot pass. Finding the pivot first lets you reuse it for many targets on the same array.",
+      comparison: "Both identify the sorted half after checking the midpoint. NeetCode includes the midpoint in its value tests; the primary excludes it because equality was already checked.",
       code: `class Solution {
 public:
     int search(vector<int>& nums, int target) {
-        int n = nums.size();
-        if (n == 0) return -1;
-        int low = 0, high = n - 1;
-        while (low < high) {
-            int mid = low + (high - low) / 2;
-            if (nums[mid] > nums[high]) low = mid + 1;
-            else high = mid;
-        }
+        int low = 0;
+        int high = static_cast<int>(nums.size()) - 1;
 
-        int pivot = low;
-        low = 0;
-        high = n - 1;
         while (low <= high) {
             int mid = low + (high - low) / 2;
-            int index = (pivot + mid) % n;
-            if (nums[index] == target) return index;
-            if (nums[index] < target) low = mid + 1;
-            else high = mid - 1;
+            if (nums[mid] == target) {
+                return mid;
+            }
+            if (nums[low] <= nums[mid]) {
+                if (nums[low] <= target && target <= nums[mid]) {
+                    high = mid - 1;
+                } else {
+                    low = mid + 1;
+                }
+            } else {
+                if (nums[mid] <= target && target <= nums[high]) {
+                    low = mid + 1;
+                } else {
+                    high = mid - 1;
+                }
+            }
         }
+
         return -1;
     }
 };`,
@@ -1499,36 +1859,53 @@ public:
         if (found == history.end()) return "";
         const auto& entries = found->second;
 
-        int low = 0, high = entries.size();
+        int low = 0, high = ssize(entries);
         while (low < high) {
-            int mid = low + (high - low) / 2;
+            int mid = midpoint(low, high);
             if (entries[mid].first <= timestamp) low = mid + 1;
             else high = mid;
         }
         return low == 0 ? "" : entries[low - 1].second;
     }
 };`,
-    alternative: {
-      name: "Ordered timestamp maps",
-      time: "O(log(k + 1)) average per operation",
+    neetcode: {
+      file: "0981-time-based-key-value-store.cpp",
+      name: "Append-only histories and binary search",
+      time: "O(1) amortized set, O(log(k + 1)) get on average",
       space: "O(n)",
-      tradeoff: "Vectors give cheaper appends for increasing timestamps. An ordered map also handles out-of-order writes and timestamp replacements.",
+      comparison: "NeetCode returns on an exact timestamp and otherwise uses the final high index. The primary keeps a reference to the history and finds the first later timestamp without repeated key lookups.",
       code: `class TimeMap {
-    unordered_map<string, map<int, string>> history;
-
 public:
     void set(string key, string value, int timestamp) {
-        history[key][timestamp] = std::move(value);
+        m[key].push_back({timestamp, value});
     }
 
     string get(string key, int timestamp) {
-        auto found = history.find(key);
-        if (found == history.end()) return "";
-        const auto& entries = found->second;
-        auto after = entries.upper_bound(timestamp);
-        if (after == entries.begin()) return "";
-        return prev(after)->second;
+        if (m.find(key) == m.end()) {
+            return "";
+        }
+
+        int low = 0;
+        int high = m[key].size() - 1;
+
+        while (low <= high) {
+            int mid = low + (high - low) / 2;
+            if (m[key][mid].first < timestamp) {
+                low = mid + 1;
+            } else if (m[key][mid].first > timestamp) {
+                high = mid - 1;
+            } else {
+                return m[key][mid].second;
+            }
+        }
+
+        if (high >= 0) {
+            return m[key][high].second;
+        }
+        return "";
     }
+private:
+    unordered_map<string, vector<pair<int, string>>> m;
 };`,
     },
   },
@@ -1541,10 +1918,10 @@ public:
 public:
     double findMedianSortedArrays(vector<int>& a, vector<int>& b) {
         if (a.size() > b.size()) return findMedianSortedArrays(b, a);
-        int m = a.size(), n = b.size();
+        int m = ssize(a), n = ssize(b);
         int low = 0, high = m;
         while (low <= high) {
-            int cutA = low + (high - low) / 2;
+            int cutA = midpoint(low, high);
             int cutB = (m + n + 1) / 2 - cutA;
             int leftA = cutA == 0 ? INT_MIN : a[cutA - 1];
             int leftB = cutB == 0 ? INT_MIN : b[cutB - 1];
@@ -1564,27 +1941,55 @@ public:
         throw invalid_argument("Expected sorted arrays");
     }
 };`,
-    alternative: {
-      name: "Merge up to the middle",
-      time: "O(m + n)",
+    neetcode: {
+      file: "0004-median-of-two-sorted-arrays.cpp",
+      name: "Binary partition of the shorter array",
+      time: "O(log(min(m, n) + 1))",
       space: "O(1)",
-      tradeoff: "A partial merge tracks only the last two values but still takes linear time. Use binary partition to meet the logarithmic-time requirement.",
+      comparison: "Both partition the shorter array. NeetCode checks for a valid partition first and saves the result; the primary handles each misplaced cut first and returns directly when both sides fit.",
       code: `class Solution {
 public:
-    double findMedianSortedArrays(vector<int>& a, vector<int>& b) {
-        int m = a.size(), n = b.size();
-        int i = 0, j = 0;
-        double previous = 0, current = 0;
-        for (int step = 0; step <= (m + n) / 2; ++step) {
-            previous = current;
-            if (j == n || (i < m && a[i] <= b[j])) {
-                current = a[i++];
+    double findMedianSortedArrays(vector<int>& nums1, vector<int>& nums2) {
+        int m = nums1.size();
+        int n = nums2.size();
+
+        if (m > n) {
+            return findMedianSortedArrays(nums2, nums1);
+        }
+
+        int total = m + n;
+
+        int low = 0;
+        int high = m;
+
+        double result = 0.0;
+
+        while (low <= high) {
+            int i = low + (high - low) / 2;
+
+            int j = (total + 1) / 2 - i;
+
+            int left1 = (i > 0) ? nums1[i - 1] : INT_MIN;
+            int right1 = (i < m) ? nums1[i] : INT_MAX;
+            int left2 = (j > 0) ? nums2[j - 1] : INT_MIN;
+            int right2 = (j < n) ? nums2[j] : INT_MAX;
+
+            if (left1 <= right2 && left2 <= right1) {
+                if (total % 2 == 0) {
+                    double lower = max(left1, left2);
+                    result = (lower + min(right1, right2)) / 2.0;
+                } else {
+                    result = max(left1, left2);
+                }
+                break;
+            } else if (left1 > right2) {
+                high = i - 1;
             } else {
-                current = b[j++];
+                low = i + 1;
             }
         }
-        if ((m + n) % 2 == 1) return current;
-        return (previous + current) / 2.0;
+
+        return result;
     }
 };`,
     },
