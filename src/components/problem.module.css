@@ -122,6 +122,58 @@
 .notes { white-space: pre-wrap; margin-top: 18px; line-height: 1.65; }
 .notes h3, .editor label { font-weight: 560; font-size: 13px; }
 .notes h3 { margin-bottom: 5px; color: var(--muted); }
+.switcher {
+  display: flex;
+  gap: 4px;
+  background: #f0f4f2;
+  width: fit-content;
+  border-radius: 10px;
+  padding: 4px;
+  margin-bottom: 20px;
+}
+.switcher button { color: var(--muted); font-size: 13px; }
+.switcher button[aria-pressed=true] {
+  background: white;
+  box-shadow: 0 1px 3px #163b281c;
+  color: #04704d;
+  font-weight: 600;
+}
+.example p { font-size: 14px; color: #33493e; }
+.complexity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 12px 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.complexity b { color: #087553; margin-left: 3px; font-weight: 600; }
+.codeHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 10px 7px 16px;
+  border-radius: 10px 10px 0 0;
+  background: #223832;
+  color: #d4ebe2;
+  font-size: 12px;
+  font-weight: 600;
+}
+.codeHeader button { color: inherit; }
+.codeHeader button:hover { background: #ffffff15; }
+.example pre {
+  background: #152824;
+  border: 0;
+  border-radius: 0 0 10px 10px;
+  color: #e3eeea;
+  max-height: min(460px, 54vh);
+  color-scheme: dark;
+}
+.example [data-token=keyword] { color: #89e9c2; }
+.example [data-token=function], .example [data-token=class-name] { color: #a7cbfa; }
+.example [data-token=comment] { color: #9bb8ae; font-style: italic; }
+.example [data-token=operator], .example [data-token=boolean] { color: #dfb0fc; }
+.example [data-token=number], .example [data-token=string], .example [data-token=char] { color: #ffcd8b; }
 .editor { min-width: 0; margin: 18px 0; display: grid; gap: 14px; }
 .editor input, .editor textarea { margin-top: 6px; font-weight: 400; }
 .editor input { height: 38px; }
@@ -194,6 +246,9 @@
 }
 
 @media (max-width: 600px) {
+  .switcher { width: 100%; }
+  .switcher button { flex: 1; padding-inline: 4px; font-size: 12px; }
+  .switcher svg { display: none; }
   .page h1 { font-size: 28px; }
   .page header { margin-bottom: 20px; gap: 18px; }
   .layout, .main, .history { gap: 14px; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,11 +12,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Detail, Grade, Update } from "@/lib/types";
+import type { CppExample } from "@/lib/cpp";
 import styles from "./problem.module.css";
 
-type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string };
+const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
+  loading: () => <p role="status">Loading C++ example…</p>,
+});
+
+type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample };
 type Draft = NonNullable<Update["solution"]>;
-const emptyDraft: Draft = { code: "", language: "", notes: "" };
+const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
 const grades = [
   { grade: 1, label: "Again", hint: "Forgot or needed help" },
   { grade: 2, label: "Hard", hint: "Solved alone with effort" },
@@ -47,7 +53,7 @@ function Editor({ draft, change, disabled }: {
     <fieldset disabled={disabled} className={styles.editor}>
       <label>
         Language
-        <Input placeholder="e.g. Python" value={draft.language}
+        <Input placeholder="e.g. C++" value={draft.language}
           onChange={e => change({ ...draft, language: e.target.value })} />
       </label>
       <label>
@@ -116,11 +122,12 @@ export function ProblemView(props: Props) {
   return <Attempt key={`${props.problem.slug}:${props.review}`} {...props} />;
 }
 
-function Attempt({ problem, nextSlug, review, today }: Props) {
+function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const router = useRouter();
   const solutionPanel = useRef<HTMLElement>(null);
   const [data, setData] = useState(problem);
   const [revealed, setRevealed] = useState(!review && problem.solutions.length > 0);
+  const [showExample, setShowExample] = useState(review || !problem.solutions.length);
   const [selected, setSelected] = useState<string | null>(problem.bestId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
@@ -129,11 +136,18 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
   const [error, setError] = useState<{ rating: boolean; message: string; stale?: boolean } | null>(null);
   const { slug, title, difficulty, topic, due, solutions, previews, bestId, revision } = data;
   const solution = solutions.find(s => s.id === selected) ?? solutions[0];
+  const reference = showExample ? example : undefined;
   const pinned = solution && solution.id === bestId;
   const base = editing ? solution : emptyDraft;
   const changed = draft && (draft.code !== base.code || draft.language !== base.language || draft.notes !== base.notes);
   const saveDraft = changed && (draft.code.trim() || draft.notes.trim()) ? draft : undefined;
   const busy = pending !== null;
+
+  function newSolution() {
+    setShowExample(false);
+    setEditing(false);
+    setDraft(emptyDraft);
+  }
 
   async function save(update: Omit<Update, "revision">) {
     if (busy) return;
@@ -153,7 +167,10 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
       }
       if (!response.ok) throw new Error();
       setData(result);
-      if (update.solution) setSelected(result.solutions[0].id);
+      if (update.solution) {
+        setSelected(result.solutions[0].id);
+        setShowExample(false);
+      }
       if (update.grade) setRated(update.grade);
       setDraft(null);
       router.refresh();
@@ -203,11 +220,11 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
         <section className={`${styles.panel} ${styles.intro}`}>
           <div className={styles.symbol}><CodeXml size={31} strokeWidth={1.8} /></div>
           <h2>Solve from memory</h2>
-          <p>Try the problem on LeetCode, then come back to {solutions.length ? "compare solutions" : "save your solution"} and rate your attempt.</p>
+          <p>Try the problem on LeetCode, then come back to {example ? "compare with a C++ example" : solutions.length ? "compare solutions" : "save your solution"} and rate your attempt.</p>
           <div className={styles.actions}>
             {openProblem}
             <Button variant="outline" className={styles.action} onClick={() => setRevealed(true)}>
-              <Eye /> {solutions.length ? "Reveal solution" : "Reveal & rate"}
+              <Eye /> {example || solutions.length ? "Reveal solution" : "Reveal & rate"}
             </Button>
           </div>
         </section>
@@ -215,6 +232,16 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
         <div className={styles.layout}>
           <div className={styles.main}>
             <section className={styles.panel} ref={solutionPanel} tabIndex={-1} aria-label="Solution">
+              {example && <div className={styles.switcher} role="group" aria-label="Solution view">
+                <Button variant="ghost" aria-pressed={!!reference} onClick={() => setShowExample(true)}>
+                  <CodeXml /> C++ example
+                </Button>
+                <Button variant="ghost" aria-pressed={!reference}
+                  onClick={() => !solution && !draft ? newSolution() : setShowExample(false)}>
+                  <FileCode2 /> {draft ? "My draft" : solution ? "My solution" : "Add solution"}
+                </Button>
+              </div>}
+              {reference ? <CppReference example={reference} /> : <>
               <div className={styles.row}>
                 <h2><FileCode2 /> {draft ? (editing ? "Edit solution" : "New solution") : "Solution"}</h2>
                 {!draft && (
@@ -225,10 +252,9 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
                         setDraft({ code: solution.code, language: solution.language, notes: solution.notes });
                       }}><Pencil /> Edit</Button>
                     )}
-                    <Button variant="outline" disabled={busy} onClick={() => {
-                      setEditing(false);
-                      setDraft(emptyDraft);
-                    }}><Plus /> {solution ? "New" : "Add solution"}</Button>
+                    <Button variant="outline" disabled={busy} onClick={newSolution}>
+                      <Plus /> {solution ? "New" : "Add solution"}
+                    </Button>
                   </div>
                 )}
               </div>
@@ -238,7 +264,10 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
                   <div className={styles.row}>
                     <p>Saving a version won’t change your schedule.</p>
                     <div className={styles.actions}>
-                      <Button variant="ghost" disabled={busy} onClick={() => setDraft(null)}>Cancel</Button>
+                      <Button variant="ghost" disabled={busy} onClick={() => {
+                        setDraft(null);
+                        if (!solution) setShowExample(true);
+                      }}>Cancel</Button>
                       <Button disabled={busy || !saveDraft} onClick={() => save({ solution: saveDraft })}>
                         {pending === "save" ? "Saving…" : "Save version"}
                       </Button>
@@ -259,6 +288,7 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
                   {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
                 </>
               ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
+              </>}
               {!error?.rating && alert}
             </section>
 
@@ -283,7 +313,7 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
                   <div className={styles.ratings}>
                     {grades.map(({ grade, label, hint }) => (
                       <Button variant="outline" key={grade} disabled={busy || !!(changed && !saveDraft)}
-                        onClick={() => save(saveDraft ? { grade, solution: saveDraft } : { grade, solutionId: solution?.id })}>
+                        onClick={() => save(saveDraft ? { grade, solution: saveDraft } : { grade, solutionId: reference ? undefined : solution?.id })}>
                         <strong className={styles.grade} data-grade={grade}>{label}</strong>
                         <span>{hint}</span>
                         <time dateTime={previews[grade]}>
@@ -299,7 +329,8 @@ function Attempt({ problem, nextSlug, review, today }: Props) {
               )}
             </section>
           </div>
-          <HistoryPanel problem={data} selected={solution?.id} disabled={busy || !!draft} choose={id => {
+          <HistoryPanel problem={data} selected={reference ? undefined : solution?.id} disabled={busy || !!draft} choose={id => {
+            setShowExample(false);
             setSelected(id);
             solutionPanel.current?.focus({ preventScroll: true });
             solutionPanel.current?.scrollIntoView({ block: "nearest" });

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ProblemView } from "@/components/problem";
 import { session } from "@/lib/session";
 import { catalog, dueQueue } from "@/lib/catalog";
+import { cppExample } from "@/lib/cpp";
 import { metadata } from "@/lib/request";
 import { detail } from "@/db";
 
@@ -18,5 +19,5 @@ export default async function ProblemPage({ params, searchParams }: PageProps<"/
   const review = query.review === "1";
   const next = dueQueue(data).find(p => p.slug !== slug);
   return <ProblemView key={`${slug}-${review}`} today={data.today} problem={await detail(problem.data)}
-    nextSlug={next?.slug ?? null} review={review} />;
+    nextSlug={next?.slug ?? null} review={review} example={cppExample(slug)} />;
 }
