@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronRight, CodeXml, Download, LogOut, Map, Plus, Search } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, CodeXml, Download, LogOut, Map as MapIcon, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -91,7 +91,7 @@ function Finder({ initial, problems, close }: { initial: string; problems: Probl
 
 const links = [
   ["/", "Today", CalendarDays],
-  ["/roadmap", "Roadmap", Map],
+  ["/roadmap", "Roadmap", MapIcon],
   ["/solutions", "Solutions", CodeXml],
 ] as const;
 
