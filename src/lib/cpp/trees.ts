@@ -17,19 +17,28 @@ public:
         return previous;
     }
 };`,
-    alternative: {
-      name: "Recursive reversal",
+    neetcode: {
+      file: "0206-reverse-linked-list.cpp",
+      name: "Iterative reversal",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Reversing the suffix first gives a short recurrence. Prefer iteration on long lists to avoid one stack frame per node.",
+      space: "O(1)",
+      comparison: "Both reverse links in place. NeetCode returns early for empty and single-node lists, while the primary loop handles both without a special case.",
       code: `class Solution {
 public:
     ListNode* reverseList(ListNode* head) {
-        if (!head || !head->next) return head;
-        ListNode* result = reverseList(head->next);
-        head->next->next = head;
-        head->next = nullptr;
-        return result;
+        if (head == nullptr || head->next == nullptr)
+            return head;
+
+        ListNode* prev = nullptr;
+        ListNode* curr = head;
+
+        while (curr != nullptr) {
+            ListNode* temp = curr->next;
+            curr->next = prev;
+            prev = curr;
+            curr = temp;
+        }
+        return prev;
     }
 };`,
     },
@@ -58,19 +67,46 @@ public:
         return dummy.next;
     }
 };`,
-    alternative: {
-      name: "Recursive merge",
+    neetcode: {
+      file: "0021-merge-two-sorted-lists.cpp",
+      name: "Two-pointer merge",
       time: "O(m + n)",
-      space: "O(m + n)",
-      tradeoff: "Recursion expresses the choice of the next head directly. The iterative merge avoids stack growth when the two lists interleave.",
+      space: "O(1)",
+      comparison: "Both merge behind a dummy node and take from the first list on ties. NeetCode handles empty lists up front; the primary uses its final splice for those cases too.",
       code: `class Solution {
 public:
-    ListNode* mergeTwoLists(ListNode* first, ListNode* second) {
-        if (!first) return second;
-        if (!second) return first;
-        if (second->val < first->val) swap(first, second);
-        first->next = mergeTwoLists(first->next, second);
-        return first;
+    ListNode* mergeTwoLists(ListNode* list1, ListNode* list2) {
+        if (list1 == nullptr && list2 == nullptr) {
+            return nullptr;
+        }
+        if (list1 == nullptr) {
+            return list2;
+        }
+        if (list2 == nullptr) {
+            return list1;
+        }
+
+        ListNode sentinel(0);
+        ListNode* dummy = &sentinel;
+        ListNode* curr = dummy;
+        while (list1 != nullptr && list2 != nullptr) {
+            if (list1->val <= list2->val) {
+                curr->next = list1;
+                list1 = list1->next;
+            } else {
+                curr->next = list2;
+                list2 = list2->next;
+            }
+            curr = curr->next;
+        }
+
+        if (list1 == nullptr) {
+            curr->next = list2;
+        } else {
+            curr->next = list1;
+        }
+
+        return dummy->next;
     }
 };`,
     },
@@ -112,31 +148,64 @@ public:
         }
     }
 };`,
-    alternative: {
-      name: "Deque of node pointers",
+    neetcode: {
+      file: "0143-reorder-list.cpp",
+      name: "Split, reverse and weave",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "A deque makes alternating ends straightforward. Use the in-place weave when extra storage is restricted.",
+      space: "O(1)",
+      comparison: "Both split, reverse and weave. NeetCode puts the odd middle node in the second half and stops when the first runs out; the primary keeps it in the first half.",
       code: `class Solution {
 public:
     void reorderList(ListNode* head) {
-        if (!head) return;
-        deque<ListNode*> remaining;
-        for (ListNode* node = head->next; node; node = node->next) {
-            remaining.push_back(node);
+        if (!head || !head->next) {
+            return;
         }
-        ListNode* tail = head;
-        while (!remaining.empty()) {
-            tail->next = remaining.back();
-            remaining.pop_back();
-            tail = tail->next;
-            if (!remaining.empty()) {
-                tail->next = remaining.front();
-                remaining.pop_front();
-                tail = tail->next;
+
+        ListNode* prev = nullptr;
+        ListNode* slow = head;
+        ListNode* fast = head;
+
+        while (fast != nullptr && fast->next != nullptr) {
+            prev = slow;
+            slow = slow->next;
+            fast = fast->next->next;
+        }
+
+        prev->next = nullptr;
+
+        ListNode* l1 = head;
+        ListNode* l2 = reverse(slow);
+
+        merge(l1, l2);
+    }
+private:
+    ListNode* reverse(ListNode* head) {
+        ListNode* prev = nullptr;
+        ListNode* curr = head;
+
+        while (curr != nullptr) {
+            ListNode* next = curr->next;
+            curr->next = prev;
+            prev = curr;
+            curr = next;
+        }
+
+        return prev;
+    }
+    void merge(ListNode* l1, ListNode* l2) {
+        while (l1 != nullptr) {
+            ListNode* p1 = l1->next;
+            ListNode* p2 = l2->next;
+
+            l1->next = l2;
+            if (p1 == nullptr) {
+                break;
             }
+            l2->next = p1;
+
+            l1 = p1;
+            l2 = p2;
         }
-        tail->next = nullptr;
     }
 };`,
     },
@@ -164,24 +233,38 @@ public:
         return dummy.next;
     }
 };`,
-    alternative: {
-      name: "Two-pass length count",
+    neetcode: {
+      file: "0019-remove-nth-node-from-end-of-list.cpp",
+      name: "Fixed-gap pointers",
       time: "O(L)",
       space: "O(1)",
-      tradeoff: "Counting first makes the removal index explicit. The fixed gap solves the one-pass follow-up without a second traversal from the head.",
+      comparison: "Both keep a gap of n nodes. NeetCode handles head removal separately, while the primary dummy node makes every removal the same splice.",
       code: `class Solution {
 public:
     ListNode* removeNthFromEnd(ListNode* head, int n) {
-        int length = 0;
-        for (ListNode* node = head; node; node = node->next) ++length;
-        ListNode dummy(0);
-        dummy.next = head;
-        ListNode* before = &dummy;
-        for (int i = 0; i < length - n; ++i) {
-            before = before->next;
+        if (!head || !head->next) {
+            return nullptr;
         }
-        before->next = before->next->next;
-        return dummy.next;
+
+        ListNode* slow = head;
+        ListNode* fast = head;
+
+        while (n > 0) {
+            fast = fast->next;
+            n--;
+        }
+
+        if (fast == nullptr) {
+            return head->next;
+        }
+
+        while (fast->next != nullptr) {
+            slow = slow->next;
+            fast = fast->next;
+        }
+
+        slow->next = slow->next->next;
+        return head;
     }
 };`,
     },
@@ -207,31 +290,30 @@ public:
         return copies[head];
     }
 };`,
-    alternative: {
-      name: "Interleaved copies",
-      time: "O(n)",
-      space: "O(1)",
-      tradeoff: "Insert each copy after its original to save the map, then restore the list. Prefer the map if the input cannot be modified even temporarily.",
+    neetcode: {
+      file: "0138-copy-list-with-random-pointer.cpp",
+      name: "Original-to-copy hash map",
+      time: "O(n) average",
+      space: "O(n)",
+      comparison: "Both use two passes and a hash map. The primary maps null explicitly; NeetCode relies on operator[] inserting a null pointer for a missing key.",
       code: `class Solution {
 public:
     Node* copyRandomList(Node* head) {
-        if (!head) return nullptr;
-        for (Node* node = head; node; node = node->next->next) {
-            Node* copy = new Node(node->val);
-            copy->next = node->next;
-            node->next = copy;
-        }
-        for (Node* node = head; node; node = node->next->next) {
-            node->next->random = node->random ? node->random->next : nullptr;
+        unordered_map<Node*, Node*> nodes;
+        Node* curr = head;
+
+        while (curr != nullptr) {
+            nodes[curr] = new Node(curr->val);
+            curr = curr->next;
         }
 
-        Node* result = head->next;
-        for (Node* node = head; node; node = node->next) {
-            Node* copy = node->next;
-            node->next = copy->next;
-            copy->next = node->next ? node->next->next : nullptr;
+        curr = head;
+        while (curr != nullptr) {
+            nodes[curr]->next = nodes[curr->next];
+            nodes[curr]->random = nodes[curr->random];
+            curr = curr->next;
         }
-        return result;
+        return nodes[head];
     }
 };`,
     },
@@ -264,24 +346,44 @@ public:
         return dummy.next;
     }
 };`,
-    alternative: {
-      name: "Recursive carry propagation",
+    neetcode: {
+      file: "0002-add-two-numbers.cpp",
+      name: "Iterative digit addition",
       time: "O(max(m, n))",
-      space: "O(max(m, n))",
-      tradeoff: "Recursion builds the result one digit per call. Iteration keeps the same carry logic without the extra call stack.",
+      space: "O(1)",
+      comparison: "Both add digits with a carry. NeetCode appends a final 1 separately, while the primary keeps looping until the carry is zero.",
       code: `class Solution {
-    ListNode* add(ListNode* first, ListNode* second, int carry) {
-        if (!first && !second && !carry) return nullptr;
-        int sum = carry + (first ? first->val : 0) + (second ? second->val : 0);
-        ListNode* digit = new ListNode(sum % 10);
-        digit->next = add(first ? first->next : nullptr,
-                          second ? second->next : nullptr, sum / 10);
-        return digit;
-    }
-
 public:
-    ListNode* addTwoNumbers(ListNode* first, ListNode* second) {
-        return add(first, second, 0);
+    ListNode* addTwoNumbers(ListNode* l1, ListNode* l2) {
+        ListNode sentinel(0);
+        ListNode* dummy = &sentinel;
+
+        ListNode* curr = dummy;
+        int carry = 0;
+
+        while (l1 != nullptr || l2 != nullptr) {
+            int val1 = (l1 != nullptr) ? l1->val : 0;
+            int val2 = (l2 != nullptr) ? l2->val : 0;
+
+            int sum = val1 + val2 + carry;
+            carry = sum / 10;
+
+            curr->next = new ListNode(sum % 10);
+            curr = curr->next;
+
+            if (l1 != nullptr) {
+                l1 = l1->next;
+            }
+            if (l2 != nullptr) {
+                l2 = l2->next;
+            }
+        }
+
+        if (carry == 1) {
+            curr->next = new ListNode(1);
+        }
+
+        return dummy->next;
     }
 };`,
     },
@@ -304,19 +406,30 @@ public:
         return false;
     }
 };`,
-    alternative: {
-      name: "Visited-node hash set",
-      time: "O(n) average",
-      space: "O(n)",
-      tradeoff: "Storing addresses makes a repeat easy to spot and identifies the cycle entrance immediately. For a yes-or-no answer, Floyd's algorithm avoids the set.",
+    neetcode: {
+      file: "0141-linked-list-cycle.cpp",
+      name: "Floyd's cycle detection",
+      time: "O(n)",
+      space: "O(1)",
+      comparison: "Both use Floyd's pointers. NeetCode checks for two successors before advancing, while the primary lets the fast pointer land on null and checks it on the next iteration.",
       code: `class Solution {
 public:
     bool hasCycle(ListNode* head) {
-        unordered_set<ListNode*> visited;
-        while (head) {
-            if (!visited.insert(head).second) return true;
-            head = head->next;
+        if (head == nullptr) {
+            return false;
         }
+
+        ListNode* slow = head;
+        ListNode* fast = head;
+
+        while (fast->next != nullptr && fast->next->next != nullptr) {
+            slow = slow->next;
+            fast = fast->next->next;
+            if (slow == fast) {
+                return true;
+            }
+        }
+
         return false;
     }
 };`,
@@ -345,26 +458,29 @@ public:
         return slow;
     }
 };`,
-    alternative: {
-      name: "Binary search on values",
-      time: "O(n log n)",
+    neetcode: {
+      file: "0287-find-the-duplicate-number.cpp",
+      name: "Floyd's cycle entrance",
+      time: "O(n)",
       space: "O(1)",
-      tradeoff: "More than mid values at or below mid forces the duplicate into that range. This counting argument is simple, but Floyd's method avoids repeated full scans.",
+      comparison: "Both find the same cycle entrance. NeetCode takes the first steps during initialization; the primary uses a do-while loop so both pointers visibly start at zero.",
       code: `class Solution {
 public:
     int findDuplicate(vector<int>& nums) {
-        int low = 1;
-        int high = nums.size() - 1;
-        while (low < high) {
-            int mid = low + (high - low) / 2;
-            int count = 0;
-            for (int value : nums) {
-                if (value <= mid) ++count;
-            }
-            if (count > mid) high = mid;
-            else low = mid + 1;
+        int slow = nums[0];
+        int fast = nums[nums[0]];
+
+        while (slow != fast) {
+            slow = nums[slow];
+            fast = nums[nums[fast]];
         }
-        return low;
+
+        slow = 0;
+        while (slow != fast) {
+            slow = nums[slow];
+            fast = nums[fast];
+        }
+        return slow;
     }
 };`,
     },
@@ -391,8 +507,7 @@ public:
     }
 
     void put(int key, int value) {
-        auto found = positions.find(key);
-        if (found != positions.end()) {
+        if (auto found = positions.find(key); found != positions.end()) {
             found->second->second = value;
             entries.splice(entries.begin(), entries, found->second);
             return;
@@ -405,40 +520,76 @@ public:
         }
     }
 };`,
-    alternative: {
-      name: "Direct-address recency list",
-      time: "O(1) per operation",
-      space: "O(U + c)",
-      tradeoff: "A table of U = 10,001 possible keys guarantees constant-time access after O(U) setup. The hash map scales with capacity c instead of the entire key range.",
+    neetcode: {
+      file: "0146-lru-cache.cpp",
+      name: "Hash map and sentinel nodes",
+      time: "O(1) average",
+      space: "O(c)",
+      comparison: "Both combine hashing with a doubly linked list. The primary uses list::splice to move entries; NeetCode wires sentinel nodes by hand, useful when asked to implement the list too.",
       code: `class LRUCache {
-    using Entries = list<pair<int, int>>;
-    size_t capacity;
-    Entries entries;
-    vector<Entries::iterator> slots;
+    struct Node {
+        int k, val;
+        Node* prev = nullptr;
+        Node* next = nullptr;
+        Node(int key, int value) : k(key), val(value) {}
+    };
 
 public:
-    LRUCache(int capacity) : capacity(capacity), slots(10001, entries.end()) {}
+    LRUCache(int capacity) {
+        cap = capacity;
+
+        left = make_unique<Node>(0, 0);
+        right = make_unique<Node>(0, 0);
+
+        left->next = right.get();
+        right->prev = left.get();
+    }
 
     int get(int key) {
-        auto entry = slots[key];
-        if (entry == entries.end()) return -1;
-        entries.splice(entries.begin(), entries, entry);
-        return entry->second;
+        if (cache.find(key) != cache.end()) {
+            remove(cache[key].get());
+            insert(cache[key].get());
+            return cache[key]->val;
+        }
+        return -1;
     }
 
     void put(int key, int value) {
-        auto entry = slots[key];
-        if (entry != entries.end()) {
-            entry->second = value;
-            entries.splice(entries.begin(), entries, entry);
-            return;
+        if (cache.find(key) != cache.end()) {
+            remove(cache[key].get());
         }
-        entries.emplace_front(key, value);
-        slots[key] = entries.begin();
-        if (entries.size() > capacity) {
-            slots[entries.back().first] = entries.end();
-            entries.pop_back();
+        cache[key] = make_unique<Node>(key, value);
+        insert(cache[key].get());
+
+        if (cache.size() > cap) {
+            Node* lru = left->next;
+            remove(lru);
+            cache.erase(lru->k);
         }
+    }
+private:
+    size_t cap;
+    unordered_map<int, unique_ptr<Node>> cache;
+    unique_ptr<Node> left;
+    unique_ptr<Node> right;
+
+    void remove(Node* node) {
+        Node* prev = node->prev;
+        Node* next = node->next;
+
+        prev->next = next;
+        next->prev = prev;
+    }
+
+    void insert(Node* node) {
+        Node* prev = right->prev;
+        Node* next = right.get();
+
+        prev->next = node;
+        next->prev = node;
+
+        node->prev = prev;
+        node->next = next;
     }
 };`,
     },
@@ -471,34 +622,69 @@ public:
         return dummy.next;
     }
 };`,
-    alternative: {
-      name: "Pairwise merge rounds",
+    neetcode: {
+      file: "0023-merge-k-sorted-lists.cpp",
+      name: "Pairwise divide and conquer",
       time: "O(k + n log(k + 1))",
       space: "O(1)",
-      tradeoff: "Pairwise rounds reuse the input vector as workspace. Prefer the heap to preserve the head slots or emit the smallest node before completing a merge round.",
+      comparison: "NeetCode merges opposite ends of the active list range in rounds, reusing the vector as workspace. The primary heap can emit nodes immediately but holds up to k candidates.",
       code: `class Solution {
-    ListNode* merge(ListNode* first, ListNode* second) {
-        ListNode dummy(0);
-        ListNode* tail = &dummy;
-        while (first && second) {
-            if (second->val < first->val) swap(first, second);
-            tail->next = first;
-            tail = first;
-            first = first->next;
-        }
-        tail->next = first ? first : second;
-        return dummy.next;
-    }
-
 public:
     ListNode* mergeKLists(vector<ListNode*>& lists) {
-        int k = lists.size();
-        for (int step = 1; step < k; step *= 2) {
-            for (int i = 0; i + step < k; i += 2 * step) {
-                lists[i] = merge(lists[i], lists[i + step]);
-            }
+        int n = lists.size();
+        if (n == 0) {
+            return nullptr;
         }
-        return k ? lists[0] : nullptr;
+
+        while (n > 1) {
+            for (int i = 0; i < n / 2; i++) {
+                lists[i] = mergeTwoLists(lists[i], lists[n - i - 1]);
+            }
+            n = (n + 1) / 2;
+        }
+
+        return lists.front();
+    }
+private:
+    ListNode* mergeTwoLists(ListNode* list1, ListNode* list2) {
+        if (list1 == nullptr && list2 == nullptr) {
+            return nullptr;
+        }
+        if (list1 == nullptr) {
+            return list2;
+        }
+        if (list2 == nullptr) {
+            return list1;
+        }
+
+        ListNode* head = nullptr;
+        if (list1->val <= list2->val) {
+            head = list1;
+            list1 = list1->next;
+        } else {
+            head = list2;
+            list2 = list2->next;
+        }
+        ListNode* curr = head;
+
+        while (list1 != nullptr && list2 != nullptr) {
+            if (list1->val <= list2->val) {
+                curr->next = list1;
+                list1 = list1->next;
+            } else {
+                curr->next = list2;
+                list2 = list2->next;
+            }
+            curr = curr->next;
+        }
+
+        if (list1 == nullptr) {
+            curr->next = list2;
+        } else {
+            curr->next = list1;
+        }
+
+        return head;
     }
 };`,
     },
@@ -537,27 +723,38 @@ public:
         return dummy.next;
     }
 };`,
-    alternative: {
-      name: "Recursive group reversal",
+    neetcode: {
+      file: "0025-reverse-nodes-in-k-group.cpp",
+      name: "Group reversal by front insertion",
       time: "O(n)",
-      space: "O(n / k)",
-      tradeoff: "Reversing the suffix first simplifies reconnecting each group. Prefer iteration for the constant-space follow-up, especially when k is small.",
+      space: "O(1)",
+      comparison: "Both reverse complete groups in place. NeetCode repeatedly moves the next node to the front, while the primary reverses each link toward the next group.",
       code: `class Solution {
 public:
     ListNode* reverseKGroup(ListNode* head, int k) {
-        ListNode* after = head;
-        for (int i = 0; i < k; ++i) {
-            if (!after) return head;
-            after = after->next;
+        ListNode sentinel(0);
+        ListNode* dummy = &sentinel;
+        dummy->next = head;
+
+        ListNode* prev = dummy;
+        ListNode* curr = dummy->next;
+
+        while (curr != nullptr) {
+            ListNode* end = curr;
+            for (int i = 0; i < k; ++i) {
+                if (!end) return dummy->next;
+                end = end->next;
+            }
+            for (int count = k; count > 1; --count) {
+                ListNode* temp = prev->next;
+                prev->next = curr->next;
+                curr->next = curr->next->next;
+                prev->next->next = temp;
+            }
+            prev = curr;
+            curr = curr->next;
         }
-        ListNode* result = reverseKGroup(after, k);
-        while (head != after) {
-            ListNode* next = head->next;
-            head->next = result;
-            result = head;
-            head = next;
-        }
-        return result;
+        return dummy->next;
     }
 };`,
     },
@@ -577,23 +774,21 @@ public:
         return root;
     }
 };`,
-    alternative: {
-      name: "Breadth-first swaps",
+    neetcode: {
+      file: "0226-invert-binary-tree.cpp",
+      name: "Recursive DFS",
       time: "O(n)",
-      space: "O(w)",
-      tradeoff: "A queue avoids deep recursion on skewed trees but can hold an entire level of width w. Recursive DFS is shorter and saves space on wide trees.",
+      space: "O(h)",
+      comparison: "The primary and NeetCode use the same preorder DFS: swap both children before descending. Neither allocates a second tree.",
       code: `class Solution {
 public:
     TreeNode* invertTree(TreeNode* root) {
-        queue<TreeNode*> pending;
-        if (root) pending.push(root);
-        while (!pending.empty()) {
-            TreeNode* node = pending.front();
-            pending.pop();
-            swap(node->left, node->right);
-            if (node->left) pending.push(node->left);
-            if (node->right) pending.push(node->right);
+        if (root == nullptr) {
+            return nullptr;
         }
+        swap(root->left, root->right);
+        invertTree(root->left);
+        invertTree(root->right);
         return root;
     }
 };`,
@@ -611,28 +806,30 @@ public:
         return 1 + max(maxDepth(root->left), maxDepth(root->right));
     }
 };`,
-    alternative: {
-      name: "BFS level count",
+    neetcode: {
+      file: "0104-maximum-depth-of-binary-tree.cpp",
+      name: "Iterative preorder DFS",
       time: "O(n)",
-      space: "O(w)",
-      tradeoff: "Count queue layers to avoid recursion on very deep trees. On wide trees, the maximum level width w can far exceed the DFS stack height.",
+      space: "O(h)",
+      comparison: "Both use DFS. NeetCode tracks depths on an explicit stack, avoiding recursive calls on long chains; the primary returns heights directly.",
       code: `class Solution {
 public:
     int maxDepth(TreeNode* root) {
-        queue<TreeNode*> pending;
-        if (root) pending.push(root);
-        int depth = 0;
-        while (!pending.empty()) {
-            ++depth;
-            int width = pending.size();
-            while (width--) {
-                TreeNode* node = pending.front();
-                pending.pop();
-                if (node->left) pending.push(node->left);
-                if (node->right) pending.push(node->right);
-            }
+        if (root == nullptr) return 0;
+
+        stack<pair<TreeNode*, int>> s;
+        int ans = 1, depth = 1;
+        s.push({root, depth});
+        while (!s.empty()) {
+            root = s.top().first;
+            depth = s.top().second;
+
+            ans = max(ans, depth);
+            s.pop();
+            if (root->left) s.push({root->left, depth + 1});
+            if (root->right) s.push({root->right, depth + 1});
         }
-        return depth;
+        return ans;
     }
 };`,
     },
@@ -658,24 +855,30 @@ public:
         return longest;
     }
 };`,
-    alternative: {
-      name: "Repeated height scans",
-      time: "O(n²)",
+    neetcode: {
+      file: "0543-diameter-of-binary-tree.cpp",
+      name: "Single-pass postorder DFS",
+      time: "O(n)",
       space: "O(h)",
-      tradeoff: "This baseline separates height and diameter, but rescans every suffix of a skewed tree. Return heights during postorder to avoid quadratic work.",
+      comparison: "Both the primary and NeetCode update the diameter in postorder. Each returns one branch height to its parent but adds both heights when scoring a path.",
       code: `class Solution {
-    int height(TreeNode* node) {
-        if (!node) return 0;
-        return 1 + max(height(node->left), height(node->right));
-    }
-
 public:
     int diameterOfBinaryTree(TreeNode* root) {
-        if (!root) return 0;
-        int through = height(root->left) + height(root->right);
-        int left = diameterOfBinaryTree(root->left);
-        int right = diameterOfBinaryTree(root->right);
-        return max({through, left, right});
+        int result = 0;
+        dfs(root, result);
+        return result;
+    }
+private:
+    int dfs(TreeNode* root, int& result) {
+        if (root == nullptr) {
+            return 0;
+        }
+
+        int left = dfs(root->left, result);
+        int right = dfs(root->right, result);
+
+        result = max(result, left + right);
+        return 1 + max(left, right);
     }
 };`,
     },
@@ -700,31 +903,36 @@ public:
         return height(root) != -1;
     }
 };`,
-    alternative: {
-      name: "Iterative postorder with heights",
-      time: "O(n) average",
-      space: "O(n)",
-      tradeoff: "Schedule each parent after its children to avoid recursion on deep trees. Recursive DFS uses less bookkeeping and needs no height table.",
+    neetcode: {
+      file: "0110-balanced-binary-tree.cpp",
+      name: "Postorder DFS with a height output",
+      time: "O(n)",
+      space: "O(h)",
+      comparison: "NeetCode returns a boolean and writes the height through a reference, using -1 for an empty tree. The primary uses zero for empty and reserves -1 for imbalance.",
       code: `class Solution {
 public:
     bool isBalanced(TreeNode* root) {
-        unordered_map<TreeNode*, int> height{{nullptr, 0}};
-        stack<pair<TreeNode*, bool>> pending;
-        if (root) pending.emplace(root, false);
-        while (!pending.empty()) {
-            auto [node, ready] = pending.top();
-            pending.pop();
-            if (!ready) {
-                pending.emplace(node, true);
-                if (node->right) pending.emplace(node->right, false);
-                if (node->left) pending.emplace(node->left, false);
-                continue;
-            }
-            int left = height.at(node->left);
-            int right = height.at(node->right);
-            if (abs(left - right) > 1) return false;
-            height[node] = 1 + max(left, right);
+        int height = 0;
+        return dfs(root, height);
+    }
+private:
+    bool dfs(TreeNode* root, int& height) {
+        if (root == nullptr) {
+            height = -1;
+            return true;
         }
+
+        int left = 0;
+        int right = 0;
+
+        if (!dfs(root->left, left) || !dfs(root->right, right)) {
+            return false;
+        }
+        if (abs(left - right) > 1) {
+            return false;
+        }
+
+        height = 1 + max(left, right);
         return true;
     }
 };`,
@@ -744,25 +952,25 @@ public:
             && isSameTree(first->right, second->right);
     }
 };`,
-    alternative: {
-      name: "Paired BFS",
+    neetcode: {
+      file: "0100-same-tree.cpp",
+      name: "Paired recursive DFS",
       time: "O(n)",
-      space: "O(w)",
-      tradeoff: "BFS catches shallow differences first and avoids recursive calls. DFS usually needs less memory when the maximum width w is large.",
+      space: "O(h)",
+      comparison: "Both compare corresponding nodes recursively. NeetCode spells out both null cases, while the primary uses pointer equality when either node is missing.",
       code: `class Solution {
 public:
-    bool isSameTree(TreeNode* first, TreeNode* second) {
-        queue<pair<TreeNode*, TreeNode*>> pending;
-        pending.emplace(first, second);
-        while (!pending.empty()) {
-            auto [a, b] = pending.front();
-            pending.pop();
-            if (!a && !b) continue;
-            if (!a || !b || a->val != b->val) return false;
-            pending.emplace(a->left, b->left);
-            pending.emplace(a->right, b->right);
+    bool isSameTree(TreeNode* p, TreeNode* q) {
+        if (p == nullptr && q == nullptr) {
+            return true;
         }
-        return true;
+        if (p == nullptr || q == nullptr) {
+            return false;
+        }
+        if (p->val != q->val) {
+            return false;
+        }
+        return isSameTree(p->left, q->left) && isSameTree(p->right, q->right);
     }
 };`,
     },
@@ -788,38 +996,36 @@ public:
             || isSubtree(root->right, subRoot);
     }
 };`,
-    alternative: {
-      name: "Subtree-size filtering",
-      time: "O(n + m)",
+    neetcode: {
+      file: "0572-subtree-of-another-tree.cpp",
+      name: "DFS with exact subtree matching",
+      time: "O(n · m)",
       space: "O(h)",
-      tradeoff: "Start with direct DFS for clarity, but switch when repeated values cause many near matches. Only compare equal-sized candidates: they cannot overlap, so total comparison work is linear.",
+      comparison: "Both try an exact match at each candidate root. NeetCode returns early on a match; the primary uses short-circuit OR, with the same worst case on repeated values.",
       code: `class Solution {
-    int count(TreeNode* node) {
-        if (!node) return 0;
-        return 1 + count(node->left) + count(node->right);
-    }
-
-    bool same(TreeNode* a, TreeNode* b) {
-        if (!a || !b) return a == b;
-        return a->val == b->val
-            && same(a->left, b->left) && same(a->right, b->right);
-    }
-
-    int scan(TreeNode* node, TreeNode* target, int size, bool& found) {
-        if (!node || found) return 0;
-        int left = scan(node->left, target, size, found);
-        int right = scan(node->right, target, size, found);
-        int total = 1 + left + right;
-        if (!found && total == size) found = same(node, target);
-        return total;
-    }
-
 public:
     bool isSubtree(TreeNode* root, TreeNode* subRoot) {
         if (!subRoot) return true;
-        bool found = false;
-        scan(root, subRoot, count(subRoot), found);
-        return found;
+        if (root == nullptr) {
+            return false;
+        }
+        if (isSame(root, subRoot)) {
+            return true;
+        }
+        return isSubtree(root->left, subRoot) || isSubtree(root->right, subRoot);
+    }
+private:
+    bool isSame(TreeNode* root, TreeNode* subRoot) {
+        if (root == nullptr && subRoot == nullptr) {
+            return true;
+        }
+        if (root == nullptr || subRoot == nullptr) {
+            return false;
+        }
+        if (root->val != subRoot->val) {
+            return false;
+        }
+        return isSame(root->left, subRoot->left) && isSame(root->right, subRoot->right);
     }
 };`,
     },
@@ -844,22 +1050,23 @@ public:
         return nullptr;
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0235-lowest-common-ancestor-of-a-binary-search-tree.cpp",
       name: "Recursive BST descent",
       time: "O(h)",
       space: "O(h)",
-      tradeoff: "Recursion mirrors the split-point rule but saves no comparisons. The loop keeps constant space even in a degenerate BST.",
+      comparison: "Both descend until the targets split. The primary loop avoids the recursive stack that NeetCode can build on a skewed BST.",
       code: `class Solution {
 public:
     TreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {
         if (!root) return nullptr;
-        if (root->val > max(p->val, q->val)) {
+        if (p->val < root->val && q->val < root->val) {
             return lowestCommonAncestor(root->left, p, q);
-        }
-        if (root->val < min(p->val, q->val)) {
+        } else if (p->val > root->val && q->val > root->val) {
             return lowestCommonAncestor(root->right, p, q);
+        } else {
+            return root;
         }
-        return root;
     }
 };`,
     },
@@ -876,12 +1083,13 @@ public:
         queue<TreeNode*> pending;
         if (root) pending.push(root);
         while (!pending.empty()) {
-            int width = pending.size();
-            levels.emplace_back();
-            for (int i = 0; i < width; ++i) {
+            auto width = pending.size();
+            auto& level = levels.emplace_back();
+            level.reserve(width);
+            for (size_t i = 0; i < width; ++i) {
                 TreeNode* node = pending.front();
                 pending.pop();
-                levels.back().push_back(node->val);
+                level.push_back(node->val);
                 if (node->left) pending.push(node->left);
                 if (node->right) pending.push(node->right);
             }
@@ -889,25 +1097,46 @@ public:
         return levels;
     }
 };`,
-    alternative: {
-      name: "DFS grouped by depth",
+    neetcode: {
+      file: "0102-binary-tree-level-order-traversal.cpp",
+      name: "Level-by-level BFS",
       time: "O(n)",
-      space: "O(h)",
-      tradeoff: "Left-first DFS fills each level in order using a stack of height h. Choose BFS to finish one level at a time or avoid deep recursion.",
+      space: "O(w)",
+      comparison: "Both snapshot the queue width. NeetCode builds a temporary level and copies it into the result, while the primary fills the output level directly.",
       code: `class Solution {
-    void collect(TreeNode* node, size_t depth, vector<vector<int>>& levels) {
-        if (!node) return;
-        if (depth == levels.size()) levels.emplace_back();
-        levels[depth].push_back(node->val);
-        collect(node->left, depth + 1, levels);
-        collect(node->right, depth + 1, levels);
-    }
-
 public:
     vector<vector<int>> levelOrder(TreeNode* root) {
-        vector<vector<int>> levels;
-        collect(root, 0, levels);
-        return levels;
+        vector<vector<int>> result;
+
+        if (root == nullptr) {
+            return result;
+        }
+
+        queue<TreeNode*> q;
+        q.push(root);
+
+        while (!q.empty()) {
+            int count = q.size();
+            vector<int> curr;
+
+            for (int i = 0; i < count; i++) {
+                TreeNode* node = q.front();
+                q.pop();
+
+                curr.push_back(node->val);
+
+                if (node->left != nullptr) {
+                    q.push(node->left);
+                }
+                if (node->right != nullptr) {
+                    q.push(node->right);
+                }
+            }
+
+            result.push_back(curr);
+        }
+
+        return result;
     }
 };`,
     },
@@ -932,28 +1161,45 @@ public:
         return view;
     }
 };`,
-    alternative: {
-      name: "Last node per BFS level",
+    neetcode: {
+      file: "0199-binary-tree-right-side-view.cpp",
+      name: "Right-first BFS",
       time: "O(n)",
       space: "O(w)",
-      tradeoff: "Read the back of the queue before each level to avoid recursion. DFS saves memory when the maximum width w is much larger than the height.",
+      comparison: "Both record the first node at each depth in right-first order. NeetCode's BFS avoids recursion but uses space proportional to maximum width w, while the primary DFS uses height h.",
       code: `class Solution {
 public:
     vector<int> rightSideView(TreeNode* root) {
-        vector<int> view;
-        queue<TreeNode*> pending;
-        if (root) pending.push(root);
-        while (!pending.empty()) {
-            view.push_back(pending.back()->val);
-            int width = pending.size();
-            while (width--) {
-                TreeNode* node = pending.front();
-                pending.pop();
-                if (node->left) pending.push(node->left);
-                if (node->right) pending.push(node->right);
+        if (root == nullptr) {
+            return {};
+        }
+
+        queue<TreeNode*> q;
+        q.push(root);
+
+        vector<int> result;
+
+        while (!q.empty()) {
+            int count = q.size();
+
+            for (int i = count; i > 0; i--) {
+                TreeNode* node = q.front();
+                q.pop();
+
+                if (i == count) {
+                    result.push_back(node->val);
+                }
+
+                if (node->right != nullptr) {
+                    q.push(node->right);
+                }
+                if (node->left != nullptr) {
+                    q.push(node->left);
+                }
             }
         }
-        return view;
+
+        return result;
     }
 };`,
     },
@@ -976,26 +1222,32 @@ public:
         return count(root, INT_MIN);
     }
 };`,
-    alternative: {
-      name: "Explicit-stack DFS",
+    neetcode: {
+      file: "1448-count-good-nodes-in-binary-tree.cpp",
+      name: "DFS with a path maximum",
       time: "O(n)",
       space: "O(h)",
-      tradeoff: "The recursive version passes the maximum naturally. Store node-maximum pairs explicitly if the tree might be too deep for the call stack.",
+      comparison: "Both carry a path maximum. NeetCode starts at the root value and increments a shared count; the primary starts at the minimum integer and sums subtree counts.",
       code: `class Solution {
 public:
     int goodNodes(TreeNode* root) {
-        stack<pair<TreeNode*, int>> pending;
-        if (root) pending.emplace(root, INT_MIN);
-        int good = 0;
-        while (!pending.empty()) {
-            auto [node, largest] = pending.top();
-            pending.pop();
-            if (node->val >= largest) ++good;
-            largest = max(largest, node->val);
-            if (node->right) pending.emplace(node->right, largest);
-            if (node->left) pending.emplace(node->left, largest);
+        if (!root) return 0;
+        int result = 0;
+        dfs(root, root->val, result);
+        return result;
+    }
+private:
+    void dfs(TreeNode* root, int maxSoFar, int& result) {
+        if (root == nullptr) {
+            return;
         }
-        return good;
+
+        if (root->val >= maxSoFar) {
+            result++;
+        }
+
+        dfs(root->left, max(maxSoFar, root->val), result);
+        dfs(root->right, max(maxSoFar, root->val), result);
     }
 };`,
     },
@@ -1018,28 +1270,25 @@ public:
         return valid(root, LLONG_MIN, LLONG_MAX);
     }
 };`,
-    alternative: {
-      name: "Iterative inorder validation",
+    neetcode: {
+      file: "0098-validate-binary-search-tree.cpp",
+      name: "DFS with strict bounds",
       time: "O(n)",
       space: "O(h)",
-      tradeoff: "Strictly increasing inorder values certify the BST without recursion or numeric sentinels. Bounds make each ancestor constraint explicit.",
+      comparison: "Both narrow strict bounds during DFS. NeetCode recurses when a value is inside the range, while the primary rejects out-of-range values first.",
       code: `class Solution {
 public:
     bool isValidBST(TreeNode* root) {
-        stack<TreeNode*> pending;
-        TreeNode* previous = nullptr;
-        while (root || !pending.empty()) {
-            while (root) {
-                pending.push(root);
-                root = root->left;
-            }
-            root = pending.top();
-            pending.pop();
-            if (previous && previous->val >= root->val) return false;
-            previous = root;
-            root = root->right;
+        return helper(root, LLONG_MIN, LLONG_MAX);
+    }
+private:
+    bool helper(TreeNode* root, long long left, long long right) {
+        if (!root)
+            return true;
+        if (root->val < right && root->val > left) {
+            return helper(root->left, left, root->val) && helper(root->right, root->val, right);
         }
-        return true;
+        return false;
     }
 };`,
     },
@@ -1066,24 +1315,31 @@ public:
         return -1;
     }
 };`,
-    alternative: {
-      name: "Sorted inorder array",
+    neetcode: {
+      file: "0230-kth-smallest-element-in-a-bst.cpp",
+      name: "Recursive inorder traversal",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "For one query, stop at the kth node. For repeated queries on an unchanged tree, keep the sorted array to answer subsequent ranks in constant time.",
+      space: "O(h)",
+      comparison: "Both visit nodes in sorted order. The primary stops on the kth pop; NeetCode returns from the matching recursive call, but ancestors can still explore other subtrees.",
       code: `class Solution {
-    void collect(TreeNode* node, vector<int>& values) {
-        if (!node) return;
-        collect(node->left, values);
-        values.push_back(node->val);
-        collect(node->right, values);
-    }
-
 public:
     int kthSmallest(TreeNode* root, int k) {
-        vector<int> values;
-        collect(root, values);
-        return values[k - 1];
+        int result = 0;
+        inorder(root, k, result);
+        return result;
+    }
+private:
+    void inorder(TreeNode* root, int& k, int& result) {
+        if (root == nullptr) {
+            return;
+        }
+        inorder(root->left, k, result);
+        k--;
+        if (k == 0) {
+            result = root->val;
+            return;
+        }
+        inorder(root->right, k, result);
     }
 };`,
     },
@@ -1108,7 +1364,8 @@ public:
 public:
     TreeNode* buildTree(vector<int>& preorder, vector<int>& inorder) {
         unordered_map<int, int> position;
-        int n = inorder.size();
+        position.reserve(inorder.size());
+        int n = ssize(inorder);
         for (int i = 0; i < n; ++i) {
             position[inorder[i]] = i;
         }
@@ -1116,34 +1373,38 @@ public:
         return build(preorder, next, position, 0, n);
     }
 };`,
-    alternative: {
-      name: "Iterative traversal stack",
-      time: "O(n)",
+    neetcode: {
+      file: "0105-construct-binary-tree-from-preorder-and-inorder-traversal.cpp",
+      name: "Recursive splits with linear scans",
+      time: "O(n²)",
       space: "O(h)",
-      tradeoff: "The map makes subtree boundaries easy to explain. To avoid hashing and recursion, pop ancestors in inorder and attach the next right child to the last one popped, using at most h stack entries.",
+      comparison: "NeetCode scans inorder from the beginning for each split, using only the stack of height h but taking quadratic time. The primary indexes positions once for linear average time.",
       code: `class Solution {
 public:
     TreeNode* buildTree(vector<int>& preorder, vector<int>& inorder) {
-        if (preorder.empty()) return nullptr;
-        TreeNode* root = new TreeNode(preorder[0]);
-        stack<TreeNode*> ancestors;
-        ancestors.push(root);
-        size_t next = 0;
-        for (size_t i = 1; i < preorder.size(); ++i) {
-            TreeNode* child = new TreeNode(preorder[i]);
-            TreeNode* parent = ancestors.top();
-            if (parent->val != inorder[next]) {
-                parent->left = child;
-            } else {
-                while (!ancestors.empty() && ancestors.top()->val == inorder[next]) {
-                    parent = ancestors.top();
-                    ancestors.pop();
-                    ++next;
-                }
-                parent->right = child;
-            }
-            ancestors.push(child);
+        int index = 0;
+        return build(preorder, inorder, index, 0, ssize(inorder) - 1);
+    }
+private:
+    TreeNode* build(vector<int>& preorder, vector<int>& inorder, int& index, int i, int j) {
+        if (i > j) {
+            return nullptr;
         }
+
+        TreeNode* root = new TreeNode(preorder[index]);
+
+        int split = 0;
+        for (int pos = 0; pos < ssize(inorder); ++pos) {
+            if (preorder[index] == inorder[pos]) {
+                split = pos;
+                break;
+            }
+        }
+        index++;
+
+        root->left = build(preorder, inorder, index, i, split - 1);
+        root->right = build(preorder, inorder, index, split + 1, j);
+
         return root;
     }
 };`,
@@ -1170,33 +1431,32 @@ public:
         return best;
     }
 };`,
-    alternative: {
-      name: "Iterative postorder with a gain map",
-      time: "O(n) average",
-      space: "O(n)",
-      tradeoff: "An explicit stack avoids recursive overflow on a deep chain. Recursive postorder is simpler and releases child gains as soon as their parent uses them.",
+    neetcode: {
+      file: "0124-binary-tree-maximum-path-sum.cpp",
+      name: "Postorder path gains",
+      time: "O(n)",
+      space: "O(h)",
+      comparison: "Both discard negative child gains and return only one branch. NeetCode names the two-branch sum curPath; the primary compares it directly against the best sum.",
       code: `class Solution {
 public:
     int maxPathSum(TreeNode* root) {
-        unordered_map<TreeNode*, int> gain{{nullptr, 0}};
-        stack<pair<TreeNode*, bool>> pending;
-        pending.emplace(root, false);
-        int best = INT_MIN;
-        while (!pending.empty()) {
-            auto [node, ready] = pending.top();
-            pending.pop();
-            if (!ready) {
-                pending.emplace(node, true);
-                if (node->right) pending.emplace(node->right, false);
-                if (node->left) pending.emplace(node->left, false);
-                continue;
-            }
-            int left = max(0, gain.at(node->left));
-            int right = max(0, gain.at(node->right));
-            best = max(best, node->val + left + right);
-            gain[node] = node->val + max(left, right);
+        int maxPath = INT_MIN;
+        dfs(root, maxPath);
+        return maxPath;
+    }
+private:
+    int dfs(TreeNode* root, int& maxPath) {
+        if (root == nullptr) {
+            return 0;
         }
-        return best;
+
+        int left = max(dfs(root->left, maxPath), 0);
+        int right = max(dfs(root->right, maxPath), 0);
+
+        int curPath = root->val + left + right;
+        maxPath = max(maxPath, curPath);
+
+        return root->val + max(left, right);
     }
 };`,
     },
@@ -1230,58 +1490,57 @@ public:
     string serialize(TreeNode* root) {
         ostringstream out;
         write(root, out);
-        return out.str();
+        return std::move(out).str();
     }
 
     TreeNode* deserialize(string data) {
-        istringstream in(data);
+        istringstream in(std::move(data));
         return read(in);
     }
 };`,
-    alternative: {
-      name: "Level-order codec",
+    neetcode: {
+      file: "0297-serialize-and-deserialize-binary-tree.cpp",
+      name: "Preorder with null markers",
       time: "O(n)",
       space: "O(n)",
-      tradeoff: "BFS avoids deep recursion by reading two child tokens per queued parent. Preorder has simpler reconstruction; both versions buffer the encoded text.",
+      comparison: "Both encode preorder with missing children. The primary uses # and NeetCode uses N, so pair each encoder with its matching decoder.",
       code: `class Codec {
-    TreeNode* read(istringstream& in) {
-        string token;
-        if (!(in >> token) || token == "#") return nullptr;
-        return new TreeNode(stoi(token));
-    }
-
 public:
     string serialize(TreeNode* root) {
         ostringstream out;
-        queue<TreeNode*> pending;
-        pending.push(root);
-        while (!pending.empty()) {
-            TreeNode* node = pending.front();
-            pending.pop();
-            if (!node) {
-                out << "# ";
-                continue;
-            }
-            out << node->val << ' ';
-            pending.push(node->left);
-            pending.push(node->right);
-        }
+        encode(root, out);
         return out.str();
     }
 
     TreeNode* deserialize(string data) {
         istringstream in(data);
-        TreeNode* root = read(in);
-        queue<TreeNode*> pending;
-        if (root) pending.push(root);
-        while (!pending.empty()) {
-            TreeNode* node = pending.front();
-            pending.pop();
-            node->left = read(in);
-            node->right = read(in);
-            if (node->left) pending.push(node->left);
-            if (node->right) pending.push(node->right);
+        return decode(in);
+    }
+
+private:
+    void encode(TreeNode* root, ostringstream& out) {
+        if (root == nullptr) {
+            out << "N ";
+            return;
         }
+
+        out << root->val << " ";
+
+        encode(root->left, out);
+        encode(root->right, out);
+    }
+
+    TreeNode* decode(istringstream& in) {
+        string value;
+        if (!(in >> value) || value == "N") {
+            return nullptr;
+        }
+
+        TreeNode* root = new TreeNode(stoi(value));
+
+        root->left = decode(in);
+        root->right = decode(in);
+
         return root;
     }
 };`,
@@ -1299,7 +1558,7 @@ public:
     };
     Branch root;
 
-    const Branch* follow(const string& text) const {
+    const Branch* follow(string_view text) const {
         const Branch* node = &root;
         for (char letter : text) {
             node = node->children[letter - 'a'].get();
@@ -1330,49 +1589,64 @@ public:
         return follow(prefix) != nullptr;
     }
 };`,
-    alternative: {
-      name: "Sparse ordered-map trie",
-      time: "O(L log(σ + 1))",
+    neetcode: {
+      file: "0208-implement-trie-prefix-tree.cpp",
+      name: "Fixed-alphabet trie",
+      time: "O(L)",
       space: "O(P)",
-      tradeoff: "Array indexing is fastest to explain for 26 letters. With a large alphabet of size σ, ordered maps store only existing edges but add lookup costs.",
+      comparison: "Both use 26 child slots per node. NeetCode writes separate loops for words and prefixes, while the primary shares one traversal helper.",
       code: `class Trie {
-    struct Branch {
-        map<char, unique_ptr<Branch>> children;
-        bool terminal = false;
+    struct TrieNode {
+        TrieNode* children[26]{};
+        bool isWord = false;
     };
-    Branch root;
-
-    const Branch* follow(const string& text) const {
-        const Branch* node = &root;
-        for (char letter : text) {
-            auto found = node->children.find(letter);
-            if (found == node->children.end()) return nullptr;
-            node = found->second.get();
-        }
-        return node;
-    }
+    deque<TrieNode> nodes;
 
 public:
-    Trie() = default;
+    Trie() {
+        root = &nodes.emplace_back();
+    }
 
     void insert(string word) {
-        Branch* node = &root;
-        for (char letter : word) {
-            auto& child = node->children[letter];
-            if (!child) child = make_unique<Branch>();
-            node = child.get();
+        TrieNode* node = root;
+        for (size_t i = 0; i < word.size(); i++) {
+            int curr = word[i] - 'a';
+            if (node->children[curr] == nullptr) {
+                node->children[curr] = &nodes.emplace_back();
+            }
+            node = node->children[curr];
         }
-        node->terminal = true;
+
+        node->isWord = true;
     }
 
     bool search(string word) {
-        const Branch* node = follow(word);
-        return node && node->terminal;
+        TrieNode* node = root;
+        for (size_t i = 0; i < word.size(); i++) {
+            int curr = word[i] - 'a';
+            if (node->children[curr] == nullptr) {
+                return false;
+            }
+            node = node->children[curr];
+        }
+
+        return node->isWord;
     }
 
     bool startsWith(string prefix) {
-        return follow(prefix) != nullptr;
+        TrieNode* node = root;
+        for (size_t i = 0; i < prefix.size(); i++) {
+            int curr = prefix[i] - 'a';
+            if (node->children[curr] == nullptr) {
+                return false;
+            }
+            node = node->children[curr];
+        }
+
+        return true;
     }
+private:
+    TrieNode* root;
 };`,
     },
   },
@@ -1388,15 +1662,16 @@ public:
     };
     Branch root;
 
-    bool matches(const Branch* node, const string& word, size_t index) {
-        if (index == word.size()) return node->terminal;
-        char letter = word[index];
+    bool matches(const Branch* node, string_view word) const {
+        if (word.empty()) return node->terminal;
+        char letter = word.front();
+        word.remove_prefix(1);
         if (letter != '.') {
             const auto& child = node->children[letter - 'a'];
-            return child && matches(child.get(), word, index + 1);
+            return child && matches(child.get(), word);
         }
         for (const auto& child : node->children) {
-            if (child && matches(child.get(), word, index + 1)) return true;
+            if (child && matches(child.get(), word)) return true;
         }
         return false;
     }
@@ -1415,37 +1690,61 @@ public:
     }
 
     bool search(string word) {
-        return matches(&root, word, 0);
+        return matches(&root, word);
     }
 };`,
-    alternative: {
-      name: "Length-bucket scan",
-      time: "O(1 + k · L) search",
-      space: "O(S)",
-      tradeoff: "Bucket S stored characters by word length for simple O(L) amortized inserts. Searching k words of the same length can be slow; prefer trie pruning for many queries.",
+    neetcode: {
+      file: "0211-design-add-and-search-words-data-structure.cpp",
+      name: "Trie with wildcard DFS",
+      time: "O(L · 26^d)",
+      space: "O(P + L)",
+      comparison: "Both branch at dots. NeetCode calls the helper for every child and rejects null nodes on entry; the primary skips missing children before recursing.",
       code: `class WordDictionary {
-    vector<vector<string>> buckets;
-
-    bool matches(const string& word, const string& pattern) {
-        for (size_t i = 0; i < word.size(); ++i) {
-            if (pattern[i] != '.' && pattern[i] != word[i]) return false;
-        }
-        return true;
-    }
+    struct TrieNode {
+        TrieNode* children[26]{};
+        bool isWord = false;
+    };
+    deque<TrieNode> nodes;
 
 public:
-    WordDictionary() = default;
+    WordDictionary() {
+        root = &nodes.emplace_back();
+    }
 
     void addWord(string word) {
-        size_t length = word.size();
-        if (length >= buckets.size()) buckets.resize(length + 1);
-        buckets[length].push_back(word);
+        TrieNode* node = root;
+        for (size_t i = 0; i < word.size(); i++) {
+            int curr = word[i] - 'a';
+            if (node->children[curr] == nullptr) {
+                node->children[curr] = &nodes.emplace_back();
+            }
+            node = node->children[curr];
+        }
+
+        node->isWord = true;
     }
 
     bool search(string word) {
-        if (word.size() >= buckets.size()) return false;
-        for (const string& candidate : buckets[word.size()]) {
-            if (matches(candidate, word)) return true;
+        TrieNode* node = root;
+        return searchInNode(word, 0, node);
+    }
+private:
+    TrieNode* root;
+
+    bool searchInNode(const string& word, size_t i, TrieNode* node) {
+        if (node == nullptr) {
+            return false;
+        }
+        if (i == word.size()) {
+            return node->isWord;
+        }
+        if (word[i] != '.') {
+            return searchInNode(word, i + 1, node->children[word[i] - 'a']);
+        }
+        for (int j = 0; j < 26; j++) {
+            if (searchInNode(word, i + 1, node->children[j])) {
+                return true;
+            }
         }
         return false;
     }
@@ -1465,8 +1764,8 @@ public:
 
     void explore(vector<vector<char>>& board, int row, int col, Branch* parent,
                  const vector<string>& words, vector<string>& result) {
-        if (row < 0 || row >= (int)board.size() ||
-            col < 0 || col >= (int)board[row].size()) return;
+        if (row < 0 || row >= ssize(board) ||
+            col < 0 || col >= ssize(board[row])) return;
         char letter = board[row][col];
         if (letter == '#') return;
         Branch* node = parent->children[letter - 'a'].get();
@@ -1487,7 +1786,7 @@ public:
 public:
     vector<string> findWords(vector<vector<char>>& board, vector<string>& words) {
         Branch root;
-        for (int i = 0; i < (int)words.size(); ++i) {
+        for (int i = 0; i < ssize(words); ++i) {
             Branch* node = &root;
             for (char letter : words[i]) {
                 auto& child = node->children[letter - 'a'];
@@ -1498,52 +1797,93 @@ public:
         }
 
         vector<string> result;
-        for (int row = 0; row < (int)board.size(); ++row) {
-            for (int col = 0; col < (int)board[row].size(); ++col) {
+        for (int row = 0; row < ssize(board); ++row) {
+            for (int col = 0; col < ssize(board[row]); ++col) {
                 explore(board, row, col, &root, words, result);
             }
         }
         return result;
     }
 };`,
-    alternative: {
-      name: "Backtracking per word",
-      time: "O(W · B · 3^L)",
-      space: "O(L)",
-      tradeoff: "For a few words, separate searches save trie storage. This baseline can time out for large dictionaries because it repeats shared prefixes across W words.",
+    neetcode: {
+      file: "0212-word-search-ii.cpp",
+      name: "Trie DFS with path strings",
+      time: "O(S + B · L · 3^L)",
+      space: "O(S + L²)",
+      comparison: "Both prune paths with a trie. NeetCode copies the growing word at each recursive call, while the primary stores word indices and copies only completed matches.",
       code: `class Solution {
-    bool match(vector<vector<char>>& board, int row, int col,
-               const string& word, size_t index) {
-        if (row < 0 || row >= (int)board.size() ||
-            col < 0 || col >= (int)board[row].size() ||
-            board[row][col] != word[index]) return false;
-        if (index + 1 == word.size()) return true;
-
-        board[row][col] = '#';
-        bool found = match(board, row - 1, col, word, index + 1)
-                  || match(board, row + 1, col, word, index + 1)
-                  || match(board, row, col - 1, word, index + 1)
-                  || match(board, row, col + 1, word, index + 1);
-        board[row][col] = word[index];
-        return found;
-    }
-
-    bool exists(vector<vector<char>>& board, const string& word) {
-        for (int row = 0; row < (int)board.size(); ++row) {
-            for (int col = 0; col < (int)board[row].size(); ++col) {
-                if (match(board, row, col, word, 0)) return true;
-            }
-        }
-        return false;
-    }
+    struct TrieNode {
+        TrieNode* children[26]{};
+        bool isWord = false;
+    };
+    deque<TrieNode> nodes;
 
 public:
     vector<string> findWords(vector<vector<char>>& board, vector<string>& words) {
-        vector<string> result;
-        for (const string& word : words) {
-            if (exists(board, word)) result.push_back(word);
+        if (board.empty()) return {};
+        nodes.clear();
+        root = &nodes.emplace_back();
+        for (size_t i = 0; i < words.size(); i++) {
+            insert(words[i]);
         }
+
+        int m = board.size();
+        int n = board[0].size();
+
+        TrieNode* node = root;
+        vector<string> result;
+
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                search(board, i, j, m, n, node, "", result);
+            }
+        }
+
         return result;
+    }
+private:
+    TrieNode* root = nullptr;
+
+    void insert(const string& word) {
+        TrieNode* node = root;
+        for (size_t i = 0; i < word.size(); i++) {
+            int curr = word[i] - 'a';
+            if (node->children[curr] == nullptr) {
+                node->children[curr] = &nodes.emplace_back();
+            }
+            node = node->children[curr];
+        }
+
+        node->isWord = true;
+    }
+
+    void search(vector<vector<char>>& board, int i, int j, int m, int n,
+                TrieNode* node, string word, vector<string>& result) {
+        if (i < 0 || i >= m || j < 0 || j >= n || board[i][j] == '#') {
+            return;
+        }
+
+        char c = board[i][j];
+
+        node = node->children[c - 'a'];
+        if (node == nullptr) {
+            return;
+        }
+
+        word += board[i][j];
+        if (node->isWord) {
+            result.push_back(word);
+            node->isWord = false;
+        }
+
+        board[i][j] = '#';
+
+        search(board, i - 1, j, m, n, node, word, result);
+        search(board, i + 1, j, m, n, node, word, result);
+        search(board, i, j - 1, m, n, node, word, result);
+        search(board, i, j + 1, m, n, node, word, result);
+
+        board[i][j] = c;
     }
 };`,
     },
