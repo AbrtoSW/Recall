@@ -81,6 +81,36 @@ test("first and later duplicate ratings conflict; invalid pin rolls the entire r
   assert.ok(backup.problems[0].card);
 });
 
+test("ratings can reference a prior version only on the same problem", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const other = catalog[1];
+  for (const target of [problem, other]) {
+    await db.transaction((tx) => save(tx, target, { revision: 0, solution }, now));
+  }
+  const read = () => db.transaction((tx) => readDetail(tx, problem, now));
+  const original = (await read()).solutions[0].id;
+  const foreign = (await db.transaction((tx) => readDetail(tx, other, now))).solutions[0].id;
+  await db.transaction((tx) => save(tx, problem, {
+    revision: 1, solution: { ...solution, code: "return 42" },
+  }, now));
+
+  const rate = (solutionId: string) => db.transaction((tx) =>
+    save(tx, problem, { revision: 2, grade: 3, solutionId }, now));
+  const before = await read();
+  await assert.rejects(rate(foreign), ConflictError);
+  await assert.rejects(rate("not-a-version"), ConflictError);
+  assert.deepEqual(await read(), before);
+
+  await rate(original);
+  const rated = await read();
+  assert.deepEqual(rated.solutions, before.solutions);
+  assert.equal(rated.attempts, 1);
+  assert.equal(rated.history[0].solutionId, original);
+  assert.equal(rated.due, before.previews[3]);
+});
+
 test("migration and disk reopen preserve immutable solutions, pins and FSRS state", async (t) => {
   const path = await mkdtemp(join(tmpdir(), "recall-test-"));
   let db = await embedded(path);

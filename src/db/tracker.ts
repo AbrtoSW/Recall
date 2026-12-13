@@ -100,6 +100,13 @@ export async function save(tx: Client, problem: Problem, change: Update, now = n
       [slug, state.revision, now, solution.code, solution.language, solution.notes],
     );
     solutionId = rows[0].id;
+  } else if (grade !== undefined && change.solutionId !== undefined) {
+    const { rows } = await tx.query<{ id: string }>(
+      "SELECT id FROM tracker_solutions WHERE slug = $1 AND id::text = lower($2)",
+      [slug, change.solutionId],
+    );
+    if (!rows.length) throw new ConflictError();
+    solutionId = rows[0].id;
   }
 
   let nextDue;
