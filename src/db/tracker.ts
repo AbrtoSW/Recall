@@ -1,0 +1,142 @@
+import { dayKey, schedule, type StoredCard } from "../lib/scheduler";
+import type { Dashboard, Detail, Grade, Problem, Solution, Summary, Update } from "../lib/types";
+import type { Client } from "./connection";
+
+export class ConflictError extends Error {
+  constructor() {
+    super("This problem has changed. Refresh before saving again.");
+  }
+}
+
+type SummaryRow = Omit<Summary, "lastAttempt"> & { lastAttempt: Date | null };
+type State = { card: StoredCard | null; revision: number };
+
+const summaryFields = `
+  p.slug, p.title, p.topic, p.difficulty, p.due::text AS due,
+  b.solution_id AS "bestId", a.attempts, a.last_attempt AS "lastAttempt",
+  COALESCE(a.solved, FALSE) AS solved,
+  (SELECT count(*)::integer FROM tracker_solutions WHERE slug = p.slug) AS versions`;
+
+const summaryTables = `
+  FROM tracker_problems p
+  LEFT JOIN tracker_best b ON b.slug = p.slug
+  CROSS JOIN LATERAL (
+    SELECT count(*)::integer AS attempts, max(created_at) AS last_attempt,
+           bool_or(grade > 1) AS solved
+    FROM tracker_attempts WHERE slug = p.slug
+  ) a`;
+
+function summary(row: SummaryRow): Summary {
+  return { ...row, lastAttempt: row.lastAttempt?.toISOString() ?? null };
+}
+
+export async function readDashboard(tx: Client, now = new Date()): Promise<Dashboard> {
+  const problems = await tx.query<SummaryRow>(
+    `SELECT ${summaryFields} ${summaryTables} ORDER BY p.due, a.last_attempt, p.slug`,
+  );
+  const counts = await tx.query<{ day: string; count: number }>(
+    `SELECT (created_at AT TIME ZONE 'America/New_York')::date::text AS day,
+            count(*)::integer AS count FROM tracker_attempts GROUP BY 1`,
+  );
+  return {
+    today: dayKey(now),
+    activity: Object.fromEntries(counts.rows.map(({ day, count }) => [day, count])),
+    problems: problems.rows.map(summary),
+  };
+}
+
+export async function readDetail(tx: Client, problem: Problem, now = new Date()): Promise<Detail> {
+  const args = [problem.slug];
+  const { rows: [row] } = await tx.query<SummaryRow & State>(
+    `SELECT ${summaryFields}, p.card, p.revision ${summaryTables} WHERE p.slug = $1`, args,
+  );
+  if (!row) {
+    return {
+      ...problem, solved: false, due: null, lastAttempt: null, bestId: null,
+      versions: 0, attempts: 0, history: [], solutions: [], revision: 0,
+      previews: (await schedule(null, dayKey(now))).previews(),
+    };
+  }
+
+  const attempts = await tx.query<{ createdAt: Date; grade: Grade; solutionId: string | null }>(
+    `SELECT created_at AS "createdAt", grade, solution_id AS "solutionId"
+     FROM tracker_attempts WHERE slug = $1 ORDER BY revision DESC`, args,
+  );
+  const solutions = await tx.query<Omit<Solution, "createdAt"> & { createdAt: Date }>(
+    `SELECT id, created_at AS "createdAt", code, language, notes
+     FROM tracker_solutions WHERE slug = $1 ORDER BY revision DESC`, args,
+  );
+  const { card, revision, ...fields } = row;
+  return {
+    ...summary(fields), revision, previews: (await schedule(card, dayKey(now))).previews(),
+    history: attempts.rows.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
+    solutions: solutions.rows.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
+  };
+}
+
+// The revision claim is the first write and locks this problem until commit.
+// Concurrent first ratings race on the slug PK; later ones on the prior revision.
+export async function save(tx: Client, problem: Problem, change: Update, now = new Date()) {
+  const { slug, title, topic, difficulty } = problem;
+  const { revision, grade, solution, bestId } = change;
+  const result = revision === 0
+    ? await tx.query<State>(
+        `INSERT INTO tracker_problems (slug, title, topic, difficulty, revision)
+         VALUES ($1, $2, $3, $4, 1) ON CONFLICT (slug) DO NOTHING RETURNING revision, card`,
+        [slug, title, topic, difficulty],
+      )
+    : await tx.query<State>(
+        `UPDATE tracker_problems SET revision = revision + 1
+         WHERE slug = $1 AND revision = $2 RETURNING revision, card`, [slug, revision],
+      );
+  const state = result.rows[0];
+  if (!state) throw new ConflictError();
+
+  let solutionId = null;
+  if (solution) {
+    const { rows } = await tx.query<{ id: string }>(
+      `INSERT INTO tracker_solutions (slug, revision, created_at, code, language, notes)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [slug, state.revision, now, solution.code, solution.language, solution.notes],
+    );
+    solutionId = rows[0].id;
+  }
+
+  let nextDue;
+  if (grade !== undefined) {
+    const { card, revlog, due } = (await schedule(state.card, dayKey(now))).rate(grade);
+    nextDue = due;
+    await tx.query(
+      `INSERT INTO tracker_attempts (slug, revision, created_at, grade, solution_id, revlog)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [slug, state.revision, now, grade, solutionId, JSON.stringify(revlog)],
+    );
+    await tx.query("UPDATE tracker_problems SET card = $2, due = $3 WHERE slug = $1",
+      [slug, JSON.stringify(card), due]);
+  }
+
+  if (bestId === null) {
+    await tx.query("DELETE FROM tracker_best WHERE slug = $1", [slug]);
+  } else if (bestId !== undefined) {
+    const { rows } = await tx.query(
+      `INSERT INTO tracker_best (slug, solution_id)
+       SELECT slug, id FROM tracker_solutions WHERE slug = $1 AND id = $2
+       ON CONFLICT (slug) DO UPDATE SET solution_id = excluded.solution_id RETURNING slug`,
+      [slug, bestId],
+    );
+    if (!rows.length) throw new ConflictError();
+  }
+  return nextDue;
+}
+
+export async function exportData(tx: Client) {
+  return {
+    version: 1,
+    problems: (await tx.query(
+      `SELECT p.slug, title, topic, difficulty, revision, card, due::text, b.solution_id AS "bestId"
+       FROM tracker_problems p LEFT JOIN tracker_best b USING (slug) ORDER BY p.slug`,
+    )).rows,
+    attempts: (await tx.query("SELECT * FROM tracker_attempts ORDER BY slug, revision")).rows,
+    solutions: (await tx.query("SELECT * FROM tracker_solutions ORDER BY slug, revision")).rows,
+  };
+}

@@ -1,0 +1,48 @@
+import type { Dashboard, Detail, Problem, Update } from "../lib/types";
+import { embedded, postgres, type Database } from "./connection";
+import { migrate } from "./schema";
+import { exportData, readDashboard, readDetail, save } from "./tracker";
+
+export { ConflictError } from "./tracker";
+
+async function connect(): Promise<Database> {
+  if (process.env.DATABASE_URL) return postgres(process.env.DATABASE_URL);
+  if (process.env.NODE_ENV !== "development" || process.env.VERCEL) {
+    throw new Error("Missing DATABASE_URL");
+  }
+  const { seedDemo } = await import("./demo");
+  const db = await embedded(".demo");
+  try {
+    await migrate(db);
+    await db.transaction(seedDemo);
+    return db;
+  } catch (error) {
+    await db.close();
+    throw error;
+  }
+}
+
+// Keep just one embedded Postgres instance open across dev hot reloads.
+const globalDb = globalThis as typeof globalThis & { trackerDb?: Promise<Database> };
+function database() {
+  return globalDb.trackerDb ??= connect().catch((error) => {
+    delete globalDb.trackerDb;
+    throw error;
+  });
+}
+
+export async function dashboard(): Promise<Dashboard> {
+  return (await database()).transaction(readDashboard, true);
+}
+
+export async function detail(problem: Problem): Promise<Detail> {
+  return (await database()).transaction((tx) => readDetail(tx, problem), true);
+}
+
+export async function update(problem: Problem, change: Update): Promise<void> {
+  await (await database()).transaction((tx) => save(tx, problem, change));
+}
+
+export async function backup(): Promise<unknown> {
+  return (await database()).transaction(exportData, true);
+}

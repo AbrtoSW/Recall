@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { embedded } from "../src/db/connection";
+import { seedDemo } from "../src/db/demo";
+import { migrate } from "../src/db/schema";
+import { ConflictError, exportData, readDashboard, readDetail, save } from "../src/db/tracker";
+import { catalog } from "../src/lib/catalog";
+import { dayKey, schedule } from "../src/lib/scheduler";
+
+test("FSRS uses New York calendar days across DST and clamps fractional intervals", async () => {
+  for (const [lastSecond, today, tomorrow] of [
+    ["2026-03-08T04:59:59Z", "2026-03-07", "2026-03-08"],
+    ["2026-03-09T03:59:59Z", "2026-03-08", "2026-03-09"],
+    ["2026-11-01T03:59:59Z", "2026-10-31", "2026-11-01"],
+    ["2026-11-02T04:59:59Z", "2026-11-01", "2026-11-02"],
+    ["2027-01-01T04:59:59Z", "2026-12-31", "2027-01-01"],
+  ]) {
+    assert.equal(dayKey(new Date(lastSecond)), today);
+    assert.equal(dayKey(new Date(Date.parse(lastSecond) + 1000)), tomorrow);
+    const review = await schedule(null, today);
+    const previews = review.previews();
+    assert.equal(previews[1], tomorrow);
+    assert.equal(previews[2], tomorrow);
+    assert.ok(previews[4] > previews[3] && previews[3] > tomorrow);
+    for (const grade of [1, 2, 3, 4] as const) {
+      const result = review.rate(grade);
+      assert.equal(result.due, previews[grade]);
+      assert.equal(dayKey(new Date(result.card.dueAt)), result.due);
+      assert.equal(result.revlog.rating, grade);
+    }
+  }
+});
+
+const problem = catalog[0];
+const solution = { code: `return "'); -- <script>"`, notes: "O(n)", language: "Python" };
+const now = new Date("2026-11-02T04:59:59Z");
+
+test("first and later duplicate ratings conflict; invalid pin rolls the entire review back", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const read = () => db.transaction((tx) => readDetail(tx, problem, now));
+  assert.equal((await read()).revision, 0);
+  assert.deepEqual((await db.transaction(readDashboard)).problems, []);
+
+  for (const revision of [0, 1]) {
+    const attempt = () => db.transaction((tx) =>
+      save(tx, problem, { revision, grade: revision === 0 ? 1 : 3, solution }, now));
+    const results = await Promise.allSettled([attempt(), attempt()]);
+    assert.equal(results.filter((item) => item.status === "fulfilled").length, 1);
+    const rejected = results.find((item) => item.status === "rejected");
+    assert.ok(rejected?.reason instanceof ConflictError);
+    const detail = await read();
+    assert.equal(detail.solved, revision === 1);
+    assert.equal(detail.attempts, revision + 1);
+    assert.equal(detail.versions, revision + 1);
+    assert.equal(detail.history[0].solutionId, detail.solutions[0].id);
+  }
+  const before = await db.transaction(exportData);
+  const bestId = (await read()).solutions[0].id;
+  await assert.rejects(db.transaction((tx) =>
+    save(tx, catalog[1], { revision: 0, grade: 2, solution, bestId }, now)), ConflictError);
+  assert.deepEqual(await db.transaction(exportData), before);
+
+  const later = new Date("2026-11-04T05:00:00Z");
+  const preview = await db.transaction((tx) => readDetail(tx, problem, later));
+  await db.transaction((tx) => save(tx, problem, { revision: 2, grade: 1 }, later));
+  const lapsed = await db.transaction((tx) => readDetail(tx, problem, later));
+  assert.equal(lapsed.due, preview.previews[1]);
+  assert.equal(lapsed.solved, true);
+  assert.equal(lapsed.attempts, 3);
+  const dashboard = await db.transaction(readDashboard);
+  assert.deepEqual(dashboard.activity, { "2026-11-01": 2, "2026-11-04": 1 });
+  const backup = await db.transaction(exportData);
+  assert.equal(backup.attempts.length, 3);
+  assert.equal(backup.solutions.length, 2);
+  assert.ok(backup.attempts[2].revlog);
+  assert.ok(backup.problems[0].card);
+});
+
+test("migration and disk reopen preserve immutable solutions, pins and FSRS state", async (t) => {
+  const path = await mkdtemp(join(tmpdir(), "recall-test-"));
+  let db = await embedded(path);
+  t.after(async () => {
+    await db.close();
+    await rm(path, { recursive: true, force: true });
+  });
+  await migrate(db);
+  const read = () => db.transaction((tx) => readDetail(tx, problem, now));
+  await db.transaction((tx) => save(tx, problem, { revision: 0, solution }, now));
+  const first = await read();
+  assert.equal(first.due, null);
+  assert.equal(first.attempts, 0);
+  const bestId = first.solutions[0].id;
+  await db.transaction((tx) => save(tx, problem, { revision: 1, grade: 2 }, now));
+  const rated = await read();
+  assert.equal(rated.solved, true);
+  assert.equal(rated.due, first.previews[2]);
+  await db.transaction((tx) => save(tx, problem, {
+    revision: 2, solution: { ...solution, code: "return 42" },
+  }, now));
+  await db.transaction((tx) => save(tx, problem, { revision: 3, bestId }, now));
+  await db.close();
+  db = await embedded(path);
+  await migrate(db);
+  const reopened = await read();
+  assert.equal(reopened.bestId, bestId);
+  assert.deepEqual(reopened.solutions.map(({ code }) => code), ["return 42", solution.code]);
+  assert.equal(reopened.due, rated.due);
+  assert.deepEqual(reopened.history, rated.history);
+  assert.deepEqual(reopened.previews, rated.previews);
+  await db.transaction((tx) => save(tx, problem, { revision: 4, bestId: null }, now));
+  assert.equal((await read()).bestId, null);
+});
+
+test("demo seeds only once with six due reviews and a four-day streak", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  await db.transaction((tx) => seedDemo(tx, "2026-11-04"));
+  await db.transaction((tx) => seedDemo(tx, "2026-11-05"));
+  const data = await db.transaction((tx) => readDashboard(tx, new Date("2026-11-04T12:00Z")));
+  assert.equal(data.problems.filter((p) => p.solved).length, 42);
+  const due = data.problems.filter((p) => p.due && p.due <= data.today);
+  assert.deepEqual(due.map((p) => [p.slug, p.due]), [
+    ["two-sum", "2026-11-01"],
+    ["valid-parentheses", "2026-11-02"],
+    ["longest-substring-without-repeating-characters", "2026-11-03"],
+    ["binary-tree-level-order-traversal", "2026-11-04"],
+    ["product-of-array-except-self", "2026-11-04"],
+    ["merge-intervals", "2026-11-04"],
+  ]);
+  assert.ok(due.every((p) => p.versions > 0));
+  for (const day of ["2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03"]) {
+    assert.ok(data.activity[day] > 0);
+  }
+  assert.equal(data.activity["2026-10-30"], undefined);
+});
