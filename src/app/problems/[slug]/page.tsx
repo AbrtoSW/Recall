@@ -17,6 +17,6 @@ export default async function ProblemPage({ params, searchParams }: PageProps<"/
   if (!problem.success) notFound();
   const review = query.review === "1";
   const next = dueQueue(data).find(p => p.slug !== slug);
-  return <ProblemView key={`${slug}-${review}`} problem={await detail(problem.data)}
+  return <ProblemView key={`${slug}-${review}`} today={data.today} problem={await detail(problem.data)}
     nextSlug={next?.slug ?? null} review={review} />;
 }

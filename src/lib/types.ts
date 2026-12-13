@@ -25,6 +25,7 @@ export type Detail = Summary & {
 };
 export type Update = {
   revision: number;
+  solutionId?: string;
   solution?: Pick<Solution, "code" | "language" | "notes">;
   grade?: Grade;
   bestId?: string | null;

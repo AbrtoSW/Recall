@@ -11,14 +11,19 @@ export const payload = z.object({
   problem: metadata,
   update: z.object({
     revision: z.int().nonnegative(),
+    solutionId: z.uuid().optional(),
     grade: z.literal([1, 2, 3, 4]).optional(),
     solution: z.object({
       code: z.string().max(100000),
       language: z.string().max(64),
       notes: z.string().max(20000),
     }).refine(v => v.code.trim() || v.notes.trim()).optional(),
-    bestId: z.string().uuid().nullable().optional(),
-  }).refine(v => v.bestId !== undefined ? !v.grade && !v.solution : !!(v.grade || v.solution)),
+    bestId: z.uuid().nullable().optional(),
+  }).refine(v => {
+    if (v.solutionId) return v.grade && !v.solution && v.bestId === undefined;
+    if (v.bestId !== undefined) return v.revision > 0 && !v.grade && !v.solution;
+    return v.grade || v.solution;
+  }),
 });
 
 export async function readUpdate(req: Request) {
