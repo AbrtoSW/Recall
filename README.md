@@ -4,7 +4,10 @@ A private, single-owner LeetCode tracker built with Next.js, TypeScript and Post
 
 ## Practice for an interview
 
-Solve on LeetCode, then choose **Reveal solution**. Each roadmap problem compares two original C++17 examples. Select either approach to read or copy its code. **Interview pick** is a suggested starting point based on clarity, constraints and efficiency, not a measured acceptance rate. The alternative may be a slower baseline for discussion. Space refers to auxiliary memory unless noted, including recursion and excluding returned results.
+Solve on LeetCode, then choose **Reveal solution**. Each roadmap problem compares two C++23 implementations, targeting [LeetCode’s C++ standard](https://support.leetcode.com/hc/en-us/articles/360011833974-What-are-the-environments-for-the-programming-languages). Select a row to read or copy that version, or choose **Compare code** to see both together.
+
+- **Interview pick** is a suggested starting point based on clarity, constraints and efficiency, not a measured acceptance rate.
+- **NeetCode 150** is adapted from a linked solution in [NeetCode’s C++ repository](https://github.com/neetcode-gh/leetcode/tree/92556571dc26bfd5dc3b3d6fbda45a8edf117f27/cpp) under the [MIT license](public/neetcode-license.txt). Examples are bundled locally, with edits for readability, correctness and C++23 compatibility. Complexity estimates describe the displayed code; space generally excludes the returned result and includes recursion.
 
 References are read-only and separate from your own saved versions. New drafts default to C++. Custom problems outside the roadmap use your own solutions only.
 
@@ -28,7 +31,7 @@ npm run lint
 npm run build
 ```
 
-With `g++` and libstdc++ installed, `npm test` compiles both examples for every problem and runs the same smoke case against each pair. These cases don't replace the LeetCode judge. Without `g++` the compiler test is skipped. The app never compiles or runs user code.
+With a C++23-capable `g++` and libstdc++ installed, `npm test` compiles both examples for every problem and runs the same smoke case against each pair. These cases don't replace the LeetCode judge. Without `g++` the compiler test is skipped. The app never compiles or runs user code.
 
 ## Deploy privately
 

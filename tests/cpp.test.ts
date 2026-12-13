@@ -7,20 +7,21 @@ import test from "node:test";
 import { catalog } from "../src/lib/catalog";
 import { cppExample } from "../src/lib/cpp";
 
-test("every roadmap problem compares two distinct C++ approaches", () => {
+test("every roadmap problem compares an interview pick with its NeetCode C++ reference", () => {
   const sources = new Set<string>();
   for (const { slug } of catalog) {
     const example = cppExample(slug);
-    assert.ok(example?.approach && example.alternative?.tradeoff, slug);
-    assert.notEqual(example.name, example.alternative.name, slug);
+    assert.ok(example?.approach && example.neetcode?.comparison, slug);
+    assert.match(example.neetcode.file, /^\d{4}-[\w-]+\.cpp$/i, slug);
+    assert.equal(example.neetcode.file.slice(5, -4).toLowerCase(), slug);
+    sources.add(example.neetcode.file);
     assert.ok(cases[slug], `Missing C++ case for ${slug}`);
-    for (const solution of [example, example.alternative]) {
+    for (const solution of [example, example.neetcode]) {
       assert.ok(solution.name && solution.time && solution.space, slug);
       assert.match(solution.code, /class \w+/, slug);
-      sources.add(solution.code.trim());
     }
   }
-  assert.equal(sources.size, 300);
+  assert.equal(sources.size, 150);
   assert.equal(cppExample("not-on-the-roadmap"), undefined);
   assert.equal(cppExample("constructor"), undefined);
 });
@@ -183,15 +184,16 @@ const cases: Record<string, string> = {
   "reverse-integer": "assert(Solution().reverse(1534236469)==0);",
 };
 
-test("compile and exercise both C++17 implementations of every roadmap problem", {
-  skip: spawnSync("g++", ["--version"]).status !== 0 && "requires g++",
+const compiler = process.env.CXX || "g++";
+test("compile and exercise both C++23 implementations of every roadmap problem", {
+  skip: spawnSync(compiler, ["--version"]).status !== 0 && `requires ${compiler}`,
 }, t => {
   const dir = mkdtempSync(join(tmpdir(), "recall-cpp-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const program = join(dir, "examples");
   const examples = catalog.flatMap(({ slug }) => {
     const example = cppExample(slug)!;
-    return [example, example.alternative].map(({ code, name }) => ({ slug, code, name }));
+    return [example, example.neetcode].map(({ code, name }) => ({ slug, code, name }));
   });
   const input = `
     #include <bits/stdc++.h>
@@ -208,6 +210,6 @@ test("compile and exercise both C++17 implementations of every roadmap problem",
       }`).join("\n")}
     int main() { ${examples.map((_, i) => `problem${i}::check();`).join("\n")} }
   `;
-  execFileSync("g++", ["-std=c++17", "-pedantic-errors", "-x", "c++", "-", "-o", program], { input });
+  execFileSync(compiler, ["-std=c++23", "-pedantic-errors", "-x", "c++", "-", "-o", program], { input });
   execFileSync(program, { timeout: 5000 });
 });

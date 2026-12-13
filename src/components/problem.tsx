@@ -16,7 +16,7 @@ import type { CppExample } from "@/lib/cpp";
 import styles from "./problem.module.css";
 
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
-  loading: () => <p role="status">Loading C++ example…</p>,
+  loading: () => <p role="status">Loading C++23 solutions…</p>,
 });
 
 type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample };
@@ -220,7 +220,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
         <section className={`${styles.panel} ${styles.intro}`}>
           <div className={styles.symbol}><CodeXml size={31} strokeWidth={1.8} /></div>
           <h2>Solve from memory</h2>
-          <p>Try the problem on LeetCode, then come back to {example ? "compare with a C++ example" : solutions.length ? "compare solutions" : "save your solution"} and rate your attempt.</p>
+          <p>Try the problem on LeetCode, then come back to {example ? "compare C++23 solutions" : solutions.length ? "compare solutions" : "save your solution"} and rate your attempt.</p>
           <div className={styles.actions}>
             {openProblem}
             <Button variant="outline" className={styles.action} onClick={() => setRevealed(true)}>
@@ -234,14 +234,14 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
             <section className={styles.panel} ref={solutionPanel} tabIndex={-1} aria-label="Solution">
               {example && <div className={styles.switcher} role="group" aria-label="Solution view">
                 <Button variant="ghost" aria-pressed={!!reference} onClick={() => setShowExample(true)}>
-                  <CodeXml /> C++ example
+                  <CodeXml /> C++23 examples
                 </Button>
                 <Button variant="ghost" aria-pressed={!reference}
                   onClick={() => !solution && !draft ? newSolution() : setShowExample(false)}>
                   <FileCode2 /> {draft ? "My draft" : solution ? "My solution" : "Add solution"}
                 </Button>
               </div>}
-              {reference ? <CppReference example={reference} /> : <>
+              {reference ? <CppReference example={reference} title={title} /> : <>
               <div className={styles.row}>
                 <h2><FileCode2 /> {draft ? (editing ? "Edit solution" : "New solution") : "Solution"}</h2>
                 {!draft && (

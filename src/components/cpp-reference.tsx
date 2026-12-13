@@ -1,13 +1,17 @@
 "use client";
 
 import { memo, useRef, useState, type ReactNode } from "react";
-import { Check, Circle, CircleCheck, Copy } from "lucide-react";
+import { ArrowUpRight, Check, Circle, CircleCheck, Columns2, Copy } from "lucide-react";
 import Prism from "prismjs";
 import "prismjs/components/prism-c";
 import "prismjs/components/prism-cpp";
 import type { CppExample } from "@/lib/cpp";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import styles from "./problem.module.css";
+
+const sourceBase = "https://github.com/neetcode-gh/leetcode/blob/92556571dc26bfd5dc3b3d6fbda45a8edf117f27/cpp/";
+const labels = ["Interview pick", "NeetCode 150"];
 
 function highlight(tokens: Prism.TokenStream): ReactNode {
   if (typeof tokens === "string") return tokens;
@@ -21,7 +25,7 @@ const CppCode = memo(function CppCode({ code }: { code: string }) {
   return <code>{highlight(Prism.tokenize(code, Prism.languages.cpp))}</code>;
 });
 
-function CodeBlock({ code, name }: { code: string; name: string }) {
+function CodeBlock({ code, label }: { code: string; label: string }) {
   const block = useRef<HTMLPreElement>(null);
   const [status, setStatus] = useState<"Copy" | "Copied" | "Selected">("Copy");
   async function copyCode() {
@@ -37,38 +41,65 @@ function CodeBlock({ code, name }: { code: string; name: string }) {
   }
   return <>
     <div className={styles.codeHeader}>
-      <span>C++17 · {name}</span>
+      <span>{label} · C++23</span>
       <Button variant="ghost" size="sm" onClick={copyCode} onBlur={() => setStatus("Copy")}>
         {status === "Copied" ? <Check /> : <Copy />}<span aria-live="polite">{status}</span>
       </Button>
     </div>
-    <pre ref={block} tabIndex={0} aria-label="C++ reference code"><CppCode code={code} /></pre>
+    <pre ref={block} tabIndex={0} aria-label={`${label} C++ code`}><CppCode code={code} /></pre>
   </>;
 }
 
-export function CppReference({ example }: { example: CppExample }) {
+export function CppReference({ example, title }: { example: CppExample; title: string }) {
   const [choice, setChoice] = useState(0);
-  const options = [example, example.alternative];
-  const active = options[choice];
+  const options = [example, example.neetcode];
+  const attribution = <div className={styles.sourceLinks}>
+    <a href={sourceBase + example.neetcode.file} target="_blank" rel="noopener noreferrer">
+      Adapted from NeetCode C++ <ArrowUpRight size={13} />
+    </a>
+    <a href="/neetcode-license.txt" target="_blank" rel="noopener noreferrer">MIT license</a>
+  </div>;
   return <div className={styles.example}>
     <div role="group" aria-label="Choose a C++ approach" className={styles.compare}>
       <div className={styles.columns} aria-hidden="true">
         <span>Approach</span><span>Time</span><span>Space</span>
       </div>
       {options.map(({ name, time, space }, i) =>
-        <Button variant="ghost" key={name} className={styles.columns}
+        <Button variant="ghost" key={labels[i]} className={styles.columns}
           aria-pressed={i === choice} onClick={() => setChoice(i)}>
           <span className={styles.method}>
             {i === choice ? <CircleCheck /> : <Circle />}
-            <span>{name}{i === 0 && <small>Interview pick</small>}</span>
+            <span>{labels[i]}<small>{name}</small></span>
           </span>
           <span><span className={styles.costLabel}>Time </span>{time}</span>
           <span><span className={styles.costLabel}>Space </span>{space}</span>
         </Button>
       )}
     </div>
-    <p><strong>{example.name}:</strong> {example.approach}</p>
-    <p><strong>Tradeoff:</strong> {example.alternative.tradeoff}</p>
-    <CodeBlock key={active.name} code={active.code} name={active.name} />
+    <p><strong>Interview pick:</strong> {example.approach}</p>
+    <p><strong>Comparison:</strong> {example.neetcode.comparison}</p>
+    <div className={`${styles.row} ${styles.compareTools}`}>
+      {attribution}
+      <Dialog>
+        <DialogTrigger render={<Button variant="outline" size="sm" />}>
+          <Columns2 /> Compare code
+        </DialogTrigger>
+        <DialogContent className={styles.comparisonDialog}>
+          <DialogTitle className="pr-8">{title} · C++23</DialogTitle>
+          <DialogDescription>{example.neetcode.comparison}</DialogDescription>
+          <div className={styles.sideBySide}>
+            {options.map(({ name, time, space, code }, i) =>
+              <div className={styles.example} key={labels[i]}>
+                <strong>{name}</strong>
+                <div className={styles.costs}>Time: {time} · Space: {space}</div>
+                <CodeBlock code={code} label={labels[i]} />
+              </div>
+            )}
+          </div>
+          {attribution}
+        </DialogContent>
+      </Dialog>
+    </div>
+    <CodeBlock key={choice} code={options[choice].code} label={labels[choice]} />
   </div>;
 }

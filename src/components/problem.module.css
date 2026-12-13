@@ -106,12 +106,12 @@
   font-size: 13px;
   margin: 16px 0 10px;
 }
-.panel pre, .editor .source {
+.panel pre, .editor .source, .example pre {
   font: 13px/1.65 ui-monospace, "SFMono-Regular", Consolas, monospace;
   tab-size: 4;
   max-height: 360px;
 }
-.panel pre {
+.panel pre, .example pre {
   background: #f6f9f7;
   color: #1d3931;
   padding: 16px;
@@ -138,8 +138,36 @@
   color: #04704d;
   font-weight: 600;
 }
-.example { container-type: inline-size; }
+.example { min-width: 0; }
+.panel > .example { container-type: inline-size; }
 .example p { font-size: 14px; color: #33493e; margin-top: 10px; }
+.compareTools { margin-block: 14px; }
+.sourceLinks, .sourceLinks a { display: flex; align-items: center; gap: 3px; }
+.sourceLinks { flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #426756; }
+.sourceLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.comparisonDialog {
+  width: calc(100% - 32px);
+  max-width: 1440px;
+  max-height: 92dvh;
+  overflow: auto;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(16px, 2vw, 28px);
+}
+.sideBySide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.sideBySide .example {
+  display: flex;
+  flex-direction: column;
+}
+.costs { flex: 1; font-size: 13px; color: #53675d; padding-block: 4px 12px; }
+.comparisonDialog .example pre { height: 56dvh; max-height: 680px; }
+@media (max-width: 860px) {
+  .sideBySide { grid-template-columns: minmax(0, 1fr); }
+  .comparisonDialog .example pre { height: 40dvh; }
+}
 .compare { display: grid; gap: 4px; margin-bottom: 16px; }
 .compare .columns {
   display: grid;
@@ -177,11 +205,9 @@
   .compare div.columns { display: none; }
   .compare button.columns { display: flex; flex-wrap: wrap; justify-content: start; }
   .method { width: 100%; }
-  .method small { display: inline-block; margin-left: 8px; }
   .costLabel { position: static; clip-path: none; color: var(--muted); }
 }
 .codeHeader {
-  margin-top: 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;

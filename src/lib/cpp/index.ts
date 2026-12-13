@@ -13,7 +13,7 @@ type Implementation = {
 
 export type CppExample = Implementation & {
   approach: string;
-  alternative: Implementation & { tradeoff: string };
+  neetcode: Implementation & { file: string; comparison: string };
 };
 
 // Only the current example crosses the server/client boundary.
