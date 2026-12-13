@@ -119,8 +119,13 @@ i.Hard { background: #f37470; }
 footer { text-align: center; color: var(--soft); padding: 5px 0 22px; font-size: 12px; }
 .login { max-width: 410px; margin: 15vh auto; display: grid; gap: 20px; padding: 36px; }
 .login p, .empty, .finder-results p { color: var(--soft); }
-.finder-results { max-height: 44vh; overflow-y: auto; }
-.finder-results a { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 11px 6px; border-bottom: 1px solid var(--line); }
+.finder-results { max-height: 44vh; overflow-y: auto; overflow-anchor: none; }
+.finder-results ul { position: relative; }
+.finder-results li { position: absolute; inset-inline: 0; }
+.finder-results a { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding-inline: 6px; border-bottom: 1px solid var(--line); }
+.finder-results a:focus-visible { outline-offset: -3px; }
+.finder-results a span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.finder-results .tag { flex: none; }
 .new-problem, .new-problem label, .library { display: grid; gap: 14px; }
 .new-problem label { gap: 6px; }
 .new-problem select { padding: 7px; background: white; border: 1px solid var(--line); border-radius: 8px; }

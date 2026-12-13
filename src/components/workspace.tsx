@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronRight, CodeXml, Download, LogOut, Map as MapIcon, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,20 +47,78 @@ export function SignIn({ configured }: { configured: boolean }) {
   </main>;
 }
 
+const rowHeight = 48;
+const overscan = 5;
+
+function FinderResults({ results, close, firstLink }: {
+  results: Problem[];
+  close: () => void;
+  firstLink: React.RefObject<HTMLAnchorElement | null>;
+}) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const [firstVisible, setFirstVisible] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(10);
+  const [focused, setFocused] = useState<number | null>(null);
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      setVisibleCount(Math.ceil(entry.contentRect.height / rowHeight) + 1);
+    });
+    observer.observe(viewport.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  // Keep native Tab order at both entrances and around focus, even after a scroll jump.
+  const last = results.length - 1;
+  const rows = new Set([0, last]);
+  const end = Math.min(results.length, firstVisible + visibleCount + overscan);
+  for (let i = Math.max(0, firstVisible - overscan); i < end; i++) rows.add(i);
+  if (focused !== null) {
+    for (let i = Math.max(0, focused - 1); i <= Math.min(last, focused + 1); i++) rows.add(i);
+  }
+
+  function navigate(event: React.KeyboardEvent<HTMLAnchorElement>, index: number) {
+    const target = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: last }[event.key];
+    if (target === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    viewport.current?.querySelector<HTMLAnchorElement>(`[aria-posinset="${target + 1}"] a`)?.focus();
+  }
+
+  return <div ref={viewport} className="finder-results"
+    onScroll={e => setFirstVisible(Math.floor(e.currentTarget.scrollTop / rowHeight))}>
+    <ul aria-label="Matching problems" style={{ height: results.length * rowHeight }}>
+      {[...rows].sort((a, b) => a - b).map(index => {
+        const p = results[index];
+        return <li key={p.slug} aria-posinset={index + 1} aria-setsize={results.length}
+          style={{ top: index * rowHeight, height: rowHeight }}>
+          <Link ref={index === 0 ? firstLink : undefined} prefetch={false} href={`/problems/${p.slug}`} onClick={close}
+            onFocus={() => setFocused(index)} onBlur={() => setFocused(null)} onKeyDown={e => navigate(e, index)}>
+            <span title={p.title}>{p.title}</span><span className={`tag ${p.difficulty}`}>{p.difficulty}</span>
+          </Link>
+        </li>;
+      })}
+    </ul>
+  </div>;
+}
+
 function Finder({ initial, problems, close }: { initial: string; problems: Problem[]; close: () => void }) {
   const [query, setQuery] = useState(initial);
+  const firstLink = useRef<HTMLAnchorElement>(null);
   const router = useRouter();
   const slug = problemSlug(query);
   // Tracked problems arrive in due-date order. Keep them ahead of untried matches.
-  const all = new Map([...problems, ...catalog].map(p => [p.slug, p]));
-  const results = search(query, Array.from(all.values()));
+  const all = useMemo(() => Array.from(new Map([...problems, ...catalog].map(p => [p.slug, p])).values()), [problems]);
+  const results = query.trim() ? search(query, all) : all;
   const isNew = slug && !results.length;
   return <>
     <DialogTitle className="text-xl font-semibold">Find a problem</DialogTitle>
     <Input autoFocus className="h-11" placeholder="Search by title or paste a LeetCode link" aria-label="Search problems"
       value={query} onChange={e => setQuery(e.target.value)}
       onKeyDown={e => {
-        if (e.key === "Enter" && results.length) {
+        if (e.key === "ArrowDown" && firstLink.current) {
+          e.preventDefault();
+          firstLink.current.focus();
+        } else if (e.key === "Enter" && results.length) {
           close();
           router.push(`/problems/${results[0].slug}`);
         }
@@ -81,11 +139,8 @@ function Finder({ initial, problems, close }: { initial: string; problems: Probl
         <option>Easy</option><option>Medium</option><option>Hard</option>
       </select></label>
       <Button type="submit">Continue <ChevronRight /></Button>
-    </form> : <div className="finder-results">
-      {results.length ? results.map(p => <Link prefetch={false} key={p.slug} href={`/problems/${p.slug}`} onClick={close}>
-        <span>{p.title}</span><span className={`tag ${p.difficulty}`}>{p.difficulty}</span>
-      </Link>) : <p>No match. Use a link in the format https://leetcode.com/problems/two-sum/ to add a problem.</p>}
-    </div>}
+    </form> : results.length ? <FinderResults key={query} results={results} close={close} firstLink={firstLink} />
+      : <div className="finder-results"><p>No match. Use a link in the format https://leetcode.com/problems/two-sum/ to add a problem.</p></div>}
   </>;
 }
 
