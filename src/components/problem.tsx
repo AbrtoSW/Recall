@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Detail, Grade, Update } from "@/lib/types";
 import styles from "./problem.module.css";
 
-type Props = { problem: Detail; nextSlug: string | null; review: boolean };
+type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string };
 type Draft = NonNullable<Update["solution"]>;
 const emptyDraft: Draft = { code: "", language: "", notes: "" };
 const grades = [
@@ -116,7 +116,7 @@ export function ProblemView(props: Props) {
   return <Attempt key={`${props.problem.slug}:${props.review}`} {...props} />;
 }
 
-function Attempt({ problem, nextSlug, review }: Props) {
+function Attempt({ problem, nextSlug, review, today }: Props) {
   const router = useRouter();
   const solutionPanel = useRef<HTMLElement>(null);
   const [data, setData] = useState(problem);
@@ -188,7 +188,12 @@ function Attempt({ problem, nextSlug, review }: Props) {
           <div className={styles.meta}>
             <span className={styles.badge} data-difficulty={difficulty}>{difficulty}</span>
             {revealed && topic && <span>{topic}</span>}
-            {due && <span><CalendarDays size={15} /> Due {dueDate(due)}</span>}
+            {due && (
+              <span>
+                <CalendarDays size={15} />
+                {due < today ? "Overdue since" : "Due"} {dueDate(due)}
+              </span>
+            )}
           </div>
         </div>
         {revealed && openProblem}
@@ -278,10 +283,13 @@ function Attempt({ problem, nextSlug, review }: Props) {
                   <div className={styles.ratings}>
                     {grades.map(({ grade, label, hint }) => (
                       <Button variant="outline" key={grade} disabled={busy || !!(changed && !saveDraft)}
-                        onClick={() => save({ grade, solution: saveDraft })}>
+                        onClick={() => save(saveDraft ? { grade, solution: saveDraft } : { grade, solutionId: solution?.id })}>
                         <strong className={styles.grade} data-grade={grade}>{label}</strong>
                         <span>{hint}</span>
-                        <time dateTime={previews[grade]}>{pending === grade ? "Saving…" : dueDate(previews[grade])}</time>
+                        <time dateTime={previews[grade]}>
+                          <span>Next review</span>
+                          {pending === grade ? "Saving…" : dueDate(previews[grade])}
+                        </time>
                       </Button>
                     ))}
                   </div>

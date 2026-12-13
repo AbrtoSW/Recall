@@ -155,6 +155,7 @@
 .grade[data-grade="4"]::before { background: #5c8bdd; }
 .ratings button > span { font-size: 12px; font-weight: 400; line-height: 1.5; color: var(--muted); }
 .ratings time { margin-top: 6px; font-size: 12px; font-weight: 570; }
+.ratings time span { display: block; font-weight: 400; color: var(--muted); }
 
 .history .panel { padding: 20px; }
 .history h2 { font-size: 15px; }
@@ -187,6 +188,7 @@
 }
 
 @media (max-width: 820px) {
+  .back { min-height: 44px; margin-block: -12px 8px; font-size: 14px; }
   .layout { grid-template-columns: minmax(0, 1fr); }
   .history { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
