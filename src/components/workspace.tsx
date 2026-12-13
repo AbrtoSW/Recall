@@ -72,7 +72,7 @@ function Finder({ initial, problems, close }: { initial: string; problems: Probl
       close();
       router.push(`/problems/${slug}?${params}`);
     }}>
-      <a className="break-all text-primary underline" target="_blank" rel="noreferrer"
+      <a className="break-all text-primary underline" target="_blank" rel="noopener noreferrer"
         href={`https://leetcode.com/problems/${slug}/`}>leetcode.com/problems/{slug}/</a>
       <label>Problem title<Input name="title" required pattern=".*\S.*" maxLength={160}
         defaultValue={titleFromSlug(slug)} /></label>

@@ -51,3 +51,5 @@ Redeploy after configuration. Verify that signed-out visitors cannot view the tr
 ## Download a backup
 
 Open the account menu and choose **Export JSON**. The download includes problems, schedules, attempts, solution versions and pinned solution IDs. Store it privately: it contains your code and notes.
+
+Use `problems[].due` for the current next review date (New York calendar day). `attempts[].revlog.dueAt` records the FSRS schedule **before** that rating. The original attempt timestamp is `created_at`; FSRS uses a normalized timestamp for the study day.
