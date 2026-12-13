@@ -17,7 +17,14 @@ export function search(query: string, problems: Problem[]) {
   const slug = problemSlug(query);
   if (slug) return problems.filter(p => p.slug === slug);
   const tokens = query.toLowerCase().trim().split(/[\s-]+/);
-  return problems.filter(p => tokens.every(t => p.slug.includes(t) || p.title.toLowerCase().includes(t)));
+  const exact = (p: Problem) => Number(p.slug === tokens.join("-"));
+  return problems.filter(p => tokens.every(t => p.slug.includes(t) || p.title.toLowerCase().includes(t)))
+    .sort((a,b) => exact(b) - exact(a));
+}
+
+export function titleFromSlug(slug: string) {
+  return slug.split("-").map(word => /^(ii|iii|iv|vi|vii|viii|ix|lru|lfu|bst|sql)$/.test(word)
+    ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
 export function dueQueue({ problems, today }: Dashboard) {

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { catalog, problemSlug, search } from "@/lib/catalog";
+import { catalog, problemSlug, search, titleFromSlug } from "@/lib/catalog";
 import type { Problem } from "@/lib/types";
 import icon from "@/app/icon.svg";
 
@@ -51,7 +51,9 @@ function Finder({ initial, problems, close }: { initial: string; problems: Probl
   const [query, setQuery] = useState(initial);
   const router = useRouter();
   const slug = problemSlug(query);
-  const results = search(query, [...catalog, ...problems.filter(p => !catalog.some(c => c.slug === p.slug))]);
+  // Tracked problems arrive in due-date order. Keep them ahead of untried matches.
+  const all = new Map([...problems, ...catalog].map(p => [p.slug, p]));
+  const results = search(query, Array.from(all.values()));
   const isNew = slug && !results.length;
   return <>
     <DialogTitle className="text-xl font-semibold">Find a problem</DialogTitle>
@@ -70,16 +72,19 @@ function Finder({ initial, problems, close }: { initial: string; problems: Probl
       close();
       router.push(`/problems/${slug}?${params}`);
     }}>
+      <a className="break-all text-primary underline" target="_blank" rel="noreferrer"
+        href={`https://leetcode.com/problems/${slug}/`}>leetcode.com/problems/{slug}/</a>
       <label>Problem title<Input name="title" required pattern=".*\S.*" maxLength={160}
-        defaultValue={slug.replaceAll("-", " ").replace(/\b\w/g, c => c.toUpperCase())} /></label>
-      <label>Difficulty<select name="difficulty" defaultValue="Medium">
+        defaultValue={titleFromSlug(slug)} /></label>
+      <label>Difficulty<select name="difficulty" defaultValue="" required>
+        <option value="" disabled>Choose difficulty</option>
         <option>Easy</option><option>Medium</option><option>Hard</option>
       </select></label>
       <Button type="submit">Continue <ChevronRight /></Button>
     </form> : <div className="finder-results">
-      {results.length ? results.map(p => <Link key={p.slug} href={`/problems/${p.slug}`} onClick={close}>
+      {results.length ? results.map(p => <Link prefetch={false} key={p.slug} href={`/problems/${p.slug}`} onClick={close}>
         <span>{p.title}</span><span className={`tag ${p.difficulty}`}>{p.difficulty}</span>
-      </Link>) : <p>No match. For problems outside NeetCode 150, paste a LeetCode problem URL.</p>}
+      </Link>) : <p>No match. Use a link in the format https://leetcode.com/problems/two-sum/ to add a problem.</p>}
     </div>}
   </>;
 }
@@ -119,7 +124,7 @@ export function Workspace({ children, demo, problems }: { children: React.ReactN
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52 p-2">
             <p className="px-2 py-2 text-xs text-muted-foreground">{demo ? "Local demo · Sample data" : "Personal workspace"}</p>
-            <DropdownMenuItem onClick={() => location.assign("/api/export")}><Download />Export JSON</DropdownMenuItem>
+            <DropdownMenuItem render={<a href="/api/export" download />}><Download />Export JSON</DropdownMenuItem>
             {!demo && <DropdownMenuItem onClick={() => auth(false).catch(() => setError(true))}><LogOut />Sign out</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>

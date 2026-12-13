@@ -19,7 +19,7 @@ export function Library({ problems, roadmap = false }: { problems: Summary[]; ro
   const row = (p: Problem) => {
     const saved = tracked.get(p.slug);
     const versions = saved?.versions || 0;
-    return <Link className="library-row" href={`/problems/${p.slug}`} key={p.slug}>
+    return <Link prefetch={false} className="library-row" href={`/problems/${p.slug}`} key={p.slug}>
       {solved(p) ? <CheckCircle2 aria-label="Solved" color="#059568" /> : <Circle aria-label="Unsolved" color="#c8cfcb" />}
       <span>{p.title}</span>
       {!roadmap && <small>{saved?.bestId && <Pin size={14} />}{versions} {versions === 1 ? "version" : "versions"}</small>}

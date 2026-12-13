@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/inter/latin.css";
+import "@fontsource-variable/inter";
 import "./globals.css";
 import "./workspace.css";
 
