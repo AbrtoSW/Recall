@@ -1,4 +1,4 @@
-export default {
+const arrays = {
   "contains-duplicate": {
     approach: "Insert each number into a set. A failed insertion means the number appeared earlier.",
     time: "O(n)",
@@ -778,3 +778,5 @@ public:
 };`,
   },
 };
+
+export default arrays;

@@ -1,4 +1,4 @@
-export default {
+const trees = {
   "reverse-linked-list": {
     approach: "Save the next node before reversing each link. The previous pointer always heads the reversed prefix.",
     time: "O(n)",
@@ -760,3 +760,5 @@ public:
 };`,
   },
 };
+
+export default trees;

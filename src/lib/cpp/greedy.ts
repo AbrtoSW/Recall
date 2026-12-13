@@ -1,4 +1,4 @@
-export default {
+const greedy = {
   "maximum-subarray": {
     approach: "At each number, either extend the best subarray ending just before it or start fresh. Track the largest ending sum seen, starting with the first number so all-negative inputs work.",
     time: "O(n)",
@@ -642,3 +642,5 @@ public:
 };`,
   },
 };
+
+export default greedy;

@@ -1,4 +1,4 @@
-export default {
+const graphs = {
   "kth-largest-element-in-a-stream": {
     approach: "Keep the k largest values seen so far in a min-heap. Once it holds k values, its smallest element is the kth largest overall.",
     time: "O(n log k) to build, O(log k) per add",
@@ -870,3 +870,5 @@ public:
 };`,
   },
 };
+
+export default graphs;

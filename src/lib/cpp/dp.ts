@@ -1,4 +1,4 @@
-export default {
+const dp = {
   "reconstruct-itinerary": {
     approach: "Follow the smallest unused destination first, sorting in reverse so each ticket pops off the back. Append airports only when stranded, then reverse the result so a dead end comes last.",
     time: "O(E log E)",
@@ -705,3 +705,5 @@ public:
 };`,
   },
 };
+
+export default dp;
