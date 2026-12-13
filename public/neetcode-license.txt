@@ -1,5 +1,8 @@
 src/lib/neetcode.json is adapted from https://github.com/neetcode-gh/leetcode/blob/main/.problemSiteData.json
 
+The NeetCode 150 C++ references in src/lib/cpp are adapted from:
+https://github.com/neetcode-gh/leetcode/tree/92556571dc26bfd5dc3b3d6fbda45a8edf117f27/cpp
+
 MIT License
 
 Copyright (c) 2022 neetcode-gh
