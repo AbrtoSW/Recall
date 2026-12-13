@@ -11,7 +11,7 @@ public:
         for (const auto& ticket : tickets)
             flights[ticket[0]].push_back(ticket[1]);
         for (auto& [airport, destinations] : flights)
-            sort(destinations.rbegin(), destinations.rend());
+            ranges::sort(destinations, greater<>{});
 
         vector<string> path = {"JFK"};
         vector<string> route;
@@ -25,36 +25,40 @@ public:
                 destinations.pop_back();
             }
         }
-        reverse(route.begin(), route.end());
+        ranges::reverse(route);
         return route;
     }
 };`,
-    alternative: {
-      name: "Recursive Hierholzer with heaps",
-      time: "O(E log E)",
+    neetcode: {
+      file: "0332-reconstruct-itinerary.cpp",
+      name: "Recursive Hierholzer traversal",
+      time: "O(E log E) average",
       space: "O(E)",
-      tradeoff: "Sorted vectors make each destination pop constant time and avoid deep recursion. Min-heaps are convenient if tickets arrive incrementally before traversal.",
+      comparison: "Both build the route in reverse. NeetCode uses recursion and a multiset per airport; the iterative version sorts once and pops destinations without growing the call stack.",
       code: `class Solution {
 public:
     vector<string> findItinerary(vector<vector<string>>& tickets) {
-        using Destinations = priority_queue<string, vector<string>, greater<string>>;
-        map<string, Destinations> flights;
-        for (const auto& ticket : tickets)
-            flights[ticket[0]].push(ticket[1]);
+        unordered_map<string, multiset<string>> m;
+        for (int i = 0; i < tickets.size(); i++) {
+            m[tickets[i][0]].insert(tickets[i][1]);
+        }
 
-        vector<string> route;
-        function<void(string)> visit = [&](string airport) {
-            auto& outgoing = flights[airport];
-            while (!outgoing.empty()) {
-                string next = outgoing.top();
-                outgoing.pop();
-                visit(next);
-            }
-            route.push_back(airport);
-        };
-        visit("JFK");
-        reverse(route.begin(), route.end());
-        return route;
+        vector<string> result;
+        dfs(m, "JFK", result);
+        reverse(result.begin(), result.end());
+        return result;
+    }
+
+private:
+    void dfs(unordered_map<string, multiset<string>>& m,
+        string airport, vector<string>& result) {
+        while (!m[airport].empty()) {
+            string next = *m[airport].begin();
+            m[airport].erase(m[airport].begin());
+            dfs(m, next, result);
+        }
+
+        result.push_back(airport);
     }
 };`,
     },
@@ -67,7 +71,7 @@ public:
     code: `class Solution {
 public:
     int minCostConnectPoints(vector<vector<int>>& points) {
-        int n = points.size();
+        int n = ssize(points);
         vector<int> cheapest(n, INT_MAX);
         vector<bool> used(n);
         cheapest[0] = 0;
@@ -91,45 +95,49 @@ public:
         return total;
     }
 };`,
-    alternative: {
-      name: "Kruskal with union-find",
-      time: "O(n² log n)",
-      space: "O(n²)",
-      tradeoff: "Prim avoids storing and sorting every pair of points. Kruskal is more attractive when a sparse edge list is already available.",
+    neetcode: {
+      file: "1584-min-cost-to-connect-all-points.cpp",
+      name: "Dense Prim’s algorithm",
+      time: "O(n²)",
+      space: "O(n)",
+      comparison: "Both run Prim without storing edges. NeetCode tracks the chosen edge cost separately; the primary skips distance calculations for points already in the tree.",
       code: `class Solution {
 public:
     int minCostConnectPoints(vector<vector<int>>& points) {
         int n = points.size();
-        vector<tuple<int, int, int>> edges;
-        for (int i = 0; i < n; ++i) {
-            for (int j = 0; j < i; ++j) {
-                int cost = abs(points[i][0] - points[j][0])
-                         + abs(points[i][1] - points[j][1]);
-                edges.emplace_back(cost, i, j);
-            }
-        }
-        sort(edges.begin(), edges.end());
-        vector<int> parent(n), size(n, 1);
-        iota(parent.begin(), parent.end(), 0);
-        auto root = [&](int x) {
-            while (parent[x] != x) {
-                parent[x] = parent[parent[x]];
-                x = parent[x];
-            }
-            return x;
-        };
+        int edgesUsed = 0;
 
-        int total = 0;
-        for (auto [cost, u, v] : edges) {
-            int a = root(u), b = root(v);
-            if (a == b) continue;
-            if (size[a] < size[b]) swap(a, b);
-            parent[b] = a;
-            size[a] += size[b];
-            total += cost;
-            if (size[a] == n) break;
+        vector<bool> inMST(n);
+        vector<int> minDist(n, INT_MAX);
+        minDist[0] = 0;
+        int result = 0;
+
+        while (edgesUsed < n) {
+            int currMinEdge = INT_MAX;
+            int currNode = -1;
+
+            for (int i = 0; i < n; i++) {
+                if (!inMST[i] && currMinEdge > minDist[i]) {
+                    currMinEdge = minDist[i];
+                    currNode = i;
+                }
+            }
+
+            result += currMinEdge;
+            edgesUsed++;
+            inMST[currNode] = true;
+
+            for (int i = 0; i < n; i++) {
+                int cost = abs(points[currNode][0] - points[i][0])
+                    + abs(points[currNode][1] - points[i][1]);
+
+                if (!inMST[i] && minDist[i] > cost) {
+                    minDist[i] = cost;
+                }
+            }
         }
-        return total;
+
+        return result;
     }
 };`,
     },
@@ -137,7 +145,7 @@ public:
   "network-delay-time": {
     name: "Dijkstra with a min-heap",
     approach: "Run Dijkstra’s algorithm from k, skipping stale heap entries. The last arrival determines the delay unless a node is unreachable.",
-    time: "O((V + E) log V)",
+    time: "O(V + E log V)",
     space: "O(V + E)",
     code: `class Solution {
 public:
@@ -166,30 +174,59 @@ public:
         return last == INT_MAX ? -1 : last;
     }
 };`,
-    alternative: {
-      name: "Bellman–Ford",
-      time: "O(VE)",
-      space: "O(V)",
-      tradeoff: "Nonnegative delays favor Dijkstra on sparse graphs. Bellman–Ford scans the supplied edges directly, saving storage at the cost of repeated passes.",
+    neetcode: {
+      file: "0743-network-delay-time.cpp",
+      name: "Dijkstra with a min-heap",
+      time: "O(V + E log V)",
+      space: "O(V + E)",
+      comparison: "Both skip stale heap entries in Dijkstra. NeetCode stores each edge as (time, destination), while the primary uses (destination, time) and structured bindings.",
       code: `class Solution {
 public:
     int networkDelayTime(vector<vector<int>>& times, int n, int k) {
-        vector<int> delay(n + 1, INT_MAX);
-        delay[k] = 0;
-        for (int pass = 1; pass < n; ++pass) {
-            bool changed = false;
-            for (const auto& edge : times) {
-                int from = edge[0], to = edge[1], weight = edge[2];
-                if (delay[from] == INT_MAX) continue;
-                if (delay[from] + weight < delay[to]) {
-                    delay[to] = delay[from] + weight;
-                    changed = true;
+        vector<vector<pair<int, int>>> adj(n + 1);
+        for (int i = 0; i < times.size(); i++) {
+            int source = times[i][0];
+            int dest = times[i][1];
+            int time = times[i][2];
+            adj[source].push_back({time, dest});
+        }
+
+        vector<int> signalReceiveTime(n + 1, INT_MAX);
+        priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> pq;
+        pq.push({0, k});
+
+        signalReceiveTime[k] = 0;
+
+        while (!pq.empty()) {
+            int currNodeTime = pq.top().first;
+            int currNode = pq.top().second;
+            pq.pop();
+
+            if (currNodeTime > signalReceiveTime[currNode]) {
+                continue;
+            }
+
+            for (int i = 0; i < adj[currNode].size(); i++) {
+                pair<int, int> edge = adj[currNode][i];
+                int time = edge.first;
+                int neighborNode = edge.second;
+
+                if (signalReceiveTime[neighborNode] > currNodeTime + time) {
+                    signalReceiveTime[neighborNode] = currNodeTime + time;
+                    pq.push({signalReceiveTime[neighborNode], neighborNode});
                 }
             }
-            if (!changed) break;
         }
-        int last = *max_element(delay.begin() + 1, delay.end());
-        return last == INT_MAX ? -1 : last;
+
+        int result = INT_MIN;
+        for (int i = 1; i <= n; i++) {
+            result = max(result, signalReceiveTime[i]);
+        }
+
+        if (result == INT_MAX) {
+            return -1;
+        }
+        return result;
     }
 };`,
     },
@@ -202,8 +239,8 @@ public:
     code: `class Solution {
 public:
     int swimInWater(vector<vector<int>>& grid) {
-        int n = grid.size();
-        using Cell = tuple<int, int, int>;
+        int n = ssize(grid);
+        using Cell = array<int, 3>;
         priority_queue<Cell, vector<Cell>, greater<Cell>> frontier;
         vector<vector<bool>> seen(n, vector<bool>(n));
         frontier.push({grid[0][0], 0, 0});
@@ -227,45 +264,55 @@ public:
         return -1;
     }
 };`,
-    alternative: {
-      name: "Binary search with BFS",
+    neetcode: {
+      file: "0778-swim-in-rising-water.cpp",
+      name: "Min-heap flood fill",
       time: "O(n² log n)",
       space: "O(n²)",
-      tradeoff: "The heap visits each cell at most once. Binary search repeats BFS but makes correctness easy to explain: raising the water never breaks a path.",
+      comparison: "Both expand the lowest frontier cell. NeetCode includes the destination height up front and stops when it sees the destination; the primary waits until it pops that cell.",
       code: `class Solution {
 public:
     int swimInWater(vector<vector<int>>& grid) {
         int n = grid.size();
-        int step[] = {-1, 0, 1, 0, -1};
-        auto reachable = [&](int level) {
-            queue<pair<int, int>> pending;
-            vector<vector<bool>> seen(n, vector<bool>(n));
-            pending.push({0, 0});
-            seen[0][0] = true;
-            while (!pending.empty()) {
-                auto [row, col] = pending.front();
-                pending.pop();
-                if (row == n - 1 && col == n - 1) return true;
-                for (int d = 0; d < 4; ++d) {
-                    int r = row + step[d], c = col + step[d + 1];
-                    if (r < 0 || c < 0 || r >= n || c >= n) continue;
-                    if (seen[r][c] || grid[r][c] > level) continue;
-                    seen[r][c] = true;
-                    pending.push({r, c});
-                }
-            }
-            return false;
-        };
-
-        int low = max(grid[0][0], grid[n - 1][n - 1]);
-        int high = n * n - 1;
-        while (low < high) {
-            int mid = low + (high - low) / 2;
-            if (reachable(mid)) high = mid;
-            else low = mid + 1;
+        if (n == 1) {
+            return 0;
         }
-        return low;
+
+        vector<vector<bool>> visited(n, vector<bool>(n));
+        visited[0][0] = true;
+        int result = max(grid[0][0], grid[n - 1][n - 1]);
+
+        priority_queue<vector<int>, vector<vector<int>>, greater<vector<int>>> pq;
+        pq.push({result, 0, 0});
+
+        while (!pq.empty()) {
+            vector<int> curr = pq.top();
+            pq.pop();
+
+            result = max(result, curr[0]);
+
+            for (int i = 0; i < 4; i++) {
+                int x = curr[1] + dirs[i][0];
+                int y = curr[2] + dirs[i][1];
+
+                if (x < 0 || x >= n || y < 0 || y >= n || visited[x][y]) {
+                    continue;
+                }
+
+                if (x == n - 1 && y == n - 1) {
+                    return result;
+                }
+
+                pq.push({grid[x][y], x, y});
+                visited[x][y] = true;
+            }
+        }
+
+        return -1;
     }
+
+private:
+    vector<vector<int>> dirs = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 };`,
     },
   },
@@ -283,13 +330,13 @@ public:
         for (const auto& word : words)
             for (char ch : word) present[ch - 'a'] = true;
 
-        for (int i = 1; i < words.size(); ++i) {
+        for (int i = 1; i < ssize(words); ++i) {
             const auto& a = words[i - 1];
             const auto& b = words[i];
             int j = 0;
-            while (j < a.size() && j < b.size() && a[j] == b[j]) ++j;
-            if (j == b.size() && a.size() > b.size()) return "";
-            if (j == a.size() || j == b.size()) continue;
+            while (j < ssize(a) && j < ssize(b) && a[j] == b[j]) ++j;
+            if (j == ssize(b) && a.size() > b.size()) return "";
+            if (j == ssize(a) || j == ssize(b)) continue;
             int from = a[j] - 'a', to = b[j] - 'a';
             if (!edge[from][to]) {
                 edge[from][to] = true;
@@ -314,48 +361,55 @@ public:
                     ready.push(to);
             }
         }
-        return order.size() == letters ? order : "";
+        return ssize(order) == letters ? order : "";
     }
 };`,
-    alternative: {
-      name: "Three-color DFS",
-      time: "O(N + A)",
+    neetcode: {
+      file: "0269-alien-dictionary.cpp",
+      name: "Map-based Kahn’s algorithm",
+      time: "O(N log(A + 1))",
       space: "O(A + E)",
-      tradeoff: "The fixed alphabet makes Kahn’s edge deduplication cheap. DFS with adjacency lists scales to sparse constraints, storing E first-mismatch edges including repeats.",
+      comparison: "Both topologically sort letters. NeetCode stores E mismatch edges including repeats in adjacency lists; the primary deduplicates edges in a fixed alphabet matrix.",
       code: `class Solution {
 public:
     string alienOrder(vector<string>& words) {
-        vector<vector<int>> after(26);
-        vector<bool> present(26);
-        for (const auto& word : words)
-            for (char ch : word) present[ch - 'a'] = true;
-
-        for (int i = 1; i < words.size(); ++i) {
-            const string& a = words[i - 1];
-            const string& b = words[i];
-            int j = 0;
-            while (j < min(a.size(), b.size()) && a[j] == b[j]) ++j;
-            if (j == b.size() && a.size() > b.size()) return "";
-            if (j < min(a.size(), b.size()))
-                after[a[j] - 'a'].push_back(b[j] - 'a');
+        map<char, int> degree;
+        map<char, vector<char>> graph;
+        int n = words.size();
+        for (const auto& word : words) {
+            for (char ch : word) degree[ch] = 0;
         }
 
-        vector<int> color(26);
-        string order;
-        function<bool(int)> visit = [&](int u) {
-            if (color[u] == 1) return false;
-            if (color[u] == 2) return true;
-            color[u] = 1;
-            for (int v : after[u])
-                if (!visit(v)) return false;
-            color[u] = 2;
-            order += 'a' + u;
-            return true;
-        };
-        for (int u = 0; u < 26; ++u)
-            if (present[u] && !visit(u)) return "";
-        reverse(order.begin(), order.end());
-        return order;
+        for (int i = 0; i < n - 1; ++i) {
+            const auto& first = words[i];
+            const auto& second = words[i + 1];
+            int length = min(first.size(), second.size());
+            int j = 0;
+            for (; j < length; ++j) {
+                char x = first[j], y = second[j];
+                if (x != y) {
+                    graph[x].push_back(y);
+                    ++degree[y];
+                    break;
+                }
+            }
+            if (j == length && first.size() > second.size()) return "";
+        }
+
+        string result;
+        queue<char> q;
+        for (auto [ch, count] : degree) {
+            if (count == 0) q.push(ch);
+        }
+        while (!q.empty()) {
+            char x = q.front();
+            q.pop();
+            result += x;
+            for (char y : graph[x]) {
+                if (--degree[y] == 0) q.push(y);
+            }
+        }
+        return result.size() == degree.size() ? result : "";
     }
 };`,
     },
@@ -383,33 +437,35 @@ public:
         return price[dst] == INT_MAX ? -1 : price[dst];
     }
 };`,
-    alternative: {
-      name: "Memoized flight search",
+    neetcode: {
+      file: "0787-cheapest-flights-within-k-stops.cpp",
+      name: "Bounded Bellman–Ford",
       time: "O((k + 1)(V + E))",
-      space: "O((k + 1)V + E)",
-      tradeoff: "Bounded relaxation needs only two price arrays. Memoization stores a separate answer for each city and flight budget but explores only reachable states.",
+      space: "O(V)",
+      comparison: "Both freeze the previous round’s prices so each pass adds at most one flight. NeetCode copies the updated prices back; the primary swaps the vectors.",
       code: `class Solution {
 public:
-    int findCheapestPrice(int n, vector<vector<int>>& flights,
-                          int src, int dst, int k) {
-        vector<vector<pair<int, int>>> graph(n);
-        for (const auto& flight : flights)
-            graph[flight[0]].push_back({flight[1], flight[2]});
-        vector<vector<int>> memo(n, vector<int>(k + 2, -1));
-        function<int(int, int)> cost = [&](int city, int left) {
-            if (city == dst) return 0;
-            if (left == 0) return INT_MAX;
-            int& best = memo[city][left];
-            if (best != -1) return best;
-            best = INT_MAX;
-            for (auto [next, fare] : graph[city]) {
-                int rest = cost(next, left - 1);
-                if (rest != INT_MAX) best = min(best, fare + rest);
+    int findCheapestPrice(int n, vector<vector<int>>& flights, int src, int dst, int k) {
+        vector<int> prices(n, INT_MAX);
+        prices[src] = 0;
+
+        for (int i = 0; i < k + 1; i++) {
+            vector<int> tmpPrices(begin(prices), end(prices));
+
+            for (auto it : flights) {
+                int s = it[0];
+                int d = it[1];
+                int p = it[2];
+
+                if (prices[s] == INT_MAX) continue;
+
+                if (prices[s] + p < tmpPrices[d]) {
+                    tmpPrices[d] = prices[s] + p;
+                }
             }
-            return best;
-        };
-        int answer = cost(src, k + 1);
-        return answer == INT_MAX ? -1 : answer;
+            prices = tmpPrices;
+        }
+        return prices[dst] == INT_MAX ? -1 : prices[dst];
     }
 };`,
     },
@@ -431,18 +487,33 @@ public:
         return oneBack;
     }
 };`,
-    alternative: {
-      name: "Bottom-up DP table",
+    neetcode: {
+      file: "0070-climbing-stairs.cpp",
+      name: "Rolling Fibonacci DP",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Two counters suffice for a single answer. A table is useful if you also need counts for many smaller staircases.",
+      space: "O(1)",
+      comparison: "Both keep two counts. NeetCode starts at steps one and two, while counting the empty climb lets the primary skip separate base-case returns.",
       code: `class Solution {
 public:
     int climbStairs(int n) {
-        vector<int> ways(n + 1, 1);
-        for (int i = 2; i <= n; ++i)
-            ways[i] = ways[i - 1] + ways[i - 2];
-        return ways[n];
+        if (n == 1) {
+            return 1;
+        }
+        if (n == 2) {
+            return 2;
+        }
+
+        int first = 1;
+        int second = 2;
+        int result = 0;
+
+        for (int i = 2; i < n; i++) {
+            result = first + second;
+            first = second;
+            second = result;
+        }
+
+        return result;
     }
 };`,
     },
@@ -456,7 +527,7 @@ public:
 public:
     int minCostClimbingStairs(vector<int>& cost) {
         int twoBack = 0, oneBack = 0;
-        for (int step = 2; step <= cost.size(); ++step) {
+        for (int step = 2; step <= ssize(cost); ++step) {
             int best = min(oneBack + cost[step - 1], twoBack + cost[step - 2]);
             twoBack = oneBack;
             oneBack = best;
@@ -464,22 +535,25 @@ public:
         return oneBack;
     }
 };`,
-    alternative: {
-      name: "Memoized suffix costs",
+    neetcode: {
+      file: "0746-min-cost-climbing-stairs.cpp",
+      name: "Rolling cost DP",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Rolling costs avoid the cache and call stack. Recursion makes the decision to pay here and jump one or two steps explicit.",
+      space: "O(1)",
+      comparison: "Both compute the same minimum from two previous costs. NeetCode saves the old one-step cost before overwriting it; the primary computes the new cost first.",
       code: `class Solution {
 public:
     int minCostClimbingStairs(vector<int>& cost) {
-        vector<int> memo(cost.size(), -1);
-        function<int(int)> climb = [&](int i) {
-            if (i >= cost.size()) return 0;
-            if (memo[i] == -1)
-                memo[i] = cost[i] + min(climb(i + 1), climb(i + 2));
-            return memo[i];
-        };
-        return min(climb(0), climb(1));
+        int downOne = 0;
+        int downTwo = 0;
+
+        for (int i = 2; i <= cost.size(); i++) {
+            int temp = downOne;
+            downOne = min(downOne + cost[i - 1], downTwo + cost[i - 2]);
+            downTwo = temp;
+        }
+
+        return downOne;
     }
 };`,
     },
@@ -501,21 +575,26 @@ public:
         return oneBack;
     }
 };`,
-    alternative: {
-      name: "Prefix DP table",
+    neetcode: {
+      file: "0198-house-robber.cpp",
+      name: "Rolling take-or-skip DP",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Rolling totals are enough for the payout. Keep all prefix totals if a follow-up asks which houses were chosen.",
+      space: "O(1)",
+      comparison: "Both choose between skipping the house and taking its cash plus the two-back total. NeetCode indexes the array; the primary iterates over cash values directly.",
       code: `class Solution {
 public:
     int rob(vector<int>& nums) {
-        int n = nums.size();
-        vector<int> best(n + 1);
-        for (int i = 1; i <= n; ++i) {
-            int take = nums[i - 1] + (i >= 2 ? best[i - 2] : 0);
-            best[i] = max(best[i - 1], take);
+        int prev = 0;
+        int curr = 0;
+        int next = 0;
+
+        for (int i = 0; i < nums.size(); i++) {
+            next = max(prev + nums[i], curr);
+            prev = curr;
+            curr = next;
         }
-        return best[n];
+
+        return curr;
     }
 };`,
     },
@@ -528,7 +607,7 @@ public:
     code: `class Solution {
 public:
     int rob(vector<int>& nums) {
-        int n = nums.size();
+        int n = ssize(nums);
         if (n == 1) return nums[0];
         auto robRange = [&](int begin, int end) {
             int twoBack = 0, oneBack = 0;
@@ -542,25 +621,40 @@ public:
         return max(robRange(0, n - 1), robRange(1, n));
     }
 };`,
-    alternative: {
-      name: "Memoized first-house decision",
+    neetcode: {
+      file: "0213-house-robber-ii.cpp",
+      name: "Two linear DP passes",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Two linear ranges reuse the basic robber solution with constant space. Memoizing whether the first house was robbed models the circular constraint directly.",
+      space: "O(1)",
+      comparison: "Both exclude one endpoint per pass. NeetCode’s helper uses inclusive bounds, while the primary lambda uses half-open ranges like standard C++ algorithms.",
       code: `class Solution {
 public:
     int rob(vector<int>& nums) {
         int n = nums.size();
-        vector<vector<int>> memo(n, vector<int>(2, -1));
-        function<int(int, bool)> best = [&](int i, bool tookFirst) {
-            if (i >= n || (i == n - 1 && tookFirst)) return 0;
-            int& answer = memo[i][tookFirst];
-            if (answer != -1) return answer;
-            int take = nums[i] + best(i + 2, tookFirst || i == 0);
-            answer = max(take, best(i + 1, tookFirst));
-            return answer;
-        };
-        return best(0, false);
+
+        if (n == 1) {
+            return nums[0];
+        }
+
+        int range1 = robber(nums, 0, n - 2);
+        int range2 = robber(nums, 1, n - 1);
+
+        return max(range1, range2);
+    }
+
+private:
+    int robber(vector<int>& nums, int start, int end) {
+        int prev = 0;
+        int curr = 0;
+        int next = 0;
+
+        for (int i = start; i <= end; i++) {
+            next = max(prev + nums[i], curr);
+            prev = curr;
+            curr = next;
+        }
+
+        return curr;
     }
 };`,
     },
@@ -573,7 +667,7 @@ public:
     code: `class Solution {
 public:
     string longestPalindrome(string s) {
-        int n = s.size(), start = 0, longest = 0;
+        int n = ssize(s), start = 0, longest = 0;
         auto expand = [&](int left, int right) {
             while (left >= 0 && right < n && s[left] == s[right]) {
                 --left;
@@ -592,40 +686,36 @@ public:
         return s.substr(start, longest);
     }
 };`,
-    alternative: {
-      name: "Manacher’s algorithm",
-      time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Center expansion is simpler to derive and needs no array. Use Manacher for a linear-time requirement: mirrored radii avoid repeating known matches.",
+    neetcode: {
+      file: "0005-longest-palindromic-substring.cpp",
+      name: "Expand around centers",
+      time: "O(n²)",
+      space: "O(1)",
+      comparison: "Both expand odd and even centers. NeetCode updates the best bounds through reference parameters; the primary captures those bounds in a local lambda.",
       code: `class Solution {
 public:
     string longestPalindrome(string s) {
-        string text = "#";
-        for (char ch : s) {
-            text += ch;
-            text += '#';
+        int maxStart = 0;
+        int maxLength = 1;
+
+        for (int i = 0; i + 1 < s.size(); i++) {
+            middleOut(s, i, i, maxStart, maxLength);
+            middleOut(s, i, i + 1, maxStart, maxLength);
         }
-        int n = text.size();
-        vector<int> radius(n);
-        int center = 0, right = 0, best = 0;
-        for (int i = 0; i < n; ++i) {
-            if (i < right)
-                radius[i] = min(right - i, radius[2 * center - i]);
-            int leftEdge = i - radius[i] - 1;
-            int rightEdge = i + radius[i] + 1;
-            while (leftEdge >= 0 && rightEdge < n &&
-                   text[leftEdge] == text[rightEdge]) {
-                ++radius[i];
-                --leftEdge;
-                ++rightEdge;
-            }
-            if (i + radius[i] > right) {
-                center = i;
-                right = i + radius[i];
-            }
-            if (radius[i] > radius[best]) best = i;
+
+        return s.substr(maxStart, maxLength);
+    }
+
+private:
+    void middleOut(const string& s, int i, int j, int& maxStart, int& maxLength) {
+        while (i >= 0 && j < s.size() && s[i] == s[j]) {
+            i--;
+            j++;
         }
-        return s.substr((best - radius[best]) / 2, radius[best]);
+        if (j - i - 1 > maxLength) {
+            maxStart = i + 1;
+            maxLength = j - i - 1;
+        }
     }
 };`,
     },
@@ -638,7 +728,7 @@ public:
     code: `class Solution {
 public:
     int countSubstrings(string s) {
-        int n = s.size(), total = 0;
+        int n = ssize(s), total = 0;
         for (int i = 0; i < n; ++i) {
             for (int gap = 0; gap <= 1; ++gap) {
                 int left = i, right = i + gap;
@@ -652,26 +742,32 @@ public:
         return total;
     }
 };`,
-    alternative: {
-      name: "Palindrome interval DP",
+    neetcode: {
+      file: "0647-palindromic-substrings.cpp",
+      name: "Expand around centers",
       time: "O(n²)",
-      space: "O(n²)",
-      tradeoff: "Expansion skips mismatched regions and needs no table. Interval DP is useful if you also need constant-time palindrome queries.",
+      space: "O(1)",
+      comparison: "Both count each successful expansion. NeetCode calls a helper twice per index; the primary loops over the two center offsets inline.",
       code: `class Solution {
 public:
     int countSubstrings(string s) {
-        int n = s.size(), total = 0;
-        vector<vector<bool>> palindrome(n, vector<bool>(n));
-        for (int left = n - 1; left >= 0; --left) {
-            for (int right = left; right < n; ++right) {
-                if (s[left] != s[right]) continue;
-                if (right - left < 2 || palindrome[left + 1][right - 1]) {
-                    palindrome[left][right] = true;
-                    ++total;
-                }
-            }
+        int result = 0;
+
+        for (int i = 0; i < s.size(); i++) {
+            middleOut(s, i, i, result);
+            middleOut(s, i, i + 1, result);
         }
-        return total;
+
+        return result;
+    }
+
+private:
+    void middleOut(const string& s, int i, int j, int& result) {
+        while (i >= 0 && j < s.size() && s[i] == s[j]) {
+            result++;
+            i--;
+            j++;
+        }
     }
 };`,
     },
@@ -685,7 +781,7 @@ public:
 public:
     int numDecodings(string s) {
         int twoBack = 0, oneBack = 1;
-        for (int i = 0; i < s.size(); ++i) {
+        for (int i = 0; i < ssize(s); ++i) {
             long long ways = s[i] == '0' ? 0 : oneBack;
             if (i > 0 && (s[i - 1] == '1' || (s[i - 1] == '2' && s[i] <= '6')))
                 ways += twoBack;
@@ -696,27 +792,37 @@ public:
         return oneBack;
     }
 };`,
-    alternative: {
-      name: "Memoized suffix decoding",
+    neetcode: {
+      file: "0091-decode-ways.cpp",
+      name: "Prefix DP table",
       time: "O(n)",
       space: "O(n)",
-      tradeoff: "Rolling counts avoid recursion. Suffix recursion gives a direct explanation of why a leading zero blocks a branch.",
+      comparison: "NeetCode parses one- and two-digit substrings and stores every prefix count. The primary checks digits directly and needs only the last two counts.",
       code: `class Solution {
 public:
     int numDecodings(string s) {
+        if (s[0] == '0') {
+            return 0;
+        }
         int n = s.size();
-        vector<int> memo(n, -1);
-        function<int(int)> decode = [&](int i) {
-            if (i == n) return 1;
-            if (s[i] == '0') return 0;
-            if (memo[i] != -1) return memo[i];
-            int ways = decode(i + 1);
-            if (i + 1 < n && (s[i] == '1' || (s[i] == '2' && s[i + 1] <= '6')))
-                ways += decode(i + 2);
-            memo[i] = ways;
-            return ways;
-        };
-        return decode(0);
+
+        vector<long long> dp(n + 1);
+        dp[0] = 1;
+        dp[1] = 1;
+
+        for (int i = 2; i <= n; i++) {
+            int ones = stoi(s.substr(i - 1, 1));
+            if (ones >= 1 && ones <= 9) {
+                dp[i] += dp[i - 1];
+            }
+            int tens = stoi(s.substr(i - 2, 2));
+            if (tens >= 10 && tens <= 26) {
+                dp[i] += dp[i - 2];
+            }
+            dp[i] = min<long long>(dp[i], INT_MAX);
+        }
+
+        return dp[n];
     }
 };`,
     },
@@ -740,29 +846,30 @@ public:
         return fewest[amount] > amount ? -1 : fewest[amount];
     }
 };`,
-    alternative: {
-      name: "BFS over subtotals",
+    neetcode: {
+      file: "0322-coin-change.cpp",
+      name: "Bottom-up minimum coin DP",
       time: "O(nA + 1)",
       space: "O(A + 1)",
-      tradeoff: "The DP loop needs no queue. BFS treats each coin as one edge and can stop early when the answer uses few coins.",
+      comparison: "Both try each coin for every amount and use A + 1 for unreachable totals. NeetCode indexes coins, while the primary compares each coin value directly with the subtotal.",
       code: `class Solution {
 public:
     int coinChange(vector<int>& coins, int amount) {
-        vector<int> distance(amount + 1, -1);
-        queue<int> pending;
-        distance[0] = 0;
-        pending.push(0);
-        while (!pending.empty()) {
-            int sum = pending.front();
-            pending.pop();
-            if (sum == amount) return distance[sum];
-            for (int coin : coins) {
-                if (coin > amount - sum || distance[sum + coin] != -1) continue;
-                distance[sum + coin] = distance[sum] + 1;
-                pending.push(sum + coin);
+        vector<int> dp(amount + 1, amount + 1);
+        dp[0] = 0;
+
+        for (int i = 1; i < amount + 1; i++) {
+            for (int j = 0; j < coins.size(); j++) {
+                if (i - coins[j] >= 0) {
+                    dp[i] = min(dp[i], 1 + dp[i - coins[j]]);
+                }
             }
         }
-        return -1;
+
+        if (dp[amount] == amount + 1) {
+            return -1;
+        }
+        return dp[amount];
     }
 };`,
     },
@@ -787,24 +894,29 @@ public:
         return best;
     }
 };`,
-    alternative: {
-      name: "Prefix and suffix products",
+    neetcode: {
+      file: "0152-maximum-product-subarray.cpp",
+      name: "Rolling min/max DP",
       time: "O(n)",
       space: "O(1)",
-      tradeoff: "Min/max DP works in one forward pass. Scanning from both ends also works here because nonzero integers have magnitude at least one.",
+      comparison: "Both track the largest and smallest products. NeetCode compares all three candidates explicitly; the primary swaps extremes on a negative factor before updating them.",
       code: `class Solution {
 public:
     int maxProduct(vector<int>& nums) {
-        int n = nums.size();
-        long long prefix = 1, suffix = 1, best = nums[0];
-        for (int i = 0; i < n; ++i) {
-            if (prefix == 0) prefix = 1;
-            if (suffix == 0) suffix = 1;
-            prefix = max<long long>(INT_MIN, prefix * nums[i]);
-            suffix = max<long long>(INT_MIN, suffix * nums[n - 1 - i]);
-            best = max({best, prefix, suffix});
+        long long res = nums[0];
+        long long curMin = 1, curMax = 1;
+
+        for (int i = 0; i < nums.size(); i++) {
+            long long n = nums[i];
+
+            long long tmp = curMax * n;
+            curMax = max(max(n * curMax, n * curMin), n);
+            curMin = min(min(tmp, n * curMin), n);
+            curMin = max<long long>(curMin, INT_MIN);
+            res = max(res, curMax);
         }
-        return best;
+
+        return res;
     }
 };`,
     },
@@ -817,7 +929,7 @@ public:
     code: `class Solution {
 public:
     bool wordBreak(string s, vector<string>& wordDict) {
-        int n = s.size();
+        int n = ssize(s);
         vector<bool> reachable(n + 1);
         reachable[0] = true;
         for (int i = 0; i < n; ++i) {
@@ -830,45 +942,37 @@ public:
         return reachable[n];
     }
 };`,
-    alternative: {
-      name: "Trie-guided prefix DP",
-      time: "O(D + nL)",
+    neetcode: {
+      file: "0139-word-break.cpp",
+      name: "Prefix DP with a hash set",
+      time: "O(D + n³) average",
       space: "O(D + n)",
-      tradeoff: "Direct matching needs no dictionary index. A trie shares common prefixes and checks at most L characters per start, where L is the longest word length.",
+      comparison: "NeetCode tries split points and hashes copied substrings, which can take cubic time. The primary compares dictionary words in place from reachable positions, a good fit for a small dictionary.",
       code: `class Solution {
 public:
     bool wordBreak(string s, vector<string>& wordDict) {
-        struct Node {
-            int next[26] = {};
-            bool terminal = false;
-        };
-        vector<Node> trie(1);
-        for (const auto& word : wordDict) {
-            int node = 0;
-            for (char ch : word) {
-                int letter = ch - 'a';
-                if (!trie[node].next[letter]) {
-                    trie[node].next[letter] = trie.size();
-                    trie.emplace_back();
-                }
-                node = trie[node].next[letter];
-            }
-            trie[node].terminal = true;
+        unordered_set<string> words;
+        for (int i = 0; i < wordDict.size(); i++) {
+            words.insert(wordDict[i]);
         }
 
         int n = s.size();
-        vector<bool> reachable(n + 1);
-        reachable[0] = true;
-        for (int i = 0; i < n; ++i) {
-            if (!reachable[i]) continue;
-            int node = 0;
-            for (int j = i; j < n; ++j) {
-                node = trie[node].next[s[j] - 'a'];
-                if (!node) break;
-                if (trie[node].terminal) reachable[j + 1] = true;
+        vector<bool> dp(n + 1);
+        dp[0] = true;
+
+        for (int i = 1; i <= n; i++) {
+            for (int j = i - 1; j >= 0; j--) {
+                if (dp[j]) {
+                    string word = s.substr(j, i - j);
+                    if (words.find(word) != words.end()) {
+                        dp[i] = true;
+                        break;
+                    }
+                }
             }
         }
-        return reachable[n];
+
+        return dp[n];
     }
 };`,
     },
@@ -883,7 +987,7 @@ public:
     int lengthOfLIS(vector<int>& nums) {
         vector<int> tails;
         for (int x : nums) {
-            auto pos = lower_bound(tails.begin(), tails.end(), x);
+            auto pos = ranges::lower_bound(tails, x);
             if (pos == tails.end())
                 tails.push_back(x);
             else
@@ -892,24 +996,29 @@ public:
         return tails.size();
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0300-longest-increasing-subsequence.cpp",
       name: "DP by ending index",
       time: "O(n²)",
       space: "O(n)",
-      tradeoff: "Binary search scales better for large arrays. Quadratic DP is a useful baseline when you want to explain each possible predecessor explicitly.",
+      comparison: "NeetCode checks every earlier index, making the recurrence easy to derive. The primary uses binary search on minimum tails for better scaling.",
       code: `class Solution {
 public:
     int lengthOfLIS(vector<int>& nums) {
-        int n = nums.size(), longest = 0;
-        vector<int> length(n, 1);
-        for (int i = 0; i < n; ++i) {
-            for (int j = 0; j < i; ++j) {
-                if (nums[j] < nums[i])
-                    length[i] = max(length[i], length[j] + 1);
+        int n = nums.size();
+        vector<int> dp(n, 1);
+        int result = 1;
+
+        for (int i = 1; i < n; i++) {
+            for (int j = 0; j < i; j++) {
+                if (nums[j] < nums[i]) {
+                    dp[i] = max(dp[i], dp[j] + 1);
+                }
             }
-            longest = max(longest, length[i]);
+            result = max(result, dp[i]);
         }
-        return longest;
+
+        return result;
     }
 };`,
     },
@@ -935,27 +1044,40 @@ public:
         return possible[target];
     }
 };`,
-    alternative: {
-      name: "Subset-sum table",
-      time: "O(nS)",
-      space: "O(nS)",
-      tradeoff: "One row saves a factor of n in space. A full table makes the take-or-skip choice explicit and allows backtracking to recover a subset.",
+    neetcode: {
+      file: "0416-partition-equal-subset-sum.cpp",
+      name: "Hash-set subset sums",
+      time: "O(nS) average",
+      space: "O(S)",
+      comparison: "NeetCode builds a set of reachable sums per number, useful when few sums occur. The primary avoids hashing and reuses one compact row by scanning backward.",
       code: `class Solution {
 public:
     bool canPartition(vector<int>& nums) {
-        int total = accumulate(nums.begin(), nums.end(), 0);
-        if (total % 2) return false;
-        int n = nums.size(), target = total / 2;
-        vector<vector<bool>> possible(n + 1, vector<bool>(target + 1));
-        possible[0][0] = true;
-        for (int i = 1; i <= n; ++i) {
-            int value = nums[i - 1];
-            for (int sum = 0; sum <= target; ++sum) {
-                possible[i][sum] = possible[i - 1][sum]
-                    || (sum >= value && possible[i - 1][sum - value]);
-            }
+        int target = 0;
+        for (int i = 0; i < nums.size(); i++) {
+            target += nums[i];
         }
-        return possible[n][target];
+        if (target % 2 != 0) {
+            return false;
+        }
+        target /= 2;
+
+        unordered_set<int> dp;
+        dp.insert(0);
+
+        for (int i = 0; i < nums.size(); i++) {
+            unordered_set<int> dpNext;
+            for (auto it = dp.begin(); it != dp.end(); it++) {
+                if (*it + nums[i] == target) {
+                    return true;
+                }
+                dpNext.insert(*it + nums[i]);
+                dpNext.insert(*it);
+            }
+            dp = dpNext;
+        }
+
+        return false;
     }
 };`,
     },
@@ -977,20 +1099,30 @@ public:
         return paths.back();
     }
 };`,
-    alternative: {
-      name: "Binomial coefficient",
-      time: "O(min(m, n))",
-      space: "O(1)",
-      tradeoff: "Grid DP adapts to obstacles or move restrictions. On an open grid, choosing which moves go down gives a faster exact count with 64-bit intermediates under the problem bounds.",
+    neetcode: {
+      file: "0062-unique-paths.cpp",
+      name: "Full grid DP",
+      time: "O(mn)",
+      space: "O(mn)",
+      comparison: "NeetCode stores the entire grid, making the top and left dependencies explicit. The primary keeps just the shorter dimension because earlier rows are no longer needed.",
       code: `class Solution {
 public:
     int uniquePaths(int m, int n) {
-        int moves = m + n - 2;
-        int choose = min(m, n) - 1;
-        long long ways = 1;
-        for (int i = 1; i <= choose; ++i)
-            ways = ways * (moves - i + 1) / i;
-        return ways;
+        vector<vector<int>> grid(m, vector<int>(n, 0));
+
+        for (int i = 0; i < m; i++) {
+            grid[i][0] = 1;
+        }
+        for (int j = 0; j < n; j++) {
+            grid[0][j] = 1;
+        }
+        for (int i = 1; i < m; i++) {
+            for (int j = 1; j < n; j++) {
+                grid[i][j] = grid[i - 1][j] + grid[i][j - 1];
+            }
+        }
+
+        return grid[m - 1][n - 1];
     }
 };`,
     },
@@ -1007,7 +1139,7 @@ public:
         vector<int> length(b.size() + 1);
         for (char ch : a) {
             int diagonal = 0;
-            for (int j = 1; j <= b.size(); ++j) {
+            for (int j = 1; j <= ssize(b); ++j) {
                 int above = length[j];
                 if (ch == b[j - 1])
                     length[j] = diagonal + 1;
@@ -1019,25 +1151,30 @@ public:
         return length.back();
     }
 };`,
-    alternative: {
-      name: "Full LCS table",
+    neetcode: {
+      file: "1143-longest-common-subsequence.cpp",
+      name: "Suffix DP table",
       time: "O(mn)",
       space: "O(mn)",
-      tradeoff: "One row is enough for the length. Keep the full table when you need to reconstruct an actual common subsequence.",
+      comparison: "NeetCode fills a suffix table backward, which supports tracing a subsequence. The primary scans prefixes forward and keeps just one row for the length.",
       code: `class Solution {
 public:
-    int longestCommonSubsequence(string a, string b) {
-        int m = a.size(), n = b.size();
-        vector<vector<int>> length(m + 1, vector<int>(n + 1));
-        for (int i = 1; i <= m; ++i) {
-            for (int j = 1; j <= n; ++j) {
-                if (a[i - 1] == b[j - 1])
-                    length[i][j] = 1 + length[i - 1][j - 1];
-                else
-                    length[i][j] = max(length[i - 1][j], length[i][j - 1]);
+    int longestCommonSubsequence(string text1, string text2) {
+        int m = text1.size();
+        int n = text2.size();
+        vector<vector<int>> dp(m + 1, vector<int>(n + 1));
+
+        for (int i = m - 1; i >= 0; i--) {
+            for (int j = n - 1; j >= 0; j--) {
+                if (text1[i] == text2[j]) {
+                    dp[i][j] = 1 + dp[i + 1][j + 1];
+                } else {
+                    dp[i][j] = max(dp[i + 1][j], dp[i][j + 1]);
+                }
             }
         }
-        return length[m][n];
+
+        return dp[0][0];
     }
 };`,
     },
@@ -1051,7 +1188,7 @@ public:
 public:
     int maxProfit(vector<int>& prices) {
         int hold = -prices[0], sold = 0, rest = 0;
-        for (int i = 1; i < prices.size(); ++i) {
+        for (int i = 1; i < ssize(prices); ++i) {
             int sellToday = hold + prices[i];
             hold = max(hold, rest - prices[i]);
             rest = max(rest, sold);
@@ -1060,21 +1197,27 @@ public:
         return max(rest, sold);
     }
 };`,
-    alternative: {
-      name: "Backward buy/sell DP",
+    neetcode: {
+      file: "0309-best-time-to-buy-and-sell-stock-with-cooldown.cpp",
+      name: "Three-state rolling DP",
       time: "O(n)",
-      space: "O(n)",
-      tradeoff: "Three running totals avoid storing future days. Backward DP makes the cooldown explicit by jumping two days after a sale.",
+      space: "O(1)",
+      comparison: "Both use hold, sold and rest states. NeetCode starts before day one with an impossible holding profit; the primary initializes holding from the first price.",
       code: `class Solution {
 public:
     int maxProfit(vector<int>& prices) {
-        int n = prices.size();
-        vector<int> canBuy(n + 2), holding(n + 2);
-        for (int i = n - 1; i >= 0; --i) {
-            canBuy[i] = max(canBuy[i + 1], holding[i + 1] - prices[i]);
-            holding[i] = max(holding[i + 1], canBuy[i + 2] + prices[i]);
+        int sold = 0;
+        int hold = INT_MIN;
+        int rest = 0;
+
+        for (int i = 0; i < prices.size(); i++) {
+            int prevSold = sold;
+            sold = hold + prices[i];
+            hold = max(hold, rest - prices[i]);
+            rest = max(rest, prevSold);
         }
-        return canBuy[0];
+
+        return max(sold, rest);
     }
 };`,
     },
@@ -1097,26 +1240,40 @@ public:
         return ways[amount];
     }
 };`,
-    alternative: {
-      name: "Coin-by-amount DP table",
-      time: "O(n(A + 1))",
-      space: "O(n(A + 1))",
-      tradeoff: "One row saves memory. The full table shows why skipping a coin reads the previous row but reusing it reads the current row.",
+    neetcode: {
+      file: "0518-coin-change-ii.cpp",
+      name: "Memoized take-or-skip DFS",
+      time: "O(K log(K + 1))",
+      space: "O(K)",
+      comparison: "NeetCode caches up to K = n(A + 1) coin-and-sum states in an ordered map. The primary removes map lookups and recursion by updating one row in coin order.",
       code: `class Solution {
 public:
     int change(int amount, vector<int>& coins) {
-        int n = coins.size();
-        vector<vector<long long>> ways(n + 1, vector<long long>(amount + 1));
-        ways[0][0] = 1;
-        for (int i = 1; i <= n; ++i) {
-            int coin = coins[i - 1];
-            for (int sum = 0; sum <= amount; ++sum) {
-                long long count = ways[i - 1][sum];
-                if (sum >= coin) count += ways[i][sum - coin];
-                ways[i][sum] = min<long long>(count, INT_MAX);
-            }
+        dp.clear();
+        return dfs(amount, coins, 0, 0);
+    }
+
+private:
+    map<pair<int, int>, int> dp;
+
+    int dfs(int amount, vector<int>& coins, int i, int sum) {
+        if (sum == amount) {
+            return 1;
         }
-        return ways[n][amount];
+        if (sum > amount) {
+            return 0;
+        }
+        if (i == coins.size()) {
+            return 0;
+        }
+        if (dp.contains({i, sum})) {
+            return dp[{i, sum}];
+        }
+
+        dp[{i, sum}] = dfs(amount, coins, i, sum + coins[i])
+                     + dfs(amount, coins, i + 1, sum);
+
+        return dp[{i, sum}];
     }
 };`,
     },
@@ -1141,29 +1298,34 @@ public:
         return ways[required];
     }
 };`,
-    alternative: {
-      name: "Signed-sum DP",
-      time: "O(n(S + 1))",
-      space: "O(S + 1)",
-      tradeoff: "The subset reduction uses a narrower range. Tracking positive and negative totals directly avoids parity checks and mirrors the two choices for each number.",
+    neetcode: {
+      file: "0494-target-sum.cpp",
+      name: "Memoized sign choices",
+      time: "O(K log(K + 1))",
+      space: "O(K)",
+      comparison: "NeetCode directly explores both signs and caches up to K = n(2S + 1) states in an ordered map. The primary uses the subset-sum identity to work in a smaller array.",
       code: `class Solution {
 public:
     int findTargetSumWays(vector<int>& nums, int target) {
-        int total = accumulate(nums.begin(), nums.end(), 0);
-        if (abs(target) > total) return 0;
-        vector<int> ways(2 * total + 1);
-        ways[total] = 1;
-        int bound = 0;
-        for (int x : nums) {
-            vector<int> next(ways.size());
-            for (int sum = -bound; sum <= bound; ++sum) {
-                next[total + sum + x] += ways[total + sum];
-                next[total + sum - x] += ways[total + sum];
-            }
-            ways.swap(next);
-            bound += x;
+        dp.clear();
+        return backtrack(nums, target, 0, 0);
+    }
+
+private:
+    map<pair<int, int>, int> dp;
+
+    int backtrack(vector<int>& nums, int target, int i, int total) {
+        if (i == nums.size()) {
+            return total == target ? 1 : 0;
         }
-        return ways[total + target];
+        if (dp.contains({i, total})) {
+            return dp[{i, total}];
+        }
+
+        dp[{i, total}] = backtrack(nums, target, i + 1, total + nums[i])
+                       + backtrack(nums, target, i + 1, total - nums[i]);
+
+        return dp[{i, total}];
     }
 };`,
     },
@@ -1180,8 +1342,8 @@ public:
         if (a.size() < b.size()) a.swap(b);
         vector<bool> valid(b.size() + 1);
         valid[0] = true;
-        for (int i = 0; i <= a.size(); ++i) {
-            for (int j = 0; j <= b.size(); ++j) {
+        for (int i = 0; i <= ssize(a); ++i) {
+            for (int j = 0; j <= ssize(b); ++j) {
                 if (i == 0 && j == 0) continue;
                 char needed = target[i + j - 1];
                 bool fromA = i > 0 && valid[j] && a[i - 1] == needed;
@@ -1192,27 +1354,42 @@ public:
         return valid.back();
     }
 };`,
-    alternative: {
-      name: "Memoized two-pointer search",
-      time: "O((m + 1)(n + 1))",
-      space: "O((m + 1)(n + 1))",
-      tradeoff: "A rolling row minimizes space. Recursive search can short-circuit after finding one successful path, but needs a cache to avoid repeated branches.",
+    neetcode: {
+      file: "0097-interleaving-string.cpp",
+      name: "Memoized two-index DFS",
+      time: "O(K log(K + 1))",
+      space: "O(K)",
+      comparison: "NeetCode stops at the first valid path and caches failed index pairs in an ordered map, with K = (m + 1)(n + 1) possible pairs. The primary avoids tree lookups and keeps one row.",
       code: `class Solution {
 public:
-    bool isInterleave(string a, string b, string target) {
-        int m = a.size(), n = b.size();
-        if (m + n != target.size()) return false;
-        vector<vector<int>> memo(m + 1, vector<int>(n + 1, -1));
-        function<bool(int, int)> match = [&](int i, int j) {
-            if (i == m && j == n) return true;
-            int& result = memo[i][j];
-            if (result != -1) return result == 1;
-            char ch = target[i + j];
-            result = (i < m && a[i] == ch && match(i + 1, j))
-                  || (j < n && b[j] == ch && match(i, j + 1));
-            return result == 1;
-        };
-        return match(0, 0);
+    bool isInterleave(string s1, string s2, string s3) {
+        dp.clear();
+        if (s3.size() != s1.size() + s2.size()) {
+            return false;
+        }
+        return dfs(s1, s2, s3, 0, 0);
+    }
+
+private:
+    map<pair<int, int>, bool> dp;
+
+    bool dfs(const string& s1, const string& s2, const string& s3, int i, int j) {
+        if (i == s1.size() && j == s2.size()) {
+            return true;
+        }
+        if (dp.contains({i, j})) {
+            return dp[{i, j}];
+        }
+
+        if (i < s1.size() && s1[i] == s3[i + j] && dfs(s1, s2, s3, i + 1, j)) {
+            return true;
+        }
+        if (j < s2.size() && s2[j] == s3[i + j] && dfs(s1, s2, s3, i, j + 1)) {
+            return true;
+        }
+
+        dp[{i, j}] = false;
+        return dp[{i, j}];
     }
 };`,
     },
@@ -1225,7 +1402,7 @@ public:
     code: `class Solution {
 public:
     int longestIncreasingPath(vector<vector<int>>& matrix) {
-        int m = matrix.size(), n = matrix[0].size();
+        int m = ssize(matrix), n = ssize(matrix[0]);
         int step[] = {-1, 0, 1, 0, -1};
         vector<vector<int>> smaller(m, vector<int>(n));
         queue<pair<int, int>> ready;
@@ -1257,34 +1434,48 @@ public:
         return layers;
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0329-longest-increasing-path-in-a-matrix.cpp",
       name: "Memoized grid DFS",
-      time: "O(mn)",
+      time: "O(mn log(mn + 1))",
       space: "O(mn)",
-      tradeoff: "Topological layers avoid stack overflow on a winding path. Memoized DFS is shorter when recursion depth is safe.",
+      comparison: "NeetCode caches each cell’s longest path in an ordered map. The primary counts topological layers with arrays, avoiding logarithmic lookups and deep recursion.",
       code: `class Solution {
 public:
     int longestIncreasingPath(vector<vector<int>>& matrix) {
-        int m = matrix.size(), n = matrix[0].size();
-        vector<vector<int>> memo(m, vector<int>(n));
-        int step[] = {-1, 0, 1, 0, -1};
-        function<int(int, int)> longest = [&](int row, int col) {
-            int& length = memo[row][col];
-            if (length) return length;
-            length = 1;
-            for (int d = 0; d < 4; ++d) {
-                int r = row + step[d], c = col + step[d + 1];
-                if (r < 0 || r >= m || c < 0 || c >= n) continue;
-                if (matrix[r][c] > matrix[row][col])
-                    length = max(length, 1 + longest(r, c));
+        dp.clear();
+        int m = matrix.size();
+        int n = matrix[0].size();
+        int result = 0;
+
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                result = max(result, dfs(matrix, -1, i, j, m, n));
             }
-            return length;
-        };
-        int best = 0;
-        for (int row = 0; row < m; ++row)
-            for (int col = 0; col < n; ++col)
-                best = max(best, longest(row, col));
-        return best;
+        }
+
+        return result;
+    }
+
+private:
+    map<pair<int, int>, int> dp;
+
+    int dfs(vector<vector<int>>& matrix, int prev, int i, int j, int m, int n) {
+        if (i < 0 || i >= m || j < 0 || j >= n || matrix[i][j] <= prev) {
+            return 0;
+        }
+        if (dp.contains({i, j})) {
+            return dp[{i, j}];
+        }
+
+        int result = 1;
+        result = max(result, 1 + dfs(matrix, matrix[i][j], i - 1, j, m, n));
+        result = max(result, 1 + dfs(matrix, matrix[i][j], i + 1, j, m, n));
+        result = max(result, 1 + dfs(matrix, matrix[i][j], i, j - 1, m, n));
+        result = max(result, 1 + dfs(matrix, matrix[i][j], i, j + 1, m, n));
+        dp[{i, j}] = result;
+
+        return dp[{i, j}];
     }
 };`,
     },
@@ -1301,7 +1492,7 @@ public:
         vector<long long> ways(t.size() + 1);
         ways[0] = 1;
         for (char ch : s) {
-            for (int j = t.size(); j > 0; --j) {
+            for (int j = ssize(t); j > 0; --j) {
                 if (ch == t[j - 1])
                     ways[j] = min<long long>(INT_MAX, ways[j] + ways[j - 1]);
             }
@@ -1309,26 +1500,39 @@ public:
         return ways.back();
     }
 };`,
-    alternative: {
-      name: "Memoized suffix matching",
-      time: "O(mn)",
+    neetcode: {
+      file: "0115-distinct-subsequences.cpp",
+      name: "Memoized suffix counting",
+      time: "O(mn log(mn + 1))",
       space: "O(mn)",
-      tradeoff: "Reverse updates need only one row. Recursion makes skip-or-match choices clear and can prune suffixes too short to complete the target.",
+      comparison: "NeetCode branches on using or skipping a match and caches suffix counts in an ordered map. The primary scans one row backward to avoid recursion and tree lookups.",
       code: `class Solution {
 public:
     int numDistinct(string s, string t) {
-        int m = s.size(), n = t.size();
-        vector<vector<int>> memo(m, vector<int>(n, -1));
-        function<int(int, int)> count = [&](int i, int j) {
-            if (j == n) return 1;
-            if (m - i < n - j) return 0;
-            int& ways = memo[i][j];
-            if (ways != -1) return ways;
-            ways = count(i + 1, j);
-            if (s[i] == t[j]) ways += count(i + 1, j + 1);
-            return ways;
-        };
-        return count(0, 0);
+        dp.clear();
+        return dfs(s, t, 0, 0);
+    }
+
+private:
+    map<pair<int, int>, int> dp;
+
+    int dfs(string& s, string& t, int i, int j) {
+        if (j == t.size()) {
+            return 1;
+        }
+        if (i == s.size()) {
+            return 0;
+        }
+        if (dp.contains({i, j})) {
+            return dp[{i, j}];
+        }
+
+        if (s[i] == t[j]) {
+            dp[{i, j}] = dfs(s, t, i + 1, j + 1) + dfs(s, t, i + 1, j);
+        } else {
+            dp[{i, j}] = dfs(s, t, i + 1, j);
+        }
+        return dp[{i, j}];
     }
 };`,
     },
@@ -1344,10 +1548,10 @@ public:
         if (a.size() < b.size()) a.swap(b);
         vector<int> cost(b.size() + 1);
         iota(cost.begin(), cost.end(), 0);
-        for (int i = 1; i <= a.size(); ++i) {
+        for (int i = 1; i <= ssize(a); ++i) {
             int diagonal = cost[0];
             cost[0] = i;
-            for (int j = 1; j <= b.size(); ++j) {
+            for (int j = 1; j <= ssize(b); ++j) {
                 int above = cost[j];
                 if (a[i - 1] == b[j - 1])
                     cost[j] = diagonal;
@@ -1359,27 +1563,37 @@ public:
         return cost.back();
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0072-edit-distance.cpp",
       name: "Full edit-distance table",
       time: "O((m + 1)(n + 1))",
       space: "O((m + 1)(n + 1))",
-      tradeoff: "The rolling row is enough for the minimum cost. Keep every prefix cost if you need to trace an optimal sequence of edits.",
+      comparison: "NeetCode’s full prefix table lets you trace the edits. The primary saves space by retaining just the shorter row and the previous diagonal.",
       code: `class Solution {
 public:
-    int minDistance(string a, string b) {
-        int m = a.size(), n = b.size();
-        vector<vector<int>> cost(m + 1, vector<int>(n + 1));
-        for (int i = 0; i <= m; ++i) cost[i][0] = i;
-        for (int j = 0; j <= n; ++j) cost[0][j] = j;
-        for (int i = 1; i <= m; ++i) {
-            for (int j = 1; j <= n; ++j) {
-                int replace = cost[i - 1][j - 1] + (a[i - 1] != b[j - 1]);
-                int remove = cost[i - 1][j] + 1;
-                int insert = cost[i][j - 1] + 1;
-                cost[i][j] = min({replace, remove, insert});
+    int minDistance(string word1, string word2) {
+        int m = word1.size();
+        int n = word2.size();
+        vector<vector<int>> dp(m + 1, vector<int>(n + 1));
+
+        for (int i = 1; i <= m; i++) {
+            dp[i][0] = i;
+        }
+        for (int j = 1; j <= n; j++) {
+            dp[0][j] = j;
+        }
+
+        for (int i = 1; i <= m; i++) {
+            for (int j = 1; j <= n; j++) {
+                if (word1[i - 1] == word2[j - 1]) {
+                    dp[i][j] = dp[i - 1][j - 1];
+                } else {
+                    dp[i][j] = min(dp[i - 1][j - 1], min(dp[i - 1][j], dp[i][j - 1])) + 1;
+                }
             }
         }
-        return cost[m][n];
+
+        return dp[m][n];
     }
 };`,
     },
@@ -1392,9 +1606,9 @@ public:
     code: `class Solution {
 public:
     int maxCoins(vector<int>& nums) {
-        int n = nums.size();
+        int n = ssize(nums);
         vector<int> value(n + 2, 1);
-        copy(nums.begin(), nums.end(), value.begin() + 1);
+        ranges::copy(nums, value.begin() + 1);
         vector<vector<int>> best(n + 2, vector<int>(n + 2));
 
         for (int width = 2; width <= n + 1; ++width) {
@@ -1410,31 +1624,44 @@ public:
         return best[0][n + 1];
     }
 };`,
-    alternative: {
-      name: "Memoized interval recursion",
+    neetcode: {
+      file: "0312-burst-balloons.cpp",
+      name: "Memoized interval DP",
       time: "O(n³)",
       space: "O(n²)",
-      tradeoff: "Bottom-up iteration avoids recursive calls because every interval is needed. Memoization lets you focus on choosing the last balloon without deriving a fill order.",
+      comparison: "Both choose the last balloon to burst. NeetCode recursively solves inclusive intervals; the primary fills open intervals by width without a call stack.",
       code: `class Solution {
 public:
-    int maxCoins(vector<int>& nums) {
+    int maxCoins(vector<int>& input) {
+        auto nums = input;
+        nums.insert(nums.begin(), 1);
+        nums.insert(nums.end(), 1);
         int n = nums.size();
         vector<vector<int>> memo(n, vector<int>(n, -1));
-        function<int(int, int)> solve = [&](int left, int right) {
-            if (left > right) return 0;
-            int& best = memo[left][right];
-            if (best != -1) return best;
-            int before = left == 0 ? 1 : nums[left - 1];
-            int after = right == n - 1 ? 1 : nums[right + 1];
-            best = 0;
-            for (int last = left; last <= right; ++last) {
-                int gain = before * nums[last] * after;
-                int rest = solve(left, last - 1) + solve(last + 1, right);
-                best = max(best, gain + rest);
-            }
-            return best;
-        };
-        return solve(0, n - 1);
+
+        return dp(nums, memo, 1, n - 2);
+    }
+
+private:
+    int dp(vector<int>& nums, vector<vector<int>>& memo, int left, int right) {
+        if (right - left < 0) {
+            return 0;
+        }
+
+        if (memo[left][right] != -1) {
+            return memo[left][right];
+        }
+
+        int result = 0;
+        for (int i = left; i <= right; i++) {
+            int curr = nums[left - 1] * nums[i] * nums[right + 1];
+
+            int remaining = dp(nums, memo, left, i - 1) + dp(nums, memo, i + 1, right);
+            result = max(result, curr + remaining);
+        }
+
+        memo[left][right] = result;
+        return result;
     }
 };`,
     },
@@ -1447,7 +1674,7 @@ public:
     code: `class Solution {
 public:
     bool isMatch(string s, string p) {
-        int m = s.size(), n = p.size();
+        int m = ssize(s), n = ssize(p);
         vector<vector<bool>> match(m + 1, vector<bool>(n + 1));
         match[0][0] = true;
         for (int j = 2; j <= n; ++j) {
@@ -1471,28 +1698,47 @@ public:
         return match[m][n];
     }
 };`,
-    alternative: {
-      name: "Memoized pattern search",
-      time: "O(mn)",
+    neetcode: {
+      file: "0010-regular-expression-matching.cpp",
+      name: "Memoized pattern DFS",
+      time: "O(mn log(mn + 1))",
       space: "O(mn)",
-      tradeoff: "The table makes empty-prefix cases visible and avoids recursion. Memoization expresses a star as a choice to skip the pair or consume one more character.",
+      comparison: "NeetCode can stop after one successful branch but uses an ordered map for suffix states. The primary fills a prefix table with constant-time lookups.",
       code: `class Solution {
 public:
     bool isMatch(string s, string p) {
-        int m = s.size(), n = p.size();
-        vector<vector<int>> memo(m + 1, vector<int>(n + 1, -1));
-        function<bool(int, int)> match = [&](int i, int j) {
-            if (j == n) return i == m;
-            int& answer = memo[i][j];
-            if (answer != -1) return answer == 1;
-            bool first = i < m && (p[j] == '.' || p[j] == s[i]);
-            if (j + 1 < n && p[j + 1] == '*')
-                answer = match(i, j + 2) || (first && match(i + 1, j));
-            else
-                answer = first && match(i + 1, j + 1);
-            return answer == 1;
-        };
-        return match(0, 0);
+        dp.clear();
+        return dfs(s, p, 0, 0);
+    }
+
+private:
+    map<pair<int, int>, bool> dp;
+
+    bool dfs(string& s, string& p, int i, int j) {
+        if (dp.contains({i, j})) {
+            return dp[{i, j}];
+        }
+
+        if (i >= s.size() && j >= p.size()) {
+            return true;
+        }
+        if (j >= p.size()) {
+            return false;
+        }
+
+        bool match = i < s.size() && (s[i] == p[j] || p[j] == '.');
+        if (j + 1 < p.size() && p[j + 1] == '*') {
+            dp[{i, j}] = dfs(s, p, i, j + 2) || (match && dfs(s, p, i + 1, j));
+            return dp[{i, j}];
+        }
+
+        if (match) {
+            dp[{i, j}] = dfs(s, p, i + 1, j + 1);
+            return dp[{i, j}];
+        }
+
+        dp[{i, j}] = false;
+        return dp[{i, j}];
     }
 };`,
     },
