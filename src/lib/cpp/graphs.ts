@@ -19,26 +19,35 @@ public:
         return largest.top();
     }
 };`,
-    alternative: {
-      name: "Sorted top-k vector",
-      time: "O(nk) to build, O(k) per add",
-      space: "O(k)",
-      tradeoff: "A sorted vector is easy to inspect for small k, but shifting entries is linear. The heap keeps updates logarithmic.",
+    neetcode: {
+      file: "0703-kth-largest-element-in-a-stream.cpp",
+      name: "Build then trim a min-heap",
+      time: "O(n log n) to build, O(log k) per add",
+      space: "O(n + k) peak",
+      comparison: "Both keep a min-heap. NeetCode inserts all n initial values before trimming; the primary trims after every insertion, saving memory when k is small.",
       code: `class KthLargest {
-    int limit;
-    vector<int> best;
-
 public:
-    KthLargest(int k, vector<int>& nums) : limit(k) {
-        for (int value : nums) add(value);
+    KthLargest(int k, vector<int>& nums) {
+        this->k = k;
+        for (int i = 0; i < nums.size(); i++) {
+            pq.push(nums[i]);
+        }
+        while (pq.size() > this->k) {
+            pq.pop();
+        }
     }
 
     int add(int val) {
-        auto pos = lower_bound(best.begin(), best.end(), val, greater<int>());
-        best.insert(pos, val);
-        if (best.size() > limit) best.pop_back();
-        return best.back();
+        pq.push(val);
+        if (pq.size() > k) {
+            pq.pop();
+        }
+        return pq.top();
     }
+
+private:
+    int k;
+    priority_queue<int, vector<int>, greater<int>> pq;
 };`,
     },
   },
@@ -61,27 +70,34 @@ public:
         return weights.empty() ? 0 : weights.top();
     }
 };`,
-    alternative: {
-      name: "Repeated maximum scans",
-      time: "O(n²)",
-      space: "O(1)",
-      tradeoff: "Scanning saves heap storage if the input can be modified. Prefer the heap for larger inputs to avoid rescanning every round.",
+    neetcode: {
+      file: "1046-last-stone-weight.cpp",
+      name: "Max-heap simulation",
+      time: "O(n log n)",
+      space: "O(n)",
+      comparison: "Both smash the two heap maxima. NeetCode pushes each stone separately; the primary builds the heap in linear time, though the full simulation still takes O(n log n).",
       code: `class Solution {
 public:
     int lastStoneWeight(vector<int>& stones) {
-        auto removeLargest = [&]() {
-            auto pos = max_element(stones.begin(), stones.end());
-            int weight = *pos;
-            *pos = stones.back();
-            stones.pop_back();
-            return weight;
-        };
-        while (stones.size() > 1) {
-            int heavy = removeLargest();
-            int light = removeLargest();
-            if (heavy != light) stones.push_back(heavy - light);
+        priority_queue<int> pq;
+        for (int i = 0; i < stones.size(); i++) {
+            pq.push(stones[i]);
         }
-        return stones.empty() ? 0 : stones.front();
+
+        while (pq.size() > 1) {
+            int y = pq.top();
+            pq.pop();
+            int x = pq.top();
+            pq.pop();
+            if (y > x) {
+                pq.push(y - x);
+            }
+        }
+
+        if (pq.empty()) {
+            return 0;
+        }
+        return pq.top();
     }
 };`,
     },
@@ -95,7 +111,7 @@ public:
 public:
     vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {
         priority_queue<pair<long long, int>> closest;
-        for (int i = 0; i < points.size(); ++i) {
+        for (int i = 0; i < ssize(points); ++i) {
             long long x = points[i][0], y = points[i][1];
             closest.emplace(x * x + y * y, i);
             if (closest.size() > k) closest.pop();
@@ -109,22 +125,29 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Sort by squared distance",
-      time: "O(n log n)",
-      space: "O(log n) excluding output",
-      tradeoff: "Sort if you need the points in distance order and can rearrange the input. The heap avoids sorting discarded points when k is small.",
+    neetcode: {
+      file: "0973-k-closest-points-to-origin.cpp",
+      name: "Min-heap of all points",
+      time: "O(n + k log n)",
+      space: "O(n)",
+      comparison: "NeetCode heapifies all points and extracts the nearest first. The primary keeps only k points in a max-heap, trading sorted output for lower memory when k is small.",
       code: `class Solution {
 public:
     vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {
-        auto distanceSquared = [](const vector<int>& point) {
-            long long x = point[0], y = point[1];
-            return x * x + y * y;
-        };
-        sort(points.begin(), points.end(), [&](const auto& a, const auto& b) {
-            return distanceSquared(a) < distanceSquared(b);
-        });
-        return vector<vector<int>>(points.begin(), points.begin() + k);
+        vector<vector<int>> triples;
+        for (const auto& p : points) {
+            triples.push_back({p[0] * p[0] + p[1] * p[1], p[0], p[1]});
+        }
+
+        priority_queue<vector<int>, vector<vector<int>>, greater<vector<int>>>
+            pq(triples.begin(), triples.end());
+        vector<vector<int>> res;
+        while (k--) {
+            vector<int> el = pq.top();
+            pq.pop();
+            res.push_back({el[1], el[2]});
+        }
+        return res;
     }
 };`,
     },
@@ -137,8 +160,8 @@ public:
     code: `class Solution {
 public:
     int findKthLargest(vector<int>& nums, int k) {
-        int target = nums.size() - k;
-        int left = 0, right = nums.size() - 1;
+        int target = ssize(nums) - k;
+        int left = 0, right = ssize(nums) - 1;
         mt19937 rng(random_device{}());
         while (left < right) {
             int pivot = nums[uniform_int_distribution<int>(left, right)(rng)];
@@ -155,20 +178,26 @@ public:
         return nums[left];
     }
 };`,
-    alternative: {
-      name: "Min-heap of size k",
-      time: "O(n log k)",
-      space: "O(k)",
-      tradeoff: "Quickselect gives expected linear time in place. A heap is simpler for streaming data, preserves the input and avoids quadratic worst cases.",
+    neetcode: {
+      file: "0215-kth-largest-element-in-an-array.cpp",
+      name: "Recursive three-way quickselect",
+      time: "O(n) expected, O(n²) worst case",
+      space: "O(n) expected, O(n²) worst case",
+      comparison: "Both partition around a random pivot and group ties. NeetCode preserves the input with three vectors per call; the primary rearranges it in place and avoids recursive allocations.",
       code: `class Solution {
 public:
     int findKthLargest(vector<int>& nums, int k) {
-        priority_queue<int, vector<int>, greater<int>> best;
-        for (int value : nums) {
-            best.push(value);
-            if (best.size() > k) best.pop();
+        static thread_local mt19937 rng(random_device{}());
+        int pivot = nums[uniform_int_distribution<int>(0, ssize(nums) - 1)(rng)];
+        vector<int> left, mid, right;
+        for (int num : nums) {
+            if (num > pivot) left.push_back(num);
+            else if (num == pivot) mid.push_back(num);
+            else right.push_back(num);
         }
-        return best.top();
+        if (k <= ssize(left)) return findKthLargest(left, k);
+        if (k <= ssize(left) + ssize(mid)) return mid[0];
+        return findKthLargest(right, k - ssize(left) - ssize(mid));
     }
 };`,
     },
@@ -185,41 +214,43 @@ public:
         int counts[26] = {};
         for (char task : tasks) ++counts[task - 'A'];
 
-        int peak = *max_element(begin(counts), end(counts));
-        int tied = count(begin(counts), end(counts), peak);
+        int peak = ranges::max(counts);
+        int tied = ranges::count(counts, peak);
         int slots = (peak - 1) * (n + 1) + tied;
         return max(static_cast<int>(tasks.size()), slots);
     }
 };`,
-    alternative: {
-      name: "Max-heap scheduling in cycles",
-      time: "O(t log a) for a task types, O(t) for 26",
-      space: "O(a), O(1) for 26 types",
-      tradeoff: "Slot counting avoids simulating the schedule. Use the heap if you also need to show which tasks run in each cycle.",
+    neetcode: {
+      file: "0621-task-scheduler.cpp",
+      name: "Max-heap and cooldown queue",
+      time: "O(t + idle) for 26 task types",
+      space: "O(1) for 26 task types",
+      comparison: "NeetCode simulates every time slot, including idle ones, with a heap and a queue. The primary counts slots directly, so its runtime does not grow with the cooldown.",
       code: `class Solution {
 public:
     int leastInterval(vector<char>& tasks, int n) {
-        int counts[26] = {};
-        for (char task : tasks) ++counts[task - 'A'];
-        priority_queue<pair<int, int>> ready;
-        for (int id = 0; id < 26; ++id) {
-            if (counts[id]) ready.emplace(counts[id], id);
+        priority_queue<int> pq;
+        queue<vector<int>> q;
+        vector<int> counter(26);
+
+        for (char task : tasks) ++counter[task - 'A'];
+        for (int i = 0; i < 26; ++i) {
+            if (counter[i]) pq.push(counter[i]);
         }
 
-        int elapsed = 0;
-        while (!ready.empty()) {
-            vector<pair<int, int>> cooling;
-            int used = 0;
-            while (used < n + 1 && !ready.empty()) {
-                auto [left, id] = ready.top();
-                ready.pop();
-                if (left > 1) cooling.emplace_back(left - 1, id);
-                ++used;
+        int time = 0;
+        while (!q.empty() || !pq.empty()) {
+            ++time;
+            if (!pq.empty()) {
+                if (pq.top() > 1) q.push({pq.top() - 1, time + n});
+                pq.pop();
             }
-            for (auto task : cooling) ready.push(task);
-            elapsed += ready.empty() ? used : n + 1;
+            if (!q.empty() && q.front()[1] == time) {
+                pq.push(q.front()[0]);
+                q.pop();
+            }
         }
-        return elapsed;
+        return time;
     }
 };`,
     },
@@ -262,7 +293,7 @@ public:
             newest.pop();
             const auto& recent = posts.at(author);
             feed.push_back(recent[index].second);
-            if (++index < recent.size()) {
+            if (++index < ssize(recent)) {
                 newest.push({recent[index].first, author, index});
             }
         }
@@ -277,40 +308,52 @@ public:
         following[followerId].erase(followeeId);
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0355-design-twitter.cpp",
       name: "Reverse chronological scan",
       time: "O(p + 1) per feed, O(1) amortized otherwise, on average",
       space: "O(p + u + e)",
-      tradeoff: "A global log is a simple baseline, but a sparse feed may scan all p posts. Merging only followed timelines keeps reads independent of unrelated activity.",
+      comparison: "NeetCode scans a global log backward and may inspect all p posts. The primary merges only followed timelines and keeps at most ten posts per author.",
       code: `class Twitter {
-    vector<pair<int, int>> posts;
-    unordered_map<int, unordered_set<int>> following;
-
 public:
     Twitter() = default;
 
     void postTweet(int userId, int tweetId) {
-        posts.emplace_back(userId, tweetId);
+        posts.push_back({userId, tweetId});
     }
 
     vector<int> getNewsFeed(int userId) {
-        vector<int> feed;
-        const auto& authors = following[userId];
-        for (auto it = posts.rbegin(); it != posts.rend(); ++it) {
-            auto [author, id] = *it;
-            if (author == userId || authors.count(author)) feed.push_back(id);
-            if (feed.size() == 10) break;
+        int count = 10;
+        vector<int> result;
+
+        const auto& following = followMap[userId];
+        for (int i = ssize(posts) - 1; i >= 0; i--) {
+            if (count == 0) {
+                break;
+            }
+
+            int followingId = posts[i].first;
+            int tweetId = posts[i].second;
+            if (following.contains(followingId) || followingId == userId) {
+                result.push_back(tweetId);
+                count--;
+            }
         }
-        return feed;
+
+        return result;
     }
 
     void follow(int followerId, int followeeId) {
-        if (followerId != followeeId) following[followerId].insert(followeeId);
+        followMap[followerId].insert(followeeId);
     }
 
     void unfollow(int followerId, int followeeId) {
-        following[followerId].erase(followeeId);
+        followMap[followerId].erase(followeeId);
     }
+
+private:
+    vector<pair<int, int>> posts;
+    unordered_map<int, unordered_set<int>> followMap;
 };`,
     },
   },
@@ -341,27 +384,60 @@ public:
         return (static_cast<double>(lower.top()) + upper.top()) / 2.0;
     }
 };`,
-    alternative: {
-      name: "Sorted vector insertion",
-      time: "O(n) per insertion, O(1) per median",
+    neetcode: {
+      file: "0295-find-median-from-data-stream.cpp",
+      name: "Dual heaps with conditional insertion",
+      time: "O(log n) per insertion, O(1) per median",
       space: "O(n)",
-      tradeoff: "A sorted vector supports any rank query, but shifting the suffix makes insertions slow. Two heaps need only maintain the middle boundary.",
+      comparison: "Both balance a max-heap and a min-heap. NeetCode uses more branches to avoid unnecessary transfers; the primary always moves the lower maximum before rebalancing.",
       code: `class MedianFinder {
-    vector<int> values;
-
 public:
     MedianFinder() = default;
 
     void addNum(int num) {
-        auto pos = lower_bound(values.begin(), values.end(), num);
-        values.insert(pos, num);
+        if (lower.empty()) {
+            lower.push(num);
+            return;
+        }
+
+        if (lower.size() > higher.size()) {
+            if (lower.top() > num) {
+                higher.push(lower.top());
+                lower.pop();
+                lower.push(num);
+            } else {
+                higher.push(num);
+            }
+        } else {
+            if (num > higher.top()) {
+                lower.push(higher.top());
+                higher.pop();
+                higher.push(num);
+            } else {
+                lower.push(num);
+            }
+        }
     }
 
     double findMedian() {
-        int n = values.size();
-        double left = values[(n - 1) / 2];
-        return (left + values[n / 2]) / 2.0;
+        double result = 0.0;
+
+        if (lower.size() == higher.size()) {
+            result = lower.top() + (double(higher.top()) - lower.top()) / 2.0;
+        } else {
+            if (lower.size() > higher.size()) {
+                result = lower.top();
+            } else {
+                result = higher.top();
+            }
+        }
+
+        return result;
     }
+
+private:
+    priority_queue<int> lower;
+    priority_queue<int, vector<int>, greater<int>> higher;
 };`,
     },
   },
@@ -377,7 +453,7 @@ public:
         vector<int> path;
         function<void(int)> search = [&](int start) {
             result.push_back(path);
-            for (int i = start; i < nums.size(); ++i) {
+            for (int i = start; i < ssize(nums); ++i) {
                 path.push_back(nums[i]);
                 search(i + 1);
                 path.pop_back();
@@ -387,24 +463,29 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Iterative subset doubling",
+    neetcode: {
+      file: "0078-subsets.cpp",
+      name: "Backtracking over increasing indices",
       time: "O(n · 2ⁿ)",
       space: "O(n) excluding output",
-      tradeoff: "Doubling the result for each value avoids recursion. Backtracking is easier to adapt when some branches can be pruned.",
+      comparison: "Both record each prefix before trying later indices. NeetCode passes the path and output to a private DFS helper; the primary captures them in a local lambda.",
       code: `class Solution {
 public:
     vector<vector<int>> subsets(vector<int>& nums) {
-        vector<vector<int>> result(1);
-        for (int value : nums) {
-            int count = result.size();
-            for (int i = 0; i < count; ++i) {
-                auto extended = result[i];
-                extended.push_back(value);
-                result.push_back(move(extended));
-            }
-        }
+        vector<int> curr;
+        vector<vector<int>> result;
+        dfs(nums, 0, curr, result);
         return result;
+    }
+
+private:
+    void dfs(vector<int>& nums, int start, vector<int>& curr, vector<vector<int>>& result) {
+        result.push_back(curr);
+        for (int i = start; i < nums.size(); i++) {
+            curr.push_back(nums[i]);
+            dfs(nums, i + 1, curr, result);
+            curr.pop_back();
+        }
     }
 };`,
     },
@@ -417,7 +498,7 @@ public:
     code: `class Solution {
 public:
     vector<vector<int>> combinationSum(vector<int>& candidates, int target) {
-        sort(candidates.begin(), candidates.end());
+        ranges::sort(candidates);
         vector<vector<int>> result;
         vector<int> path;
         function<void(int, int)> search = [&](int start, int remaining) {
@@ -425,7 +506,7 @@ public:
                 result.push_back(path);
                 return;
             }
-            for (int i = start; i < candidates.size(); ++i) {
+            for (int i = start; i < ssize(candidates); ++i) {
                 if (candidates[i] > remaining) break;
                 path.push_back(candidates[i]);
                 search(i, remaining - candidates[i]);
@@ -436,31 +517,34 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Take-or-skip recursion",
-      time: "O((d + 1) · C(n + d, d))",
+    neetcode: {
+      file: "0039-combination-sum.cpp",
+      name: "Take-or-skip backtracking",
+      time: "O((n + d) · C(n + d, d))",
       space: "O(n + d) excluding output",
-      tradeoff: "Taking or skipping a candidate preserves input order and needs no sorting. Sorted backtracking prunes all oversized choices at once and avoids recursive skips.",
+      comparison: "NeetCode keeps the input order and recursively takes or skips each value. The primary sorts first, so one oversized candidate rules out every later choice.",
       code: `class Solution {
 public:
     vector<vector<int>> combinationSum(vector<int>& candidates, int target) {
-        vector<vector<int>> result;
-        vector<int> path;
-        function<void(int, int)> search = [&](int i, int remaining) {
-            if (remaining == 0) {
-                result.push_back(path);
-                return;
-            }
-            if (i == candidates.size()) return;
-            if (candidates[i] <= remaining) {
-                path.push_back(candidates[i]);
-                search(i, remaining - candidates[i]);
-                path.pop_back();
-            }
-            search(i + 1, remaining);
-        };
-        search(0, target);
-        return result;
+        vector<int> curr;
+        vector<vector<int>> res;
+        helper(candidates, target, 0, curr, res);
+        return res;
+    }
+
+private:
+    void helper(vector<int>& cands, int target, int i,
+                vector<int>& curr, vector<vector<int>>& res) {
+        if (target == 0) {
+            res.push_back(curr);
+            return;
+        }
+        if (i >= ssize(cands) || target < 0) return;
+
+        curr.push_back(cands[i]);
+        helper(cands, target - cands[i], i, curr, res);
+        curr.pop_back();
+        helper(cands, target, i + 1, curr, res);
     }
 };`,
     },
@@ -475,11 +559,11 @@ public:
     vector<vector<int>> permute(vector<int>& nums) {
         vector<vector<int>> result;
         function<void(int)> search = [&](int pos) {
-            if (pos == nums.size()) {
+            if (pos == ssize(nums)) {
                 result.push_back(nums);
                 return;
             }
-            for (int i = pos; i < nums.size(); ++i) {
+            for (int i = pos; i < ssize(nums); ++i) {
                 swap(nums[pos], nums[i]);
                 search(pos + 1);
                 swap(nums[pos], nums[i]);
@@ -489,33 +573,31 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Backtracking with used indices",
+    neetcode: {
+      file: "0046-permutations.cpp",
+      name: "In-place swap backtracking",
       time: "O(n · n!)",
       space: "O(n) excluding output",
-      tradeoff: "A used array leaves the input untouched throughout the search. Swapping avoids scanning already chosen indices and storing a separate path.",
+      comparison: "Both swap a choice into the next position and undo it on return. NeetCode passes the array and result by reference; the primary captures them and passes only the position.",
       code: `class Solution {
 public:
     vector<vector<int>> permute(vector<int>& nums) {
         vector<vector<int>> result;
-        vector<bool> used(nums.size());
-        vector<int> path;
-        function<void()> search = [&]() {
-            if (path.size() == nums.size()) {
-                result.push_back(path);
-                return;
-            }
-            for (int i = 0; i < nums.size(); ++i) {
-                if (used[i]) continue;
-                used[i] = true;
-                path.push_back(nums[i]);
-                search();
-                path.pop_back();
-                used[i] = false;
-            }
-        };
-        search();
+        dfs(nums, 0, result);
         return result;
+    }
+
+private:
+    void dfs(vector<int>& nums, int start, vector<vector<int>>& result) {
+        if (start == nums.size()) {
+            result.push_back(nums);
+            return;
+        }
+        for (int i = start; i < nums.size(); i++) {
+            swap(nums[i], nums[start]);
+            dfs(nums, start + 1, result);
+            swap(nums[i], nums[start]);
+        }
     }
 };`,
     },
@@ -528,12 +610,12 @@ public:
     code: `class Solution {
 public:
     vector<vector<int>> subsetsWithDup(vector<int>& nums) {
-        sort(nums.begin(), nums.end());
+        ranges::sort(nums);
         vector<vector<int>> result;
         vector<int> path;
         function<void(int)> search = [&](int start) {
             result.push_back(path);
-            for (int i = start; i < nums.size(); ++i) {
+            for (int i = start; i < ssize(nums); ++i) {
                 if (i > start && nums[i] == nums[i - 1]) continue;
                 path.push_back(nums[i]);
                 search(i + 1);
@@ -544,28 +626,35 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Iterative subset extension",
+    neetcode: {
+      file: "0090-subsets-ii.cpp",
+      name: "Sorted DFS with duplicate skipping",
       time: "O(n · 2ⁿ)",
       space: "O(n) excluding output",
-      tradeoff: "For a repeated value, extend only subsets created by the previous copy. This avoids recursion, but skipping equal siblings is often easier to justify.",
+      comparison: "Both sort first and skip equal siblings only when i exceeds the start index. NeetCode uses a separate DFS helper; the primary keeps the same rule inside a lambda.",
       code: `class Solution {
 public:
     vector<vector<int>> subsetsWithDup(vector<int>& nums) {
         sort(nums.begin(), nums.end());
-        vector<vector<int>> result(1);
-        int previousStart = 0;
-        for (int i = 0; i < nums.size(); ++i) {
-            bool repeated = i > 0 && nums[i] == nums[i - 1];
-            int start = repeated ? previousStart : 0;
-            previousStart = result.size();
-            for (int j = start; j < previousStart; ++j) {
-                auto subset = result[j];
-                subset.push_back(nums[i]);
-                result.push_back(move(subset));
-            }
-        }
+
+        vector<int> curr;
+        vector<vector<int>> result;
+
+        dfs(nums, 0, curr, result);
         return result;
+    }
+
+private:
+    void dfs(vector<int>& nums, int start, vector<int>& curr, vector<vector<int>>& result) {
+        result.push_back(curr);
+        for (int i = start; i < nums.size(); i++) {
+            if (i > start && nums[i] == nums[i - 1]) {
+                continue;
+            }
+            curr.push_back(nums[i]);
+            dfs(nums, i + 1, curr, result);
+            curr.pop_back();
+        }
     }
 };`,
     },
@@ -578,7 +667,7 @@ public:
     code: `class Solution {
 public:
     vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
-        sort(candidates.begin(), candidates.end());
+        ranges::sort(candidates);
         vector<vector<int>> result;
         vector<int> path;
         function<void(int, int)> search = [&](int start, int remaining) {
@@ -586,7 +675,7 @@ public:
                 result.push_back(path);
                 return;
             }
-            for (int i = start; i < candidates.size(); ++i) {
+            for (int i = start; i < ssize(candidates); ++i) {
                 if (candidates[i] > remaining) break;
                 if (i > start && candidates[i] == candidates[i - 1]) continue;
                 path.push_back(candidates[i]);
@@ -598,42 +687,42 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Backtracking by frequency",
+    neetcode: {
+      file: "0040-combination-sum-ii.cpp",
+      name: "Running-sum backtracking",
       time: "O(n · 2ⁿ)",
       space: "O(n) excluding output",
-      tradeoff: "Grouping equal values lets each call choose how many copies to take, reducing depth for duplicate-heavy inputs. Skipping siblings needs less bookkeeping.",
+      comparison: "Both sort and skip duplicate siblings. NeetCode rejects excessive sums inside the next call; the primary checks the remainder before recursing and stops the loop early.",
       code: `class Solution {
 public:
     vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
         sort(candidates.begin(), candidates.end());
-        vector<pair<int, int>> groups;
-        for (int value : candidates) {
-            if (groups.empty() || groups.back().first != value) {
-                groups.emplace_back(value, 0);
-            }
-            ++groups.back().second;
-        }
 
+        vector<int> curr;
         vector<vector<int>> result;
-        vector<int> path;
-        function<void(int, int)> search = [&](int i, int remaining) {
-            if (remaining == 0) {
-                result.push_back(path);
-                return;
-            }
-            if (i == groups.size() || groups[i].first > remaining) return;
-            auto [value, count] = groups[i];
-            int limit = min(count, remaining / value);
-            int before = path.size();
-            for (int take = 0; take <= limit; ++take) {
-                if (take > 0) path.push_back(value);
-                search(i + 1, remaining - take * value);
-            }
-            path.resize(before);
-        };
-        search(0, target);
+
+        dfs(candidates, target, 0, 0, curr, result);
         return result;
+    }
+
+private:
+    void dfs(vector<int>& candidates, int target, int sum, int start,
+             vector<int>& curr, vector<vector<int>>& result) {
+        if (sum > target) {
+            return;
+        }
+        if (sum == target) {
+            result.push_back(curr);
+            return;
+        }
+        for (int i = start; i < candidates.size(); i++) {
+            if (i > start && candidates[i] == candidates[i - 1]) {
+                continue;
+            }
+            curr.push_back(candidates[i]);
+            dfs(candidates, target, sum + candidates[i], i + 1, curr, result);
+            curr.pop_back();
+        }
     }
 };`,
     },
@@ -649,12 +738,12 @@ public:
         if (word.empty()) return true;
         if (board.empty()) return false;
         int rows = board.size(), cols = board[0].size();
-        if (word.size() > rows * cols) return false;
+        if (ssize(word) > rows * cols) return false;
 
         function<bool(int, int, int)> match = [&](int r, int c, int i) {
             if (r < 0 || r >= rows || c < 0 || c >= cols) return false;
             if (board[r][c] != word[i]) return false;
-            if (i + 1 == word.size()) return true;
+            if (i + 1 == ssize(word)) return true;
 
             board[r][c] = '#';
             bool found = match(r - 1, c, i + 1) || match(r + 1, c, i + 1)
@@ -671,37 +760,51 @@ public:
         return false;
     }
 };`,
-    alternative: {
-      name: "DFS with a visited grid",
+    neetcode: {
+      file: "0079-word-search.cpp",
+      name: "In-place DFS with start filtering",
       time: "O(mn · 3ᴸ)",
-      space: "O(mn)",
-      tradeoff: "Keep a separate visited grid when the board is read-only or no safe marker exists. In-place marking saves the extra grid.",
+      space: "O(min(mn, L))",
+      comparison: "Both mark and restore cells during DFS. NeetCode filters starting cells by the first letter; the primary checks it inside DFS and rejects words longer than the board up front.",
       code: `class Solution {
 public:
     bool exist(vector<vector<char>>& board, string word) {
         if (word.empty()) return true;
-        if (board.empty()) return false;
-        int rows = board.size(), cols = board[0].size();
-        if (word.size() > rows * cols) return false;
-        vector<vector<bool>> used(rows, vector<bool>(cols));
-        int step[] = {-1, 0, 1, 0, -1};
-        function<bool(int, int, int)> match = [&](int r, int c, int i) {
-            if (r < 0 || r >= rows || c < 0 || c >= cols) return false;
-            if (used[r][c] || word[i] != board[r][c]) return false;
-            if (i + 1 == word.size()) return true;
-            used[r][c] = true;
-            for (int d = 0; d < 4; ++d) {
-                if (match(r + step[d], c + step[d + 1], i + 1)) return true;
-            }
-            used[r][c] = false;
-            return false;
-        };
-        for (int r = 0; r < rows; ++r) {
-            for (int c = 0; c < cols; ++c) {
-                if (match(r, c, 0)) return true;
+        if (board.empty() || board[0].empty()) return false;
+        int m = board.size();
+        int n = board[0].size();
+
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (board[i][j] == word[0]) {
+                    if (dfs(board, word, 0, i, j, m, n)) {
+                        return true;
+                    }
+                }
             }
         }
+
         return false;
+    }
+
+private:
+    bool dfs(vector<vector<char>>& board, const string& word,
+        int index, int i, int j, int m, int n) {
+        if (i < 0 || i >= m || j < 0 || j >= n || board[i][j] != word[index]) {
+            return false;
+        }
+        if (index == word.size() - 1) {
+            return true;
+        }
+
+        board[i][j] = '#';
+
+        bool found = dfs(board, word, index + 1, i - 1, j, m, n)
+            || dfs(board, word, index + 1, i + 1, j, m, n)
+            || dfs(board, word, index + 1, i, j - 1, m, n)
+            || dfs(board, word, index + 1, i, j + 1, m, n);
+        board[i][j] = word[index];
+        return found;
     }
 };`,
     },
@@ -741,36 +844,45 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "On-demand two-pointer checks",
+    neetcode: {
+      file: "0131-palindrome-partitioning.cpp",
+      name: "DFS with two-pointer checks",
       time: "O(n · 2ⁿ)",
       space: "O(n) excluding output",
-      tradeoff: "Two pointers save the quadratic table and work well when few cuts are valid. Precomputation avoids rechecking the same substring across many partitions.",
+      comparison: "NeetCode checks each candidate with two pointers, using linear auxiliary space. The primary spends quadratic space to avoid rechecking substrings across partitions.",
       code: `class Solution {
 public:
     vector<vector<string>> partition(string s) {
-        auto palindrome = [&](int left, int right) {
-            while (left < right) {
-                if (s[left++] != s[right--]) return false;
-            }
-            return true;
-        };
+        vector<string> curr;
         vector<vector<string>> result;
-        vector<string> path;
-        function<void(int)> search = [&](int start) {
-            if (start == s.size()) {
-                result.push_back(path);
-                return;
-            }
-            for (int end = start; end < s.size(); ++end) {
-                if (!palindrome(start, end)) continue;
-                path.push_back(s.substr(start, end - start + 1));
-                search(end + 1);
-                path.pop_back();
-            }
-        };
-        search(0);
+        dfs(s, 0, curr, result);
         return result;
+    }
+
+private:
+    void dfs(const string& s, int start, vector<string>& curr, vector<vector<string>>& result) {
+        if (start == s.size()) {
+            result.push_back(curr);
+            return;
+        }
+        for (int i = start; i < s.size(); i++) {
+            if (isPalindrome(s, start, i)) {
+                string str = s.substr(start, i - start + 1);
+                curr.push_back(str);
+                dfs(s, i + 1, curr, result);
+                curr.pop_back();
+            }
+        }
+    }
+    bool isPalindrome(const string& s, int left, int right) {
+        while (left < right) {
+            if (s[left] != s[right]) {
+                return false;
+            }
+            left++;
+            right--;
+        }
+        return true;
     }
 };`,
     },
@@ -784,12 +896,12 @@ public:
 public:
     vector<string> letterCombinations(string digits) {
         if (digits.empty()) return {};
-        const string keys[] = {"", "", "abc", "def", "ghi", "jkl",
+        constexpr string_view keys[] = {"", "", "abc", "def", "ghi", "jkl",
                                "mno", "pqrs", "tuv", "wxyz"};
         vector<string> result;
         string path(digits.size(), ' ');
         function<void(int)> search = [&](int pos) {
-            if (pos == digits.size()) {
+            if (pos == ssize(digits)) {
                 result.push_back(path);
                 return;
             }
@@ -802,28 +914,49 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Iterative prefix expansion",
+    neetcode: {
+      file: "0017-letter-combinations-of-a-phone-number.cpp",
+      name: "Keypad map and backtracking",
       time: "O(n · 4ⁿ)",
-      space: "O(n · 4ⁿ) excluding output",
-      tradeoff: "Iteration avoids recursion but retains a full layer of unfinished strings. Backtracking reuses a single prefix.",
+      space: "O(n) excluding output",
+      comparison: "Both branch once per keypad letter. NeetCode looks up a hash map and appends then removes letters; the primary indexes a fixed table and overwrites one character per depth.",
       code: `class Solution {
 public:
     vector<string> letterCombinations(string digits) {
-        if (digits.empty()) return {};
-        const string keys[] = {"", "", "abc", "def", "ghi", "jkl",
-                               "mno", "pqrs", "tuv", "wxyz"};
-        vector<string> prefixes = {""};
-        for (char digit : digits) {
-            vector<string> next;
-            for (const string& prefix : prefixes) {
-                for (char letter : keys[digit - '0']) {
-                    next.push_back(prefix + letter);
-                }
-            }
-            prefixes.swap(next);
+        if (digits.empty()) {
+            return {};
         }
-        return prefixes;
+
+        unordered_map<char, string> m = {
+            {'2', "abc"},
+            {'3', "def"},
+            {'4', "ghi"},
+            {'5', "jkl"},
+            {'6', "mno"},
+            {'7', "pqrs"},
+            {'8', "tuv"},
+            {'9', "wxyz"}
+        };
+        string curr = "";
+        vector<string> result;
+
+        dfs(digits, 0, m, curr, result);
+        return result;
+    }
+
+private:
+    void dfs(const string& digits, int index, unordered_map<char, string>& m,
+             string& curr, vector<string>& result) {
+        if (index == digits.size()) {
+            result.push_back(curr);
+            return;
+        }
+        string str = m[digits[index]];
+        for (int i = 0; i < str.size(); i++) {
+            curr.push_back(str[i]);
+            dfs(digits, index + 1, m, curr, result);
+            curr.pop_back();
+        }
     }
 };`,
     },
@@ -859,38 +992,50 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Bitmask backtracking",
-      time: "O(n! + s · n²)",
-      space: "O(n) excluding output",
-      tradeoff: "Bitmasks enumerate only safe squares when n fits in a machine word. Column and diagonal arrays make conflict checks easier to explain.",
+    neetcode: {
+      file: "0051-n-queens.cpp",
+      name: "Column and diagonal hash sets",
+      time: "O(n · n! + s · n²) average",
+      space: "O(n²) excluding output",
+      comparison: "Both check columns and two diagonals before placing a queen. NeetCode stores signed diagonal keys in hash sets; the primary offsets the differences to index arrays directly.",
       code: `class Solution {
+private:
+    unordered_set<int> cols;
+    unordered_set<int> negDiag;
+    unordered_set<int> posDiag;
+
+    void backtrack(int n, int row, vector<vector<string>>& res, vector<string>& board) {
+        if (row == n) {
+            res.push_back(board);
+            return;
+        }
+
+        for (int col = 0; col < n; col++) {
+            if (cols.contains(col) || negDiag.contains(row - col) ||
+                posDiag.contains(row + col)) {
+                continue;
+            }
+
+            cols.insert(col);
+            negDiag.insert(row - col);
+            posDiag.insert(row + col);
+            board[row][col] = 'Q';
+
+            backtrack(n, row + 1, res, board);
+
+            cols.erase(col);
+            negDiag.erase(row - col);
+            posDiag.erase(row + col);
+            board[row][col] = '.';
+        }
+    }
+
 public:
     vector<vector<string>> solveNQueens(int n) {
-        vector<vector<string>> result;
-        vector<unsigned> queens(n);
-        unsigned all = (1u << n) - 1;
-        function<void(int, unsigned, unsigned, unsigned)> place =
-            [&](int row, unsigned used, unsigned left, unsigned right) {
-                if (row == n) {
-                    result.emplace_back(n, string(n, '.'));
-                    for (int r = 0; r < n; ++r) {
-                        for (int c = 0; c < n; ++c) {
-                            if (queens[r] & (1u << c)) result.back()[r][c] = 'Q';
-                        }
-                    }
-                    return;
-                }
-                unsigned free = all & ~(used | left | right);
-                while (free) {
-                    unsigned bit = free & -free;
-                    free ^= bit;
-                    queens[row] = bit;
-                    place(row + 1, used | bit, (left | bit) << 1, (right | bit) >> 1);
-                }
-            };
-        place(0, 0, 0, 0);
-        return result;
+        vector<vector<string>> res;
+        vector<string> board(n, string(n, '.'));
+        backtrack(n, 0, res, board);
+        return res;
     }
 };`,
     },
@@ -932,34 +1077,44 @@ public:
         return islands;
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0200-number-of-islands.cpp",
       name: "Recursive DFS flood fill",
       time: "O(mn)",
       space: "O(mn)",
-      tradeoff: "DFS expresses the flood fill in fewer lines. Prefer an explicit queue for long, winding islands that could overflow the call stack.",
+      comparison: "Both sink visited land in place. NeetCode’s recursive DFS uses less code, while the primary BFS avoids deep calls on winding islands.",
       code: `class Solution {
 public:
     int numIslands(vector<vector<char>>& grid) {
         if (grid.empty()) return 0;
-        int rows = grid.size(), cols = grid[0].size();
-        function<void(int, int)> sink = [&](int r, int c) {
-            if (r < 0 || r >= rows || c < 0 || c >= cols) return;
-            if (grid[r][c] != '1') return;
-            grid[r][c] = '0';
-            sink(r - 1, c);
-            sink(r + 1, c);
-            sink(r, c - 1);
-            sink(r, c + 1);
-        };
-        int count = 0;
-        for (int r = 0; r < rows; ++r) {
-            for (int c = 0; c < cols; ++c) {
-                if (grid[r][c] != '1') continue;
-                ++count;
-                sink(r, c);
+        int m = grid.size();
+        int n = grid[0].size();
+
+        int result = 0;
+
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (grid[i][j] == '1') {
+                    dfs(grid, i, j, m, n);
+                    result++;
+                }
             }
         }
-        return count;
+
+        return result;
+    }
+
+private:
+    void dfs(vector<vector<char>>& grid, int i, int j, int m, int n) {
+        if (i < 0 || i >= m || j < 0 || j >= n || grid[i][j] == '0') {
+            return;
+        }
+        grid[i][j] = '0';
+
+        dfs(grid, i - 1, j, m, n);
+        dfs(grid, i + 1, j, m, n);
+        dfs(grid, i, j - 1, m, n);
+        dfs(grid, i, j + 1, m, n);
     }
 };`,
     },
@@ -982,7 +1137,7 @@ public:
             Node* current = pending.front();
             pending.pop();
             for (Node* neighbor : current->neighbors) {
-                if (!copies.count(neighbor)) {
+                if (!copies.contains(neighbor)) {
                     copies[neighbor] = new Node(neighbor->val);
                     pending.push(neighbor);
                 }
@@ -992,27 +1147,47 @@ public:
         return copies[node];
     }
 };`,
-    alternative: {
-      name: "Memoized recursive DFS",
+    neetcode: {
+      file: "0133-clone-graph.cpp",
+      name: "BFS with a clone map",
       time: "O(V + E) average",
       space: "O(V) excluding output",
-      tradeoff: "Registering the clone before recursion handles cycles with little code. BFS avoids deep recursion on long paths.",
+      comparison: "Both map nodes to clones before queuing them. NeetCode keeps the map on the class and clears it for each call; the primary scopes it to the traversal.",
       code: `class Solution {
 public:
     Node* cloneGraph(Node* node) {
-        unordered_map<Node*, Node*> copies;
-        function<Node*(Node*)> clone = [&](Node* current) -> Node* {
-            if (!current) return nullptr;
-            if (copies.count(current)) return copies.at(current);
-            Node* copy = new Node(current->val);
-            copies[current] = copy;
-            for (Node* neighbor : current->neighbors) {
-                copy->neighbors.push_back(clone(neighbor));
+        m.clear();
+        if (node == nullptr) {
+            return nullptr;
+        }
+
+        Node* copy = new Node(node->val);
+        m[node] = copy;
+
+        queue<Node*> q;
+        q.push(node);
+
+        while (!q.empty()) {
+            Node* curr = q.front();
+            q.pop();
+
+            for (int i = 0; i < curr->neighbors.size(); i++) {
+                Node* neighbor = curr->neighbors[i];
+
+                if (m.find(neighbor) == m.end()) {
+                    m[neighbor] = new Node(neighbor->val);
+                    q.push(neighbor);
+                }
+
+                m[curr]->neighbors.push_back(m[neighbor]);
             }
-            return copy;
-        };
-        return clone(node);
+        }
+
+        return copy;
     }
+
+private:
+    unordered_map<Node*, Node*> m;
 };`,
     },
   },
@@ -1055,30 +1230,41 @@ public:
         return largest;
     }
 };`,
-    alternative: {
-      name: "Recursive area summation",
+    neetcode: {
+      file: "0695-max-area-of-island.cpp",
+      name: "Recursive DFS area summation",
       time: "O(mn)",
       space: "O(mn)",
-      tradeoff: "Summing the four recursive calls makes the area formula explicit. An iterative stack is safer when a single island can span the entire grid.",
+      comparison: "NeetCode sums the areas returned by four recursive DFS calls. The primary counts cells popped from an explicit stack, avoiding call-stack limits on large islands.",
       code: `class Solution {
 public:
     int maxAreaOfIsland(vector<vector<int>>& grid) {
         if (grid.empty()) return 0;
-        int rows = grid.size(), cols = grid[0].size();
-        function<int(int, int)> area = [&](int r, int c) {
-            if (r < 0 || r >= rows || c < 0 || c >= cols) return 0;
-            if (!grid[r][c]) return 0;
-            grid[r][c] = 0;
-            return 1 + area(r - 1, c) + area(r + 1, c)
-                     + area(r, c - 1) + area(r, c + 1);
-        };
-        int largest = 0;
-        for (int r = 0; r < rows; ++r) {
-            for (int c = 0; c < cols; ++c) {
-                largest = max(largest, area(r, c));
+        int m = grid.size();
+        int n = grid[0].size();
+
+        int result = 0;
+
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (grid[i][j] == 1) {
+                    result = max(result, dfs(grid, i, j, m, n));
+                }
             }
         }
-        return largest;
+
+        return result;
+    }
+
+private:
+    int dfs(vector<vector<int>>& grid, int i, int j, int m, int n) {
+        if (i < 0 || i >= m || j < 0 || j >= n || grid[i][j] == 0) {
+            return 0;
+        }
+        grid[i][j] = 0;
+
+        return 1 + dfs(grid, i - 1, j, m, n) + dfs(grid, i + 1, j, m, n)
+            + dfs(grid, i, j - 1, m, n) + dfs(grid, i, j + 1, m, n);
     }
 };`,
     },
@@ -1104,7 +1290,7 @@ public:
             for (int r = 0; r < rows; ++r) visit(r, coastCol);
             for (int c = 0; c < cols; ++c) visit(coastRow, c);
 
-            int step[] = {-1, 0, 1, 0, -1};
+            constexpr int step[] = {-1, 0, 1, 0, -1};
             while (!pending.empty()) {
                 auto [r, c] = pending.front();
                 pending.pop();
@@ -1128,42 +1314,62 @@ public:
         return result;
     }
 };`,
-    alternative: {
-      name: "Reverse DFS with ocean flags",
+    neetcode: {
+      file: "0417-pacific-atlantic-water-flow.cpp",
+      name: "Reverse DFS from both coasts",
       time: "O(mn)",
-      space: "O(mn) excluding output",
-      tradeoff: "DFS can pack both reachability flags into one grid. BFS has the same linear bound without risking a deep recursive path on a plateau.",
+      space: "O(mn)",
+      comparison: "Both search uphill from each ocean and intersect the results. NeetCode uses recursive DFS; the primary’s BFS queue avoids deep recursion across flat terrain.",
       code: `class Solution {
 public:
     vector<vector<int>> pacificAtlantic(vector<vector<int>>& heights) {
         if (heights.empty() || heights[0].empty()) return {};
-        int rows = heights.size(), cols = heights[0].size();
-        vector<vector<int>> flags(rows, vector<int>(cols));
-        int step[] = {-1, 0, 1, 0, -1};
-        function<void(int, int, int)> climb = [&](int r, int c, int ocean) {
-            if (flags[r][c] & ocean) return;
-            flags[r][c] |= ocean;
-            for (int d = 0; d < 4; ++d) {
-                int x = r + step[d], y = c + step[d + 1];
-                if (x < 0 || x >= rows || y < 0 || y >= cols) continue;
-                if (heights[x][y] >= heights[r][c]) climb(x, y, ocean);
-            }
-        };
-        for (int r = 0; r < rows; ++r) {
-            climb(r, 0, 1);
-            climb(r, cols - 1, 2);
+        int m = heights.size();
+        int n = heights[0].size();
+
+        vector<vector<bool>> pacific(m, vector<bool>(n));
+        vector<vector<bool>> atlantic(m, vector<bool>(n));
+
+        for (int i = 0; i < m; i++) {
+            dfs(heights, pacific, i, 0, m, n);
+            dfs(heights, atlantic, i, n - 1, m, n);
         }
-        for (int c = 0; c < cols; ++c) {
-            climb(0, c, 1);
-            climb(rows - 1, c, 2);
+
+        for (int j = 0; j < n; j++) {
+            dfs(heights, pacific, 0, j, m, n);
+            dfs(heights, atlantic, m - 1, j, m, n);
         }
+
         vector<vector<int>> result;
-        for (int r = 0; r < rows; ++r) {
-            for (int c = 0; c < cols; ++c) {
-                if (flags[r][c] == 3) result.push_back({r, c});
+
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (pacific[i][j] && atlantic[i][j]) {
+                    result.push_back({i, j});
+                }
             }
         }
+
         return result;
+    }
+
+private:
+    void dfs(vector<vector<int>>& heights, vector<vector<bool>>& visited,
+        int i, int j, int m, int n) {
+        visited[i][j] = true;
+
+        if (i > 0 && !visited[i - 1][j] && heights[i - 1][j] >= heights[i][j]) {
+            dfs(heights, visited, i - 1, j, m, n);
+        }
+        if (i < m - 1 && !visited[i + 1][j] && heights[i + 1][j] >= heights[i][j]) {
+            dfs(heights, visited, i + 1, j, m, n);
+        }
+        if (j > 0 && !visited[i][j - 1] && heights[i][j - 1] >= heights[i][j]) {
+            dfs(heights, visited, i, j - 1, m, n);
+        }
+        if (j < n - 1 && !visited[i][j + 1] && heights[i][j + 1] >= heights[i][j]) {
+            dfs(heights, visited, i, j + 1, m, n);
+        }
     }
 };`,
     },
@@ -1208,52 +1414,53 @@ public:
         }
     }
 };`,
-    alternative: {
-      name: "Union-find with a border node",
-      time: "O(mn · α(mn))",
+    neetcode: {
+      file: "0130-surrounded-regions.cpp",
+      name: "Border-first DFS",
+      time: "O(mn)",
       space: "O(mn)",
-      tradeoff: "Union-find is useful for repeated connectivity checks as cells open. For a single board, a border flood fill is simpler and strictly linear.",
+      comparison: "Both protect border-connected cells before flipping the rest. NeetCode recursively marks each region with E; the primary queues all border cells together and marks them with #.",
       code: `class Solution {
 public:
     void solve(vector<vector<char>>& board) {
-        if (board.empty()) return;
-        int rows = board.size(), cols = board[0].size();
-        int border = rows * cols;
-        vector<int> parent(border + 1), size(border + 1, 1);
-        iota(parent.begin(), parent.end(), 0);
-        auto root = [&](int node) {
-            while (node != parent[node]) {
-                parent[node] = parent[parent[node]];
-                node = parent[node];
-            }
-            return node;
-        };
-        auto join = [&](int a, int b) {
-            a = root(a);
-            b = root(b);
-            if (a == b) return;
-            if (size[a] < size[b]) swap(a, b);
-            parent[b] = a;
-            size[a] += size[b];
-        };
+        if (board.empty() || board[0].empty()) return;
+        int m = board.size();
+        int n = board[0].size();
 
-        for (int r = 0; r < rows; ++r) {
-            for (int c = 0; c < cols; ++c) {
-                if (board[r][c] != 'O') continue;
-                int id = r * cols + c;
-                if (r == 0 || r == rows - 1 || c == 0 || c == cols - 1) {
-                    join(id, border);
+        for (int i = 0; i < m; i++) {
+            dfs(board, i, 0, m, n);
+            dfs(board, i, n - 1, m, n);
+        }
+
+        for (int j = 0; j < n; j++) {
+            dfs(board, 0, j, m, n);
+            dfs(board, m - 1, j, m, n);
+        }
+
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (board[i][j] == 'O') {
+                    board[i][j] = 'X';
                 }
-                if (r > 0 && board[r - 1][c] == 'O') join(id, id - cols);
-                if (c > 0 && board[r][c - 1] == 'O') join(id, id - 1);
+                if (board[i][j] == 'E') {
+                    board[i][j] = 'O';
+                }
             }
         }
-        int safe = root(border);
-        for (int r = 0; r < rows; ++r) {
-            for (int c = 0; c < cols; ++c) {
-                if (root(r * cols + c) != safe) board[r][c] = 'X';
-            }
+    }
+
+private:
+    void dfs(vector<vector<char>>& board, int i, int j, int m, int n) {
+        if (i < 0 || i >= m || j < 0 || j >= n || board[i][j] != 'O') {
+            return;
         }
+
+        board[i][j] = 'E';
+
+        dfs(board, i - 1, j, m, n);
+        dfs(board, i + 1, j, m, n);
+        dfs(board, i, j - 1, m, n);
+        dfs(board, i, j + 1, m, n);
     }
 };`,
     },
@@ -1278,7 +1485,7 @@ public:
         }
 
         int minutes = 0;
-        int step[] = {-1, 0, 1, 0, -1};
+        constexpr int step[] = {-1, 0, 1, 0, -1};
         while (fresh > 0 && !rotten.empty()) {
             ++minutes;
             for (int count = rotten.size(); count > 0; --count) {
@@ -1297,40 +1504,73 @@ public:
         return fresh == 0 ? minutes : -1;
     }
 };`,
-    alternative: {
-      name: "In-place timestamp simulation",
-      time: "O((mn)²)",
-      space: "O(1)",
-      tradeoff: "Timestamping saves queue storage but scans the entire grid every minute. Prefer BFS to avoid quadratic time along a winding path.",
+    neetcode: {
+      file: "0994-rotting-oranges.cpp",
+      name: "Multi-source BFS with a sentinel",
+      time: "O(mn)",
+      space: "O(mn)",
+      comparison: "Both spread rot one BFS layer per minute. NeetCode marks layer boundaries with a sentinel; the primary uses the queue size and stops when no fresh oranges remain.",
       code: `class Solution {
 public:
     int orangesRotting(vector<vector<int>>& grid) {
         if (grid.empty()) return 0;
-        int rows = grid.size(), cols = grid[0].size();
-        int step[] = {-1, 0, 1, 0, -1};
-        int stamp = 2;
-        while (true) {
-            bool changed = false;
-            for (int r = 0; r < rows; ++r) {
-                for (int c = 0; c < cols; ++c) {
-                    if (grid[r][c] != stamp) continue;
-                    for (int d = 0; d < 4; ++d) {
-                        int x = r + step[d], y = c + step[d + 1];
-                        if (x < 0 || x >= rows || y < 0 || y >= cols) continue;
-                        if (grid[x][y] != 1) continue;
-                        grid[x][y] = stamp + 1;
-                        changed = true;
+        int m = grid.size();
+        int n = grid[0].size();
+
+        queue<pair<int, int>> q;
+        int fresh = 0;
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (grid[i][j] == 2) {
+                    q.push({i, j});
+                } else if (grid[i][j] == 1) {
+                    fresh++;
+                }
+            }
+        }
+
+        q.push({-1, -1});
+
+        int result = -1;
+
+        while (!q.empty()) {
+            int row = q.front().first;
+            int col = q.front().second;
+            q.pop();
+
+            if (row == -1) {
+                result++;
+                if (!q.empty()) {
+                    q.push({-1, -1});
+                }
+            } else {
+
+                for (int i = 0; i < dirs.size(); i++) {
+                    int x = row + dirs[i][0];
+                    int y = col + dirs[i][1];
+
+                    if (x < 0 || x >= m || y < 0 || y >= n) {
+                        continue;
+                    }
+
+                    if (grid[x][y] == 1) {
+                        grid[x][y] = 2;
+                        fresh--;
+
+                        q.push({x, y});
                     }
                 }
             }
-            if (!changed) break;
-            ++stamp;
         }
-        for (const auto& row : grid) {
-            if (find(row.begin(), row.end(), 1) != row.end()) return -1;
+
+        if (fresh == 0) {
+            return result;
         }
-        return stamp - 2;
+        return -1;
     }
+
+private:
+    vector<vector<int>> dirs = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 };`,
     },
   },
@@ -1351,7 +1591,7 @@ public:
             }
         }
 
-        int step[] = {-1, 0, 1, 0, -1};
+        constexpr int step[] = {-1, 0, 1, 0, -1};
         while (!pending.empty()) {
             auto [r, c] = pending.front();
             pending.pop();
@@ -1365,39 +1605,49 @@ public:
         }
     }
 };`,
-    alternative: {
-      name: "Separate BFS per gate",
-      time: "O((g + 1) · mn) for g gates",
+    neetcode: {
+      file: "0286-walls-and-gates.cpp",
+      name: "Multi-source BFS from gates",
+      time: "O(mn)",
       space: "O(mn)",
-      tradeoff: "Searching from each gate is a useful baseline, but later searches can revisit many rooms. Starting all gates together gives each room its final distance on first visit.",
+      comparison: "Both enqueue every gate and assign distances on first visit. NeetCode stores four direction pairs; the primary uses adjacent entries of one fixed offset array.",
       code: `class Solution {
 public:
     void wallsAndGates(vector<vector<int>>& rooms) {
         if (rooms.empty()) return;
-        int rows = rooms.size(), cols = rooms[0].size();
-        int step[] = {-1, 0, 1, 0, -1};
-        auto expand = [&](int row, int col) {
-            queue<pair<int, int>> pending;
-            pending.emplace(row, col);
-            while (!pending.empty()) {
-                auto [r, c] = pending.front();
-                pending.pop();
-                int distance = rooms[r][c] + 1;
-                for (int d = 0; d < 4; ++d) {
-                    int x = r + step[d], y = c + step[d + 1];
-                    if (x < 0 || x >= rows || y < 0 || y >= cols) continue;
-                    if (rooms[x][y] <= distance) continue;
-                    rooms[x][y] = distance;
-                    pending.emplace(x, y);
+        int m = rooms.size();
+        int n = rooms[0].size();
+
+        queue<pair<int, int>> q;
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                if (rooms[i][j] == 0) {
+                    q.push({i, j});
                 }
             }
-        };
-        for (int r = 0; r < rows; ++r) {
-            for (int c = 0; c < cols; ++c) {
-                if (rooms[r][c] == 0) expand(r, c);
+        }
+
+        while (!q.empty()) {
+            int row = q.front().first;
+            int col = q.front().second;
+            q.pop();
+
+            for (int i = 0; i < 4; i++) {
+                int x = row + dirs[i][0];
+                int y = col + dirs[i][1];
+
+                if (x < 0 || x >= m || y < 0 || y >= n || rooms[x][y] != INT_MAX) {
+                    continue;
+                }
+
+                rooms[x][y] = rooms[row][col] + 1;
+                q.push({x, y});
             }
         }
     }
+
+private:
+    vector<vector<int>> dirs = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 };`,
     },
   },
@@ -1432,33 +1682,47 @@ public:
         return completed == numCourses;
     }
 };`,
-    alternative: {
-      name: "Three-color DFS",
-      time: "O(V + E)",
+    neetcode: {
+      file: "0207-course-schedule.cpp",
+      name: "DFS with prerequisite clearing",
+      time: "O(V + E) average",
       space: "O(V + E)",
-      tradeoff: "DFS can stop at the first edge back to an active course. Kahn’s algorithm avoids recursion depth limits on long prerequisite chains.",
+      comparison: "NeetCode detects cycles on the current DFS path and clears completed prerequisite lists. The primary processes zero-indegree courses iteratively, avoiding recursion and hash lookups.",
       code: `class Solution {
 public:
     bool canFinish(int numCourses, vector<vector<int>>& prerequisites) {
-        vector<vector<int>> required(numCourses);
-        for (const auto& edge : prerequisites) {
-            required[edge[0]].push_back(edge[1]);
+        unordered_map<int, vector<int>> m;
+        for (int i = 0; i < prerequisites.size(); i++) {
+            m[prerequisites[i][0]].push_back(prerequisites[i][1]);
         }
-        // 0 = unseen, 1 = active, 2 = complete.
-        vector<int> state(numCourses);
-        function<bool(int)> visit = [&](int course) {
-            if (state[course] == 1) return false;
-            if (state[course] == 2) return true;
-            state[course] = 1;
-            for (int prerequisite : required[course]) {
-                if (!visit(prerequisite)) return false;
+
+        unordered_set<int> visited;
+
+        for (int course = 0; course < numCourses; course++) {
+            if (!dfs(course, m, visited)) {
+                return false;
             }
-            state[course] = 2;
-            return true;
-        };
-        for (int i = 0; i < numCourses; ++i) {
-            if (!visit(i)) return false;
         }
+        return true;
+    }
+
+private:
+    bool dfs(int course, unordered_map<int, vector<int>>& m, unordered_set<int>& visited) {
+        if (visited.find(course) != visited.end()) {
+            return false;
+        }
+        if (m[course].empty()) {
+            return true;
+        }
+        visited.insert(course);
+        for (int i = 0; i < m[course].size(); i++) {
+            int nextCourse = m[course][i];
+            if (!dfs(nextCourse, m, visited)) {
+                return false;
+            }
+        }
+        m[course].clear();
+        visited.erase(course);
         return true;
     }
 };`,
@@ -1483,7 +1747,7 @@ public:
         for (int i = 0; i < numCourses; ++i) {
             if (unmet[i] == 0) order.push_back(i);
         }
-        for (int i = 0; i < order.size(); ++i) {
+        for (int i = 0; i < ssize(order); ++i) {
             int course = order[i];
             for (int next : dependents[course]) {
                 if (--unmet[next] == 0) order.push_back(next);
@@ -1493,34 +1757,52 @@ public:
         return order;
     }
 };`,
-    alternative: {
+    neetcode: {
+      file: "0210-course-schedule-ii.cpp",
       name: "DFS prerequisite postorder",
-      time: "O(V + E)",
+      time: "O(V + E) average",
       space: "O(V + E)",
-      tradeoff: "Following edges from courses to prerequisites makes DFS postorder directly usable. Kahn’s algorithm gives an explicit list of ready courses without recursive calls.",
+      comparison: "NeetCode records each course after visiting its prerequisites, using sets for active and completed courses. The primary tracks unmet counts and uses the growing output as its queue.",
       code: `class Solution {
 public:
     vector<int> findOrder(int numCourses, vector<vector<int>>& prerequisites) {
-        vector<vector<int>> required(numCourses);
-        for (const auto& edge : prerequisites) {
-            required[edge[0]].push_back(edge[1]);
+        unordered_map<int, vector<int>> m;
+
+        for (int i = 0; i < prerequisites.size(); i++) {
+            m[prerequisites[i][0]].push_back(prerequisites[i][1]);
         }
-        vector<int> state(numCourses), order;
-        function<bool(int)> visit = [&](int course) {
-            if (state[course] == 1) return false;
-            if (state[course] == 2) return true;
-            state[course] = 1;
-            for (int prerequisite : required[course]) {
-                if (!visit(prerequisite)) return false;
+        unordered_set<int> visit;
+        unordered_set<int> cycle;
+
+        vector<int> result;
+        for (int course = 0; course < numCourses; course++) {
+            if (!dfs(course, m, visit, cycle, result)) {
+                return {};
             }
-            state[course] = 2;
-            order.push_back(course);
-            return true;
-        };
-        for (int i = 0; i < numCourses; ++i) {
-            if (!visit(i)) return {};
         }
-        return order;
+        return result;
+    }
+
+private:
+    bool dfs(int course, unordered_map<int, vector<int>>& m, unordered_set<int>& visit,
+        unordered_set<int>& cycle, vector<int>& result) {
+        if (cycle.find(course) != cycle.end()) {
+            return false;
+        }
+        if (visit.find(course) != visit.end()) {
+            return true;
+        }
+        cycle.insert(course);
+        for (int i = 0; i < m[course].size(); i++) {
+            int nextCourse = m[course][i];
+            if (!dfs(nextCourse, m, visit, cycle, result)) {
+                return false;
+            }
+        }
+        cycle.erase(course);
+        visit.insert(course);
+        result.push_back(course);
+        return true;
     }
 };`,
     },
@@ -1554,39 +1836,63 @@ public:
         return {};
     }
 };`,
-    alternative: {
-      name: "Leaf pruning",
-      time: "O(n)",
+    neetcode: {
+      file: "0684-redundant-connection.cpp",
+      name: "Union-find cycle detection",
+      time: "O(n · α(n))",
       space: "O(n)",
-      tradeoff: "Peeling leaves exposes the entire cycle in linear time when exactly one cycle exists. Union-find can return the answer in one pass without building adjacency lists.",
+      comparison: "Both use path halving and union by size. NeetCode returns false from a union helper when roots match; the primary returns that edge directly from the scan.",
       code: `class Solution {
 public:
     vector<int> findRedundantConnection(vector<vector<int>>& edges) {
         int n = edges.size();
-        vector<vector<int>> neighbors(n + 1);
-        vector<int> degree(n + 1);
-        for (const auto& edge : edges) {
-            neighbors[edge[0]].push_back(edge[1]);
-            neighbors[edge[1]].push_back(edge[0]);
-            ++degree[edge[0]];
-            ++degree[edge[1]];
+
+        vector<int> parents;
+        vector<int> ranks;
+        for (int i = 0; i < n + 1; i++) {
+            parents.push_back(i);
+            ranks.push_back(1);
+
         }
-        queue<int> leaves;
-        for (int i = 1; i <= n; ++i) {
-            if (degree[i] == 1) leaves.push(i);
-        }
-        while (!leaves.empty()) {
-            int leaf = leaves.front();
-            leaves.pop();
-            degree[leaf] = 0;
-            for (int next : neighbors[leaf]) {
-                if (degree[next] > 0 && --degree[next] == 1) leaves.push(next);
+
+        vector<int> result;
+        for (int i = 0; i < n; i++) {
+            int n1 = edges[i][0];
+            int n2 = edges[i][1];
+            if (!doUnion(parents, ranks, n1, n2)) {
+                result = {n1, n2};
+                break;
             }
         }
-        for (int i = n - 1; i >= 0; --i) {
-            if (degree[edges[i][0]] && degree[edges[i][1]]) return edges[i];
+        return result;
+    }
+
+private:
+    int doFind(vector<int>& parents, int n) {
+        int p = parents[n];
+        while (p != parents[p]) {
+            parents[p] = parents[parents[p]];
+            p = parents[p];
         }
-        return {};
+        return p;
+    }
+
+    bool doUnion(vector<int>& parents, vector<int>& ranks, int n1, int n2) {
+        int p1 = doFind(parents, n1);
+        int p2 = doFind(parents, n2);
+        if (p1 == p2) {
+            return false;
+        }
+
+        if (ranks[p1] > ranks[p2]) {
+            parents[p2] = p1;
+            ranks[p1] += ranks[p2];
+        } else {
+            parents[p1] = p2;
+            ranks[p2] += ranks[p1];
+        }
+
+        return true;
     }
 };`,
     },
@@ -1621,38 +1927,57 @@ public:
         return components;
     }
 };`,
-    alternative: {
-      name: "Iterative DFS per component",
-      time: "O(n + e)",
-      space: "O(n + e)",
-      tradeoff: "DFS is linear and can enumerate every vertex in each component. Union-find avoids storing adjacency lists and supports incremental edge additions.",
+    neetcode: {
+      file: "0323-number-of-connected-components-in-an-undirected-graph.cpp",
+      name: "Union-find component count",
+      time: "O(n + e · α(n))",
+      space: "O(n)",
+      comparison: "Both start with n components. NeetCode subtracts the union helper’s 0 or 1 result; the primary skips matching roots and decrements only after linking two trees.",
       code: `class Solution {
 public:
     int countComponents(int n, vector<vector<int>>& edges) {
-        vector<vector<int>> neighbors(n);
-        for (const auto& edge : edges) {
-            neighbors[edge[0]].push_back(edge[1]);
-            neighbors[edge[1]].push_back(edge[0]);
+        vector<int> parents;
+        vector<int> ranks;
+        for (int i = 0; i < n; i++) {
+            parents.push_back(i);
+            ranks.push_back(1);
         }
-        vector<bool> seen(n);
-        int components = 0;
-        for (int start = 0; start < n; ++start) {
-            if (seen[start]) continue;
-            ++components;
-            stack<int> pending;
-            pending.push(start);
-            seen[start] = true;
-            while (!pending.empty()) {
-                int node = pending.top();
-                pending.pop();
-                for (int next : neighbors[node]) {
-                    if (seen[next]) continue;
-                    seen[next] = true;
-                    pending.push(next);
-                }
-            }
+
+        int result = n;
+        for (int i = 0; i < edges.size(); i++) {
+            int n1 = edges[i][0];
+            int n2 = edges[i][1];
+            result -= doUnion(parents, ranks, n1, n2);
         }
-        return components;
+        return result;
+    }
+
+private:
+    int doFind(vector<int>& parents, int n) {
+        int p = parents[n];
+        while (p != parents[p]) {
+            parents[p] = parents[parents[p]];
+            p = parents[p];
+        }
+        return p;
+    }
+
+    int doUnion(vector<int>& parents, vector<int>& ranks, int n1, int n2) {
+        int p1 = doFind(parents, n1);
+        int p2 = doFind(parents, n2);
+        if (p1 == p2) {
+            return 0;
+        }
+
+        if (ranks[p1] > ranks[p2]) {
+            parents[p2] = p1;
+            ranks[p1] += ranks[p2];
+        } else {
+            parents[p1] = p2;
+            ranks[p2] += ranks[p1];
+        }
+
+        return 1;
     }
 };`,
     },
@@ -1665,7 +1990,7 @@ public:
     code: `class Solution {
 public:
     bool validTree(int n, vector<vector<int>>& edges) {
-        if (n == 0 || edges.size() != n - 1) return false;
+        if (n == 0 || ssize(edges) != n - 1) return false;
         vector<vector<int>> neighbors(n);
         for (const auto& edge : edges) {
             neighbors[edge[0]].push_back(edge[1]);
@@ -1690,32 +2015,50 @@ public:
         return reached == n;
     }
 };`,
-    alternative: {
-      name: "Edge count and union-find",
-      time: "O(n · α(n))",
-      space: "O(n)",
-      tradeoff: "Union-find can reject a cycle as edges arrive without storing neighbors. BFS gives a direct proof of connectivity in linear time.",
+    neetcode: {
+      file: "0261-graph-valid-tree.cpp",
+      name: "Parent-aware cycle DFS",
+      time: "O(n + e) for e edges",
+      space: "O(n + e)",
+      comparison: "NeetCode checks for cycles during DFS and then checks connectivity. The primary rejects any edge count other than n − 1 up front, so connectivity alone suffices.",
       code: `class Solution {
 public:
     bool validTree(int n, vector<vector<int>>& edges) {
-        if (n == 0 || edges.size() != n - 1) return false;
-        vector<int> parent(n), size(n, 1);
-        iota(parent.begin(), parent.end(), 0);
-        auto root = [&](int node) {
-            while (node != parent[node]) {
-                parent[node] = parent[parent[node]];
-                node = parent[node];
+        if (n == 0) return false;
+        vector<vector<int>> adj(n);
+        for (int i = 0; i < edges.size(); i++) {
+            vector<int> edge = edges[i];
+            adj[edge[0]].push_back(edge[1]);
+            adj[edge[1]].push_back(edge[0]);
+        }
+
+        vector<bool> visited(n);
+        if (hasCycle(adj, visited, -1, 0)) {
+            return false;
+        }
+
+        for (int i = 0; i < visited.size(); i++) {
+            if (!visited[i]) {
+                return false;
             }
-            return node;
-        };
-        for (const auto& edge : edges) {
-            int a = root(edge[0]), b = root(edge[1]);
-            if (a == b) return false;
-            if (size[a] < size[b]) swap(a, b);
-            parent[b] = a;
-            size[a] += size[b];
         }
         return true;
+    }
+
+private:
+    bool hasCycle(vector<vector<int>>& adj, vector<bool>& visited, int parent, int child) {
+        if (visited[child]) {
+            return true;
+        }
+        visited[child] = true;
+
+        for (int i = 0; i < adj[child].size(); i++) {
+            int curr = adj[child][i];
+            if (curr != parent && hasCycle(adj, visited, child, curr)) {
+                return true;
+            }
+        }
+        return false;
     }
 };`,
     },
@@ -1729,7 +2072,7 @@ public:
 public:
     int ladderLength(string beginWord, string endWord, vector<string>& wordList) {
         unordered_set<string> unused(wordList.begin(), wordList.end());
-        if (!unused.count(endWord)) return 0;
+        if (!unused.contains(endWord)) return 0;
         unused.erase(beginWord);
         queue<string> pending;
         pending.push(beginWord);
@@ -1755,40 +2098,53 @@ public:
         return 0;
     }
 };`,
-    alternative: {
-      name: "Bidirectional BFS",
+    neetcode: {
+      file: "0127-word-ladder.cpp",
+      name: "BFS with dictionary lookup",
       time: "O(n · L²) average",
       space: "O(n · L)",
-      tradeoff: "Expanding the smaller frontier often examines fewer words on long ladders. One-way BFS has the same worst-case search size and simpler distance tracking.",
+      comparison: "Both use BFS over single-letter changes. NeetCode finds each candidate before erasing it; the primary checks the erase count directly and exits early if the target is absent.",
       code: `class Solution {
 public:
     int ladderLength(string beginWord, string endWord, vector<string>& wordList) {
-        unordered_set<string> unused(wordList.begin(), wordList.end());
-        if (!unused.count(endWord)) return 0;
-        if (beginWord == endWord) return 1;
-        unordered_set<string> front{beginWord}, back{endWord};
-        unused.erase(beginWord);
-        unused.erase(endWord);
-        int length = 1;
+        unordered_set<string> dict;
+        for (int i = 0; i < wordList.size(); i++) {
+            dict.insert(wordList[i]);
+        }
 
-        while (!front.empty() && !back.empty()) {
-            if (front.size() > back.size()) front.swap(back);
-            unordered_set<string> next;
-            for (string word : front) {
-                for (char& letter : word) {
-                    char original = letter;
-                    for (char ch = 'a'; ch <= 'z'; ++ch) {
-                        if (ch == original) continue;
-                        letter = ch;
-                        if (back.count(word)) return length + 1;
-                        if (unused.erase(word)) next.insert(word);
+        queue<string> q;
+        q.push(beginWord);
+
+        int result = 1;
+
+        while (!q.empty()) {
+            int count = q.size();
+
+            for (int i = 0; i < count; i++) {
+                string word = q.front();
+                q.pop();
+
+                if (word == endWord) {
+                    return result;
+                }
+                dict.erase(word);
+
+                for (int j = 0; j < word.size(); j++) {
+                    char c = word[j];
+                    for (int k = 0; k < 26; k++) {
+                        word[j] = k + 'a';
+                        if (dict.find(word) != dict.end()) {
+                            q.push(word);
+                            dict.erase(word);
+                        }
+                        word[j] = c;
                     }
-                    letter = original;
                 }
             }
-            front.swap(next);
-            ++length;
+
+            result++;
         }
+
         return 0;
     }
 };`,
