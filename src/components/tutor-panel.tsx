@@ -45,9 +45,9 @@ export function TutorPanel({ slug, payload, disabled }: {
   }
 
   return (
-    <section className={styles.panel} aria-label="Grok tutor">
+    <section className={styles.panel} aria-label="Tutor">
       <div className={styles.row}>
-        <h2><GraduationCap /> Grok tutor</h2>
+        <h2><GraduationCap /> Tutor</h2>
         <Button variant="outline" size="sm" disabled={disabled || pending || !ready} onClick={ask}>
           {pending ? <LoaderCircle className={styles.spin} /> : <Sparkles />}
           {pending ? "Reviewing…" : review ? "Ask again" : "Ask tutor"}
@@ -100,7 +100,7 @@ function TutorResult({ review, model }: { review: TutorReview; model: string | n
         )}
         {model && model !== "vmc/recall-tutor" && (
           <p className={styles.tutorHint}>
-            Offline comparative review ({model}). Grok runs after AI Gateway free credit is verified.
+            Offline comparative review ({model}). Live AI tutor runs after AI Gateway free credit is verified.
           </p>
         )}
       </div>

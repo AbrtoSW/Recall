@@ -11,9 +11,9 @@ Solve on LeetCode, then choose **Reveal solution**. Each roadmap problem compare
 
 References are read-only and separate from your own saved versions. New drafts default to C++. Custom problems outside the roadmap use your own solutions only.
 
-## Grok tutor
+## Tutor
 
-On a problem page, **Ask tutor** sends your current code and notes to a low-cost Grok model through [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) (`vmc/recall-tutor` → `spacexai/grok-4.20-non-reasoning`). The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
+On a problem page, **Ask tutor** sends your current code and notes through [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) via `vmc/recall-tutor`. That virtual model auto-routes to a strong, low-cost coding-explanation stack: Claude Haiku 5.5 first, then Qwen3 Coder Next, then Qwen 3.7 Flash. The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
 
 Production authenticates with the project’s Vercel OIDC token (no AI Gateway key in env). Local demo can use `AI_GATEWAY_API_KEY` in `.env.local` (gitignored). Vercel requires a one-time card verification before Hobby free AI Gateway credits unlock; after that, light personal reviews stay virtually free. Until Gateway is verified, local demo falls back to an offline comparative review against the same bundled references (no invented improvements). Set `AI_TUTOR_MOCK=1` to force that offline path.
 

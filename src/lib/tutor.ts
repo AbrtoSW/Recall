@@ -259,7 +259,7 @@ export function tutorUnavailableMessage(error: unknown, mode: "demo" | "owner") 
   }
   if (/api key|oidc|authentication|unauthorized|401/i.test(message)) {
     return mode === "demo"
-      ? "Set AI_GATEWAY_API_KEY locally to use the Grok tutor. Production uses Vercel OIDC."
+      ? "Set AI_GATEWAY_API_KEY locally to use the AI tutor. Production uses Vercel OIDC."
       : "Tutor authentication failed. Check project OIDC / AI Gateway access.";
   }
   if (/credit|quota|billing|insufficient/i.test(message)) {
