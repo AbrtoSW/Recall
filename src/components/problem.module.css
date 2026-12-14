@@ -295,6 +295,25 @@
 .list li .row { min-height: 24px; }
 
 .tutorHint { margin-top: 10px; }
+.tutorNotice {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff8e8;
+  border: 1px solid #edd9a8;
+  color: #6b4f10;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tutorNotice a {
+  display: inline-block;
+  margin-top: 8px;
+  font-weight: 600;
+  color: #8a5a08;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tutorNotice a:hover { color: #6b4f10; }
 .tutorResult {
   margin-top: 16px;
   display: grid;

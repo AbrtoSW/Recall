@@ -15,7 +15,7 @@ References are read-only and separate from your own saved versions. New drafts d
 
 On a problem page, **Ask tutor** sends your current code and notes through [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) via `vmc/recall-tutor`. That virtual model auto-routes to a strong, low-cost coding-explanation stack: Claude Haiku 5.5 first, then Qwen3 Coder Next, then Qwen 3.7 Flash. The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
 
-Production authenticates with the project’s Vercel OIDC token (no AI Gateway key in env). Local demo can use `AI_GATEWAY_API_KEY` in `.env.local` (gitignored). Vercel requires a one-time card verification before Hobby free AI Gateway credits unlock; after that, light personal reviews stay virtually free. Until Gateway is verified, local demo falls back to an offline comparative review against the same bundled references (no invented improvements). Set `AI_TUTOR_MOCK=1` to force that offline path.
+Production authenticates with the project’s Vercel OIDC token (no AI Gateway key in env). Local demo can use `AI_GATEWAY_API_KEY` in `.env.local` (gitignored). Vercel requires a one-time card on file before Hobby free AI Gateway credits unlock: [AI Gateway dashboard](https://vercel.com/acme-9d1f/~/ai-gateway?modal=add-credit-card). Until then, Ask tutor still works with an offline comparative review against the same bundled references, and shows a link to finish verification for live AI. Set `AI_TUTOR_MOCK=1` to force the offline path.
 
 ## Run locally
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { GraduationCap, LoaderCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { TutorReview } from "@/lib/tutor";
+import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import styles from "./problem.module.css";
 
 type Payload = { code: string; language: string; notes: string };
@@ -15,6 +15,7 @@ export function TutorPanel({ slug, payload, disabled }: {
 }) {
   const [review, setReview] = useState<TutorReview | null>(null);
   const [model, setModel] = useState<string | null>(null);
+  const [notice, setNotice] = useState<TutorNotice | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ready = !!(payload && (payload.code.trim() || payload.notes.trim()));
@@ -23,13 +24,18 @@ export function TutorPanel({ slug, payload, disabled }: {
     if (!payload || pending || !ready) return;
     setPending(true);
     setError(null);
+    setNotice(null);
     try {
       const response = await fetch(`/api/problems/${slug}/tutor`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result: { review: TutorReview; model?: string } | { error: string } = await response.json();
+      const result: {
+        review: TutorReview;
+        model?: string;
+        notice?: TutorNotice;
+      } | { error: string } = await response.json();
       if ("error" in result) {
         setError(result.error);
         return;
@@ -37,6 +43,7 @@ export function TutorPanel({ slug, payload, disabled }: {
       if (!response.ok) throw new Error();
       setReview(result.review);
       setModel(result.model ?? "vmc/recall-tutor");
+      setNotice(result.notice ?? null);
     } catch {
       setError("Couldn’t reach the tutor. Check your connection and try again.");
     } finally {
@@ -59,6 +66,16 @@ export function TutorPanel({ slug, payload, disabled }: {
       </p>
       {!ready && <p className={styles.tutorHint}>Add code or notes first.</p>}
       {error && <div className={styles.alert} role="alert">{error}</div>}
+      {notice && (
+        <div className={styles.tutorNotice} role="status">
+          <p>{notice.message}</p>
+          {notice.href && (
+            <a href={notice.href} target="_blank" rel="noopener noreferrer">
+              Open AI Gateway dashboard
+            </a>
+          )}
+        </div>
+      )}
       {review && <TutorResult review={review} model={model} />}
     </section>
   );
@@ -99,9 +116,7 @@ function TutorResult({ review, model }: { review: TutorReview; model: string | n
           <p><span>NeetCode</span> {review.comparedTo.neetcode}</p>
         )}
         {model && model !== "vmc/recall-tutor" && (
-          <p className={styles.tutorHint}>
-            Offline comparative review ({model}). Live AI tutor runs after AI Gateway free credit is verified.
-          </p>
+          <p className={styles.tutorHint}>Offline comparative review ({model}).</p>
         )}
       </div>
     </div>

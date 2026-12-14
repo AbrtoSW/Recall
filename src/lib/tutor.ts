@@ -252,14 +252,31 @@ export function offlineTutorReview(input: {
   };
 }
 
+export const GATEWAY_VERIFY_URL =
+  "https://vercel.com/acme-9d1f/~/ai-gateway?modal=add-credit-card";
+
+export type TutorNotice = {
+  kind: "gateway_verify" | "offline";
+  message: string;
+  href?: string;
+};
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : String(error ?? "");
+}
+
+export function needsGatewayVerification(error: unknown) {
+  return /credit card|customer_verification/i.test(errorText(error));
+}
+
 export function tutorUnavailableMessage(error: unknown, mode: "demo" | "owner") {
-  const message = error instanceof Error ? error.message : String(error ?? "");
-  if (/credit card|customer_verification/i.test(message)) {
-    return "Free AI Gateway credit needs a one-time card verification in the Vercel AI Gateway dashboard (Hobby free credits; no model spend until you verify).";
+  const message = errorText(error);
+  if (needsGatewayVerification(error)) {
+    return `Vercel needs a one-time card on file to unlock Hobby free AI Gateway credits. Open the AI Gateway dashboard, add a card once, then try Ask tutor again. ${GATEWAY_VERIFY_URL}`;
   }
   if (/api key|oidc|authentication|unauthorized|401/i.test(message)) {
     return mode === "demo"
-      ? "Set AI_GATEWAY_API_KEY locally to use the AI tutor. Production uses Vercel OIDC."
+      ? "Set AI_GATEWAY_API_KEY locally to use the live AI tutor. Production uses Vercel OIDC."
       : "Tutor authentication failed. Check project OIDC / AI Gateway access.";
   }
   if (/credit|quota|billing|insufficient/i.test(message)) {
@@ -279,7 +296,14 @@ export async function reviewWithTutor(input: {
   example?: CppExample;
 }) {
   if (process.env.AI_TUTOR_MOCK === "1") {
-    return { review: offlineTutorReview(input), model: "offline-mock" as const };
+    return {
+      review: offlineTutorReview(input),
+      model: "offline-mock" as const,
+      notice: {
+        kind: "offline" as const,
+        message: "Using the offline comparative tutor (AI_TUTOR_MOCK=1).",
+      } satisfies TutorNotice,
+    };
   }
 
   try {
@@ -302,10 +326,22 @@ export async function reviewWithTutor(input: {
       : output;
     return { review, model: TUTOR_MODEL };
   } catch (error) {
-    // Demo stays usable offline; production surfaces the Gateway error.
-    if (process.env.VERCEL !== "1" && process.env.AI_TUTOR_MOCK !== "0") {
-      return { review: offlineTutorReview(input), model: "offline-fallback" as const };
-    }
-    throw error;
+    // Keep reviews usable when Gateway free credit is not unlocked yet.
+    if (process.env.AI_TUTOR_MOCK === "0") throw error;
+    const notice: TutorNotice = needsGatewayVerification(error)
+      ? {
+          kind: "gateway_verify",
+          message: "Live AI needs a one-time Vercel card verification for free Gateway credits. Showing an offline review against your bundled references for now.",
+          href: GATEWAY_VERIFY_URL,
+        }
+      : {
+          kind: "offline",
+          message: "Live AI tutor was unavailable. Showing an offline review against your bundled references.",
+        };
+    return {
+      review: offlineTutorReview(input),
+      model: "offline-fallback" as const,
+      notice,
+    };
   }
 }
