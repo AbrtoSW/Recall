@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { TutorPanel } from "@/components/tutor-panel";
 import type { Detail, Grade, Update } from "@/lib/types";
 import type { CppExample } from "@/lib/cpp";
 import styles from "./problem.module.css";
@@ -291,6 +292,16 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
               </>}
               {!error?.rating && alert}
             </section>
+
+            <TutorPanel
+              slug={slug}
+              disabled={busy}
+              payload={draft ?? (solution ? {
+                code: solution.code,
+                language: solution.language,
+                notes: solution.notes,
+              } : null)}
+            />
 
             <section className={styles.panel}>
               {rated && due ? (
