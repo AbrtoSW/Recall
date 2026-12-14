@@ -114,10 +114,10 @@ Rules:
 function normalizeCode(code: string) {
   return code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\b(ssize|nums\.size\(\)|n)\b/g, "n")
-    .replace(/\b(unordered_map|map|hash_map)\b/gi, "map")
-    .replace(/\b(unordered_set|set|hash_set)\b/gi, "set")
+    .replace(/\b(unordered_map|hash_map|hashmap)\b/gi, "map")
+    .replace(/\b(unordered_set|hash_set|hashset)\b/gi, "set")
     .replace(/\b(complement|needed|diff|target\s*-\s*\w+)\b/gi, "complement")
-    .replace(/\b(seen|index|mp|dict)\b/gi, "store")
+    .replace(/\b(seen|index|mp)\b/gi, "store")
     .replace(/\s+/g, " ").trim().toLowerCase();
 }
 
@@ -130,11 +130,20 @@ function similarity(a: string, b: string) {
   return overlap / Math.max(left.size, right.size);
 }
 
+function hasMapLookup(code: string) {
+  return (/\bmap\b/.test(code) || /\bdict\b/.test(code) || /\{}/.test(code))
+    && /\bcomplement\b/.test(code);
+}
+
+function hasSetScan(code: string) {
+  return /\bset\b/.test(code) && (/\binsert\b/.test(code) || /\bin\b/.test(code));
+}
+
 function sameApproach(learner: string, reference: string) {
   if (!learner || !reference) return false;
+  if (hasMapLookup(learner) && hasMapLookup(reference)) return true;
+  if (hasSetScan(learner) && hasSetScan(reference)) return true;
   const markers = [
-    ["map", "complement"],
-    ["set", "insert"],
     ["dp", "vector"],
     ["queue", "bfs"],
     ["stack"],
