@@ -57,3 +57,26 @@ test("offline tutor stays quiet when the learner matches a reference", () => {
   assert.equal(review.verdict, "solid");
   assert.deepEqual(review.improvements, []);
 });
+
+test("offline tutor treats equivalent two-sum hash maps as solid", () => {
+  const example = cppExample("two-sum");
+  assert.ok(example);
+  const review = offlineTutorReview({
+    code: `class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        unordered_map<int,int> seen;
+        for (int i = 0; i < (int)nums.size(); ++i) {
+            auto it = seen.find(target - nums[i]);
+            if (it != seen.end()) return {it->second, i};
+            seen.emplace(nums[i], i);
+        }
+        return {};
+    }
+};`,
+    notes: "O(n) time O(n) space",
+    example,
+  });
+  assert.equal(review.verdict, "solid");
+  assert.deepEqual(review.improvements, []);
+});

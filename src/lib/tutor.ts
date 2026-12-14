@@ -113,16 +113,36 @@ Rules:
 
 function normalizeCode(code: string) {
   return code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\b(ssize|nums\.size\(\)|n)\b/g, "n")
+    .replace(/\b(unordered_map|map|hash_map)\b/gi, "map")
+    .replace(/\b(unordered_set|set|hash_set)\b/gi, "set")
+    .replace(/\b(complement|needed|diff|target\s*-\s*\w+)\b/gi, "complement")
+    .replace(/\b(seen|index|mp|dict)\b/gi, "store")
     .replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 function similarity(a: string, b: string) {
   if (!a || !b) return 0;
-  const left = new Set(a.split(" "));
-  const right = new Set(b.split(" "));
+  const left = new Set(a.split(/[^a-z0-9_]+/).filter(Boolean));
+  const right = new Set(b.split(/[^a-z0-9_]+/).filter(Boolean));
   let overlap = 0;
   for (const token of left) if (right.has(token)) overlap += 1;
   return overlap / Math.max(left.size, right.size);
+}
+
+function sameApproach(learner: string, reference: string) {
+  if (!learner || !reference) return false;
+  const markers = [
+    ["map", "complement"],
+    ["set", "insert"],
+    ["dp", "vector"],
+    ["queue", "bfs"],
+    ["stack"],
+    ["priority_queue", "heap"],
+  ];
+  return markers.some(group =>
+    group.every(token => learner.includes(token) && reference.includes(token)),
+  );
 }
 
 /** Offline comparative review used when AI_TUTOR_MOCK=1 or Gateway is unavailable in demo. */
@@ -161,7 +181,12 @@ export function offlineTutorReview(input: {
     };
   }
 
-  if (best >= 0.72 || (vsInterview >= 0.6 && vsNeet >= 0.55)) {
+  const aligned = best >= 0.55
+    || (input.example && (
+      sameApproach(learner, interview) || sameApproach(learner, neet)
+    ));
+
+  if (aligned) {
     return {
       score: notesMentionComplexity || !notes ? 9 : 8,
       verdict: "solid",
@@ -186,12 +211,12 @@ export function offlineTutorReview(input: {
   }
 
   const improvements: string[] = [];
-  if (input.example && best < 0.45) {
+  if (input.example && best < 0.4) {
     improvements.push(
       `Study the interview pick “${input.example.name}”: ${input.example.approach}`,
     );
   }
-  if (input.example && vsNeet < vsInterview && vsInterview < 0.7) {
+  if (input.example && best >= 0.4 && best < 0.55) {
     improvements.push(input.example.neetcode.comparison);
   }
   if (!notesMentionComplexity) {
