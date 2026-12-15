@@ -10,8 +10,11 @@ import { cppExample, interviewWhy } from "../src/lib/cpp";
 test("interviewWhy names Best and other approaches for stock", () => {
   const stock = cppExample("best-time-to-buy-and-sell-stock")!;
   const why = interviewWhy(stock);
-  assert.match(why, /Dynamic Programming|C\+\+23/i);
-  assert.match(why, /Best|over|Two Pointers|interview/i);
+  assert.match(why.headline, /interview pick/i);
+  assert.ok(why.reasons.length >= 2);
+  assert.ok(why.reasons.some(reason => /interview choice|Best/i.test(reason)));
+  assert.ok(why.reasons.some(reason => /Two Pointers|Brute Force|Other listed/i.test(reason)));
+  assert.ok(why.reasons.some(reason => /C\+\+23/i.test(reason)));
 });
 
 test("every roadmap problem compares an interview pick with its NeetCode C++ reference", () => {

@@ -226,12 +226,76 @@
   max-height: min(68vh, 640px);
 }
 .whyPick {
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: 10px;
   background: #f3faf6;
   border: 1px solid #d7e8df;
 }
 .whyPick h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  color: #1f3a30;
+  text-transform: none;
+  line-height: 1.35;
+}
+.whyPick ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 8px;
+  list-style: disc;
+}
+.whyPick li {
+  font-size: 13px;
+  color: #294138;
+  line-height: 1.5;
+  padding-left: 2px;
+}
+.whyPick li::marker {
+  color: #06734d;
+}
+.approachSelect {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.approachSelect > label {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.approachTrigger {
+  width: 100% !important;
+  min-height: 40px;
+  height: auto !important;
+  white-space: normal !important;
+  align-items: flex-start;
+  padding-block: 8px;
+}
+.approachMenu {
+  min-width: min(100vw - 32px, 420px) !important;
+  width: var(--anchor-width);
+}
+.approachMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 12px;
+  color: #426756;
+}
+.howItWorks {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fbfcfb;
+}
+.howItWorks h3 {
   margin: 0 0 4px;
   font-size: 11px;
   font-weight: 650;
@@ -239,13 +303,7 @@
   text-transform: uppercase;
   color: var(--muted);
 }
-.whyPick p {
-  margin: 0;
-  font-size: 13px;
-  color: #294138;
-  line-height: 1.45;
-}
-.approachLine {
+.howItWorks p {
   margin: 0;
   font-size: 13px;
   color: #33493e;
@@ -371,31 +429,57 @@
 .mineMain { min-width: 0; }
 .ratePane {
   min-width: 0;
-  padding: 14px;
-  border-radius: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
   border: 1px solid var(--line);
   background: #fbfcfb;
   position: sticky;
   top: 12px;
 }
 .ratePane h2 {
-  font-size: 15px;
+  font-size: 13px;
   margin: 0;
 }
 .ratePane > p {
-  margin-top: 6px;
-  font-size: 12px;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
 }
 .ratePane .ratings {
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 6px;
+  margin-top: 8px;
 }
 .ratePane .ratings button {
-  padding: 10px;
+  padding: 8px;
+  gap: 3px;
+  border-radius: 8px;
 }
-.ratePane .finished h2 { font-size: 15px; }
-.ratePane .finished .actions { flex-wrap: wrap; }
+.ratePane .ratings button > span { font-size: 11px; }
+.ratePane .ratings time { margin-top: 2px; font-size: 11px; }
+.ratePane .finished {
+  display: grid;
+  gap: 6px;
+}
+.ratePane .finished h2 {
+  font-size: 13px;
+  gap: 6px;
+}
+.ratePane .finished h2 svg { width: 15px; height: 15px; }
+.ratePane .finished p {
+  margin: 0;
+  font-size: 11px;
+}
+.ratePane .finished .actions {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.ratePane .finished .actions button {
+  height: 30px;
+  padding-inline: 10px;
+  font-size: 12px;
+}
 @media (max-width: 900px) {
   .mineSplit { grid-template-columns: minmax(0, 1fr); }
   .ratePane { position: static; }
@@ -442,12 +526,14 @@
   width: 100%;
   height: auto;
   min-height: 0;
-  padding: 7px 8px;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
+  padding: 4px 6px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
   background: transparent;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .historyRow + .historyRow { border-top: 1px solid #eff2f0; border-radius: 0; }
 .historyRow:hover { background: #f5f8f7; }
@@ -456,12 +542,12 @@
 .historyMain {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 11px;
 }
-.historyMain .grade { font-size: 12px; }
-.saved { font-size: 12px; font-weight: 600; color: var(--muted); }
+.historyMain .grade { font-size: 11px; }
+.saved { font-size: 11px; font-weight: 600; color: var(--muted); }
 .versionChip {
   display: inline-flex;
   align-items: center;
@@ -476,7 +562,7 @@
 .versionChip svg { width: 11px; height: 11px; }
 .list time {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 400;
   text-align: left;
   white-space: nowrap;

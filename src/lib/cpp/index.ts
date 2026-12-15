@@ -111,26 +111,52 @@ export function cppExample(slug: string) {
   return examples.get(slug);
 }
 
-/** Short rationale for why the interview pick beats the other listed approaches. */
-export function interviewWhy(example: CppExample) {
-  if (example.why?.trim()) return example.why.trim();
+export type InterviewWhy = {
+  headline: string;
+  reasons: string[];
+};
+
+/** Structured rationale for why this problem’s interview pick is the one to rehearse. */
+export function interviewWhy(example: CppExample): InterviewWhy {
+  if (example.why?.trim()) {
+    return {
+      headline: `Interview pick: ${example.name}`,
+      reasons: [example.why.trim()],
+    };
+  }
 
   const pattern = example.pattern || example.neetcode.pattern || example.name;
   const others = (example.neetcode.approaches ?? [])
     .filter(item => !item.best)
     .map(item => item.pattern || item.name)
-    .filter((label, index, list) => label && list.indexOf(label) === index);
-  const over = others.length
-    ? ` Chosen over ${others.slice(0, 3).join(" / ")}${others.length > 3 ? " / …" : ""}.`
-    : "";
+    .filter((label, index, list) => label && list.indexOf(label) === index)
+    .slice(0, 3);
   const matchesBest = !example.pattern
     || !example.neetcode.pattern
     || example.pattern.toLowerCase() === example.neetcode.pattern.toLowerCase();
-  const bestLine = matchesBest
-    ? `Rehearses NeetCode Best (${pattern}) in idiomatic C++23 at ${example.time} / ${example.space}.`
-    : `Interview C++23 framing of ${pattern} (${example.time} / ${example.space}); Best is ${example.neetcode.pattern}.`;
 
-  return `${bestLine}${over} ${example.neetcode.comparison}`.replace(/\s+/g, " ").trim();
+  const reasons: string[] = [];
+  reasons.push(
+    matchesBest
+      ? `Best match: this is the interview choice because it is NeetCode Best (${pattern}) — lead with this when asked.`
+      : `Interview framing: rehearse ${pattern} in C++23 (NeetCode Best is labeled ${example.neetcode.pattern}).`,
+  );
+  if (others.length) {
+    reasons.push(
+      `Not ${others.join(" / ")}: those can also pass tests, but interviews expect the Best pattern (${pattern}).`,
+    );
+  }
+  reasons.push(
+    `C++23 style: memorize this body (${example.time} / ${example.space}) — modern semantics, not a legacy rewrite of NeetCode.`,
+  );
+  if (example.neetcode.comparison?.trim()) {
+    reasons.push(`Vs NeetCode: ${example.neetcode.comparison.trim()}`);
+  }
+
+  return {
+    headline: `Why “${example.name}” is the interview pick`,
+    reasons,
+  };
 }
 
 /** NeetCode.io sometimes uses its own problem API names; map back to LeetCode. */

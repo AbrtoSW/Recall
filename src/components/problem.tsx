@@ -401,25 +401,25 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                         {!showRatings && shownGrade && due ? (
                           <div className={styles.finished} role="status">
                             <h2><CheckCircle2 /> Rated {grades[shownGrade - 1].label}</h2>
-                            <p>Next review: {dueDate(due)}</p>
+                            <p>Next · {dueDate(due)}</p>
                             <div className={styles.actions}>
-                              <Button variant="outline" disabled={busy} onClick={() => setEditingRating(true)}>
-                                Change rating
+                              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditingRating(true)}>
+                                Change
                               </Button>
-                              <Button nativeButton={false} variant={review && nextSlug ? "outline" : "default"} render={<Link href="/" />}>Back to Today</Button>
+                              <Button nativeButton={false} size="sm" variant={review && nextSlug ? "outline" : "default"} render={<Link href="/" />}>Today</Button>
                               {review && nextSlug && (
-                                <Button nativeButton={false} render={<Link href={`/problems/${nextSlug}?review=1`} />}>
-                                  Next review <ArrowRight />
+                                <Button nativeButton={false} size="sm" render={<Link href={`/problems/${nextSlug}?review=1`} />}>
+                                  Next <ArrowRight />
                                 </Button>
                               )}
                             </div>
                           </div>
                         ) : (
                           <>
-                            <h2>{editingRating ? "Change today’s rating" : "Rate your attempt"}</h2>
-                            <p>{saveDraft ? "Rating will also save your new version." : editingRating
-                              ? "Updates today’s attempt instead of adding another."
-                              : "Choose a rating to schedule your next review."}</p>
+                            <h2>{editingRating ? "Change rating" : "Rate"}</h2>
+                            <p>{saveDraft ? "Also saves this version." : editingRating
+                              ? "Updates today’s attempt."
+                              : "Schedules the next review."}</p>
                             <div className={styles.ratings}>
                               {grades.map(({ grade, label, hint }) => (
                                 <Button variant="outline" key={grade} disabled={busy || !!(changed && !saveDraft)}
