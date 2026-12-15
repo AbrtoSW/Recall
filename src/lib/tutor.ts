@@ -101,16 +101,25 @@ export function buildTutorPrompt(input: {
 
 const instructions = `You are a concise interview tutor for a personal LeetCode tracker.
 Review the learner's solution and notes. Do not write replacement code or full rewrites.
-Compare only against the interview pick and NeetCode adaptation provided in the prompt.
+Compare against the interview pick first, then the NeetCode Best adaptation in the prompt.
 If those references are missing, stay conservative and do not invent an "optimal" solution.
 
 Rules:
-- Prefer honesty over helpfulness. If the solution is already solid or equivalent to the references, set verdict to "solid", keep improvements as [], and say so clearly.
-- Do not invent improvements, micro-optimizations, or style nits when there is little to improve.
-- improvements may only list real gaps versus the provided references or clear correctness/complexity issues.
+- Prefer honesty over helpfulness. If the solution matches the interview pick (same approach family and complexity), set verdict to "solid", keep improvements as [], and say so clearly.
+- A correct answer that uses a different approach than the interview pick is NOT "solid". Use verdict "minor_gaps", score 6–8, acknowledge it can be correct/optimal, and list one improvement: rehearse the interview pick approach by name for interview recall.
+- Matching NeetCode Best while missing the interview pick still counts as a different approach unless Best and the interview pick are the same pattern.
+- Do not invent micro-optimizations or style nits when the only gap is approach mismatch.
+- improvements may only list real gaps versus the interview pick / clear correctness/complexity issues.
 - notesFeedback should coach the notes for interview recall; null if notes are absent or already good.
 - Keep every string short and concrete. No fluff, no motivational filler, no hallucinated LeetCode acceptance claims.
-- score is 1–10 for interview readiness of this attempt, not personality.`;
+- score is 1–10 for how ready this attempt is to explain the interview pick, not raw LeetCode correctness alone.`;
+
+const BOILERPLATE = new Set([
+  "class", "solution", "public", "private", "protected", "return", "vector", "string",
+  "bool", "boolean", "int", "long", "void", "auto", "const", "nullptr", "true", "false",
+  "for", "while", "if", "else", "switch", "case", "break", "continue", "size", "empty",
+  "push", "pop", "back", "front", "begin", "end", "std", "using", "include", "iostream",
+]);
 
 function normalizeCode(code: string) {
   return code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")
@@ -119,13 +128,22 @@ function normalizeCode(code: string) {
     .replace(/\b(unordered_set|hash_set|hashset)\b/gi, "set")
     .replace(/\b(complement|needed|diff|target\s*-\s*\w+)\b/gi, "complement")
     .replace(/\b(seen|index|mp)\b/gi, "store")
+    .replace(/\b(min_buy|minbuy|cheapest|minprice|buyprice)\b/gi, "minbuy")
+    .replace(/\b(maxp|maxprofit|best|profit)\b/gi, "profit")
     .replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function tokens(code: string) {
+  return new Set(
+    code.split(/[^a-z0-9_]+/).filter(token => token.length > 1 && !BOILERPLATE.has(token)),
+  );
 }
 
 function similarity(a: string, b: string) {
   if (!a || !b) return 0;
-  const left = new Set(a.split(/[^a-z0-9_]+/).filter(Boolean));
-  const right = new Set(b.split(/[^a-z0-9_]+/).filter(Boolean));
+  const left = tokens(a);
+  const right = tokens(b);
+  if (!left.size || !right.size) return 0;
   let overlap = 0;
   for (const token of left) if (right.has(token)) overlap += 1;
   return overlap / Math.max(left.size, right.size);
@@ -140,12 +158,23 @@ function hasSetScan(code: string) {
   return /\bset\b/.test(code) && (/\binsert\b/.test(code) || /\bin\b/.test(code));
 }
 
+function hasRunningMinBuy(code: string) {
+  return /\bminbuy\b/.test(code) && /\bprofit\b/.test(code);
+}
+
+function hasBuySellPointers(code: string) {
+  return /\b(while|for)\b/.test(code)
+    && (/\bl\b/.test(code) || /\bleft\b/.test(code))
+    && (/\br\b/.test(code) || /\bright\b/.test(code));
+}
+
 function sameApproach(learner: string, reference: string) {
   if (!learner || !reference) return false;
   if (hasMapLookup(learner) && hasMapLookup(reference)) return true;
   if (hasSetScan(learner) && hasSetScan(reference)) return true;
+  if (hasRunningMinBuy(learner) && hasRunningMinBuy(reference)) return true;
+  if (hasBuySellPointers(learner) && hasBuySellPointers(reference)) return true;
   const markers = [
-    ["dp", "vector"],
     ["queue", "bfs"],
     ["stack"],
     ["priority_queue", "heap"],
@@ -191,18 +220,19 @@ export function offlineTutorReview(input: {
     };
   }
 
-  const aligned = best >= 0.55
-    || (input.example && (
-      sameApproach(learner, interview) || sameApproach(learner, neet)
-    ));
+  const matchesInterview = vsInterview >= 0.62
+    || !!(input.example && sameApproach(learner, interview));
+  const matchesNeet = vsNeet >= 0.62
+    || !!(input.example && sameApproach(learner, neet));
 
-  if (aligned) {
+  // High score only when the learner matches the interview pick, not merely any correct approach.
+  if (matchesInterview) {
     return {
       score: notesMentionComplexity || !notes ? 9 : 8,
       verdict: "solid",
-      summary: "Your solution lines up with the bundled interview/NeetCode approaches. No meaningful gap to invent.",
+      summary: "Your solution lines up with the interview pick. No meaningful gap to invent.",
       strengths: [
-        "Core approach matches a provided reference.",
+        "Core approach matches the interview pick.",
         ...(notesMentionComplexity ? ["Notes already cover complexity."] : []),
       ].slice(0, 4),
       improvements: [],
@@ -211,7 +241,7 @@ export function offlineTutorReview(input: {
         : "Worth jotting the approach name and complexity for interview recall.",
       comparedTo: {
         interview: input.example
-          ? `Closest to “${input.example.name}” (${input.example.time} / ${input.example.space}).`
+          ? `Matches “${input.example.name}” (${input.example.time} / ${input.example.space}).`
           : "No interview reference bundled.",
         neetcode: input.example
           ? `${input.example.neetcode.comparison}`
@@ -221,25 +251,30 @@ export function offlineTutorReview(input: {
   }
 
   const improvements: string[] = [];
-  if (input.example && best < 0.4) {
+  if (input.example) {
     improvements.push(
-      `Study the interview pick “${input.example.name}”: ${input.example.approach}`,
+      matchesNeet
+        ? `Correct idea, but rehearse the interview pick “${input.example.name}”: ${input.example.approach}`
+        : `Study the interview pick “${input.example.name}”: ${input.example.approach}`,
     );
-  }
-  if (input.example && best >= 0.4 && best < 0.55) {
-    improvements.push(input.example.neetcode.comparison);
   }
   if (!notesMentionComplexity) {
     improvements.push("Capture time and space complexity in your notes the way the references do.");
   }
 
   return {
-    score: Math.max(3, Math.min(7, Math.round(4 + best * 5))),
-    verdict: improvements.length > 1 ? "needs_work" : "minor_gaps",
-    summary: input.example
-      ? "Compared against the bundled references; focus only on the gaps listed below."
-      : "No bundled references; feedback stays conservative.",
-    strengths: best >= 0.4 ? ["Partial overlap with a reference approach."] : [],
+    score: matchesNeet
+      ? (notesMentionComplexity ? 7 : 6)
+      : Math.max(3, Math.min(6, Math.round(3 + best * 4))),
+    verdict: matchesNeet || improvements.length <= 1 ? "minor_gaps" : "needs_work",
+    summary: matchesNeet
+      ? "Looks correct versus NeetCode Best, but it is not the interview pick you should rehearse."
+      : input.example
+        ? "Compared against the interview pick; focus on the gaps listed below."
+        : "No bundled references; feedback stays conservative.",
+    strengths: matchesNeet
+      ? ["Lines up with NeetCode Best / another valid optimal framing."]
+      : best >= 0.4 ? ["Partial overlap with a reference approach."] : [],
     improvements: improvements.slice(0, 4),
     notesFeedback: notes
       ? (notesMentionComplexity ? null : "Expand notes with the invariant and complexity.")

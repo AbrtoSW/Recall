@@ -92,3 +92,30 @@ public:
     assert.deepEqual(review.improvements, []);
   }
 });
+
+test("offline tutor does not give solid for a correct non-interview stock approach", () => {
+  const example = cppExample("best-time-to-buy-and-sell-stock");
+  assert.ok(example);
+  // NeetCode Two Pointers framing — valid O(n), but not the interview min-buy DP pick.
+  const review = offlineTutorReview({
+    code: `class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int l = 0, r = 1, maxP = 0;
+        while (r < prices.size()) {
+            if (prices[l] < prices[r])
+                maxP = max(maxP, prices[r] - prices[l]);
+            else
+                l = r;
+            ++r;
+        }
+        return maxP;
+    }
+};`,
+    notes: "O(n) time O(1) space two pointers",
+    example,
+  });
+  assert.notEqual(review.verdict, "solid");
+  assert.ok(review.score <= 8);
+  assert.ok(review.improvements.some(item => /interview pick/i.test(item)));
+});
