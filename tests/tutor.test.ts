@@ -111,6 +111,40 @@ public:
   }
 });
 
+test("offline tutor scores rain-water interview match 9 even without Big-O notes", () => {
+  const example = cppExample("trapping-rain-water");
+  assert.ok(example);
+  // Same two-pointer running-maxima family; renamed ints / wording.
+  const review = offlineTutorReview({
+    code: `class Solution {
+public:
+    int trap(vector<int>& height) {
+        int l = 0, r = (int)height.size() - 1;
+        int maxL = 0, maxR = 0, ans = 0;
+        while (l <= r) {
+            maxL = max(maxL, height[l]);
+            maxR = max(maxR, height[r]);
+            if (maxL <= maxR) {
+                ans += maxL - height[l];
+                ++l;
+            } else {
+                ans += maxR - height[r];
+                --r;
+            }
+        }
+        return ans;
+    }
+};`,
+    notes: "two pointers running max",
+    example,
+  });
+  assert.equal(review.verdict, "solid");
+  assert.ok(review.score >= 9);
+  assert.deepEqual(review.improvements, []);
+  assert.equal(review.focusInterview, false);
+  assert.match(review.used.pattern, /Two Pointers/i);
+});
+
 test("offline tutor does not give solid for a correct non-interview stock approach", () => {
   const example = cppExample("best-time-to-buy-and-sell-stock");
   assert.ok(example);

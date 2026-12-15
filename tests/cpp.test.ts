@@ -5,7 +5,35 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { catalog } from "../src/lib/catalog";
-import { cppExample, interviewWhy } from "../src/lib/cpp";
+import {
+  approachCompareNote, buildApproachOptions, cppExample, interviewWhy,
+} from "../src/lib/cpp";
+
+test("approachCompareNote marks rain-water interview vs NeetCode as minor", () => {
+  const example = cppExample("trapping-rain-water")!;
+  const rows = buildApproachOptions(example);
+  const interview = rows.find(row => row.key === "interview")!;
+  const neet = rows.find(row => row.key !== "interview")!;
+  const note = approachCompareNote(interview, neet, example)!;
+  assert.match(note.headline, /isn.?t important|prefer/i);
+  assert.ok(note.detail.length > 20);
+  assert.ok(note.mechanics);
+});
+
+test("approachCompareNote prefers interview when stock patterns differ", () => {
+  const example = cppExample("best-time-to-buy-and-sell-stock")!;
+  const rows = buildApproachOptions(example);
+  const interview = rows.find(row => row.key === "interview")!;
+  const other = rows.find(row => row.key !== "interview" && (row.pattern || "") !== interview.pattern)
+    ?? rows.find(row => row.key !== "interview")!;
+  const note = approachCompareNote(interview, other, example)!;
+  if ((interview.pattern || "").toLowerCase() !== (other.pattern || "").toLowerCase()) {
+    assert.match(note.headline, /prefer/i);
+    assert.match(note.detail, /interview|recruiters|default/i);
+  } else {
+    assert.match(note.headline, /isn.?t important|prefer/i);
+  }
+});
 
 test("interviewWhy explains algorithm merit for stock", () => {
   const stock = cppExample("best-time-to-buy-and-sell-stock")!;
@@ -38,7 +66,9 @@ test("every roadmap problem compares an interview pick with its NeetCode C++ ref
     assert.ok(best.pattern, slug);
     assert.equal(example.neetcode.pattern, best.pattern, slug);
     assert.equal(example.neetcode.code, best.code, slug);
-    assert.equal(example.pattern, best.pattern, slug);
+    assert.ok(example.pattern, slug);
+    // Interview pick may match NeetCode Best or intentionally differ when
+    // another algorithm is clearer for interviews.
     assert.match(example.neetcode.comparison, /./, slug);
   }
   const stock = cppExample("best-time-to-buy-and-sell-stock")!;

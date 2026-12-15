@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CodeXml,
-  FileCode2, History, Pencil, Pin, Plus,
+  Columns2, FileCode2, History, Pencil, Pin, Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,18 +17,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { TutorAskButton, TutorPanel, type TutorAskResult } from "@/components/tutor-panel";
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import type { Detail, Grade, Update } from "@/lib/types";
-import {
-  approachOptionLabel, buildApproachOptions, type CppExample,
-} from "@/lib/cpp";
+import { buildApproachOptions, type CppExample } from "@/lib/cpp";
 import styles from "./problem.module.css";
 
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
   loading: () => <p className={styles.tabLoading} role="status">Loading C++23 solutions…</p>,
 });
+const ApproachCompare = dynamic(() => import("./cpp-reference").then(m => m.ApproachCompare), {
+  loading: () => <p className={styles.tabLoading} role="status">Loading approach compare…</p>,
+});
 
 type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample };
 type Draft = NonNullable<Update["solution"]>;
-type View = "example" | "mine";
+type View = "example" | "compare" | "mine";
 const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
 const grades = [
   { grade: 1, label: "Again", hint: "Forgot or needed help" },
@@ -176,7 +177,6 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
   const [rated, setRated] = useState<Grade | null>(null);
-  const [editingRating, setEditingRating] = useState(false);
   const [pending, setPending] = useState<Grade | "save" | "pin" | null>(null);
   const [error, setError] = useState<{ rating: boolean; message: string; stale?: boolean } | null>(null);
   const { slug, title, difficulty, topic, due, solutions, history, previews, bestId, revision } = data;
@@ -187,9 +187,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const saveDraft = changed && (draft.code.trim() || draft.notes.trim()) ? draft : undefined;
   const busy = pending !== null;
   const todayAttempt = history.find(item => nyDay.format(new Date(item.createdAt)) === today);
-  const ratedToday = !!todayAttempt || rated !== null;
   const shownGrade = rated ?? todayAttempt?.grade ?? null;
-  const showRatings = !ratedToday || editingRating;
   const tutorPayload = draft ?? (solution ? {
     code: solution.code,
     language: solution.language,
@@ -279,7 +277,6 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
       }
       if (update.grade) {
         setRated(update.grade);
-        setEditingRating(false);
       }
       setDraft(null);
       router.refresh();
@@ -340,7 +337,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           </div>
         </section>
       ) : (
-        <div className={`${styles.layout}${tutorOpen ? ` ${styles.tutorExpanded}` : ""}`}>
+        <div className={`${styles.layout}${tutorOpen || view === "example" || view === "compare" ? ` ${styles.tutorExpanded}` : ""}`}>
           <div className={styles.main}>
             <section className={styles.panel} ref={solutionPanel} tabIndex={-1} aria-label="Solution">
               <div className={styles.toolbar}>
@@ -348,6 +345,11 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   {example && (
                     <Button variant="ghost" aria-pressed={view === "example"} onClick={() => setView("example")}>
                       <CodeXml /> C++23 examples
+                    </Button>
+                  )}
+                  {example && approachOptions.length >= 2 && (
+                    <Button variant="ghost" aria-pressed={view === "compare"} onClick={() => setView("compare")}>
+                      <Columns2 /> Compare
                     </Button>
                   )}
                   <Button variant="ghost" aria-pressed={view === "mine"}
@@ -359,35 +361,6 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   </Button>
                 </div>
                 <div className={styles.toolbarActions}>
-                  {view === "example" && example && (
-                    <Select
-                      value={approachKey}
-                      onValueChange={value => {
-                        if (value != null) setApproachKey(String(value));
-                      }}
-                    >
-                      <SelectTrigger
-                        id="cpp-approach"
-                        size="sm"
-                        className={styles.toolbarSelect}
-                        aria-label="Approach"
-                      >
-                        <SelectValue placeholder="Approach">
-                          {(value: string | null) => {
-                            const row = approachOptions.find(item => item.key === value);
-                            return row ? approachOptionLabel(row) : "Approach";
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent align="end" className={styles.approachMenu}>
-                        {approachOptions.map(row => (
-                          <SelectItem key={row.key} value={row.key}>
-                            {approachOptionLabel(row)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
                   {view === "mine" && !tutorOpen && (
                     <>
                       <TutorAskButton
@@ -396,46 +369,49 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                         disabled={busy || tutorPending}
                         onStarted={runTutor}
                       />
-                      {showRatings ? (
-                        <Select
-                          onValueChange={value => {
-                            if (value == null) return;
-                            submitGrade(Number(value) as Grade);
-                          }}
+                      <Select
+                        value={shownGrade != null ? String(shownGrade) : null}
+                        onValueChange={value => {
+                          if (value == null) return;
+                          submitGrade(Number(value) as Grade);
+                        }}
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          className={styles.toolbarSelect}
+                          aria-label={shownGrade ? "Change rating" : "Rate attempt"}
+                          disabled={busy || !!(changed && !saveDraft)}
                         >
-                          <SelectTrigger
-                            size="sm"
-                            className={styles.toolbarSelect}
-                            aria-label="Rate attempt"
-                            disabled={busy || !!(changed && !saveDraft)}
-                          >
-                            <SelectValue placeholder={editingRating ? "Change rating" : "Rate"}>
-                              {() => (editingRating ? "Change rating" : "Rate")}
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent align="end" className={styles.rateMenu}>
-                            {grades.map(({ grade, label, hint }) => (
-                              <SelectItem key={grade} value={String(grade)}>
-                                <span className={styles.rateOption}>
-                                  <strong className={styles.grade} data-grade={grade}>{label}</strong>
-                                  <span>{hint}</span>
-                                  <span className={styles.rateNext}>Next · {dueDate(previews[grade])}</span>
+                          <SelectValue placeholder="Rate">
+                            {() => (
+                              shownGrade ? (
+                                <span className={styles.rateTrigger}>
+                                  <CheckCircle2 size={14} />
+                                  Rated {grades[shownGrade - 1].label}
+                                  {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
                                 </span>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : shownGrade ? (
-                        <div className={styles.ratedChip} role="status">
-                          <span>
-                            <CheckCircle2 size={14} /> Rated {grades[shownGrade - 1].label}
-                            {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
-                          </span>
-                          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditingRating(true)}>
-                            Change
-                          </Button>
-                        </div>
-                      ) : null}
+                              ) : "Rate"
+                            )}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent
+                          align="end"
+                          side="bottom"
+                          sideOffset={6}
+                          alignItemWithTrigger={false}
+                          className={styles.rateMenu}
+                        >
+                          {grades.map(({ grade, label, hint }) => (
+                            <SelectItem key={grade} value={String(grade)}>
+                              <span className={styles.rateOption}>
+                                <strong className={styles.grade} data-grade={grade}>{label}</strong>
+                                <span>{hint}</span>
+                                <span className={styles.rateNext}>Next · {dueDate(previews[grade])}</span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </>
                   )}
                 </div>
@@ -444,7 +420,15 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
               <div className={`${styles.solutionSplit}${tutorOpen ? ` ${styles.tutorOpen}` : ""}`}>
                 <div className={styles.solutionPane}>
                   {view === "example" && example ? (
-                    <CppReference example={example} title={title} topic={topic} approachKey={approachKey} />
+                    <CppReference
+                      example={example}
+                      title={title}
+                      topic={topic}
+                      approachKey={approachKey}
+                      onApproachChange={setApproachKey}
+                    />
+                  ) : view === "compare" && example ? (
+                    <ApproachCompare example={example} />
                   ) : (
                     <>
                       <div className={styles.row}>
@@ -523,8 +507,8 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
               {!error?.rating && alert}
             </section>
           </div>
-          {!tutorOpen && (
-            <HistoryPanel problem={data} selected={view === "example" ? undefined : solution?.id} disabled={busy || !!draft} choose={id => {
+          {!tutorOpen && view === "mine" && (
+            <HistoryPanel problem={data} selected={solution?.id} disabled={busy || !!draft} choose={id => {
               setView("mine");
               setSelected(id);
               solutionPanel.current?.focus({ preventScroll: true });

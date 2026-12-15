@@ -169,19 +169,13 @@
 .rateOption strong { font-size: 13px; }
 .rateOption > span { font-size: 11px; color: var(--muted); line-height: 1.35; }
 .rateNext { font-weight: 550; color: #426756 !important; }
-.ratedChip {
+.rateTrigger {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px 2px 8px;
-  border-radius: 8px;
-  border: 1px solid #d7e8df;
-  background: #f3faf6;
-  font-size: 12px;
   font-weight: 600;
   color: #046b48;
 }
-.ratedChip span { display: inline-flex; align-items: center; gap: 4px; }
 .ratedNext { color: var(--muted); font-weight: 500; }
 .switcher {
   display: flex;
@@ -253,6 +247,55 @@
   align-items: start;
   min-width: 0;
 }
+.compareWorkspace {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.compareNote {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f3faf6;
+  border: 1px solid #d7e8df;
+}
+.compareNote h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  color: #1f3a30;
+  text-transform: none;
+  line-height: 1.35;
+}
+.compareNote p {
+  margin: 0;
+  font-size: 13px;
+  color: #294138;
+  line-height: 1.5;
+}
+.compareNote p + p { margin-top: 8px; }
+.compareMechanics {
+  color: #426756 !important;
+}
+.compareGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.compareColumn {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  align-content: start;
+}
+.approachSlideCompact .howItWorks p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .exampleSidebar {
   display: grid;
   gap: 10px;
@@ -261,7 +304,16 @@
   position: sticky;
   top: 12px;
 }
-.exampleCodePane { min-width: 0; }
+.exampleCodePane {
+  min-width: 0;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 220ms ease, transform 280ms ease;
+}
+.codePaneOpen {
+  opacity: 1;
+  transform: none;
+}
 .exampleCodePane pre.exampleCode,
 .exampleWorkspace pre.exampleCode {
   max-height: min(68vh, 640px);
@@ -311,15 +363,115 @@
 }
 .approachTrigger {
   width: 100% !important;
-  min-height: 40px;
+  min-height: 44px;
   height: auto !important;
   white-space: normal !important;
   align-items: flex-start;
   padding-block: 8px;
 }
+.approachTrigger :global(*[data-slot="select-value"]) {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  line-clamp: unset;
+  -webkit-line-clamp: unset;
+}
+.approachTriggerText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.approachBadge {
+  font-size: 11px;
+  font-weight: 650;
+  color: #06734d;
+  letter-spacing: .01em;
+}
+.approachName {
+  font-size: 13px;
+  font-weight: 560;
+  color: #1f3a30;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .approachMenu {
-  min-width: min(100vw - 32px, 420px) !important;
-  width: var(--anchor-width);
+  min-width: min(100vw - 32px, 360px) !important;
+  width: max(var(--anchor-width), 280px);
+}
+.approachItem {
+  align-items: flex-start !important;
+  min-height: auto;
+  padding-block: 8px;
+}
+.approachMenu :global([data-slot="select-item"]) > span {
+  white-space: normal !important;
+  align-items: flex-start !important;
+  height: auto;
+  flex: 1;
+  min-width: 0;
+}
+.approachOption {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  white-space: normal;
+}
+.approachOptionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.approachOptionHead strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.approachOptionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11px;
+  font-weight: 550;
+  color: #3f5a4d;
+  line-height: 1.35;
+}
+.complexity {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.complexity > div {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #d7e8df;
+  background: #f7fbf9;
+  min-width: 0;
+}
+.complexity dt {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #6a7a72;
+}
+.complexity dd {
+  margin: 0;
+  min-width: 0;
+}
+.complexityValue {
+  display: block;
+  font-size: 13px;
+  color: #1f3a30;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal !important;
 }
 .approachMeta {
   display: flex;
@@ -329,6 +481,29 @@
   margin: 0;
   font-size: 12px;
   color: #426756;
+}
+/* Height slide directly under the Approach select (0fr → 1fr). */
+.approachSlide {
+  display: grid;
+  grid-template-rows: 0fr;
+  min-width: 0;
+  transition: grid-template-rows 280ms ease;
+}
+.approachSlideOpen {
+  grid-template-rows: 1fr;
+}
+.approachSlideInner {
+  overflow: hidden;
+  min-height: 0;
+  display: grid;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 200ms ease 40ms, transform 280ms ease;
+}
+.approachSlideOpen .approachSlideInner {
+  opacity: 1;
+  transform: none;
 }
 .howItWorks {
   padding: 10px 12px;
@@ -350,12 +525,20 @@
   color: #33493e;
   line-height: 1.45;
 }
+.sourceTags {
+  margin: 0;
+  font-size: 11px;
+  color: #5f6f67;
+  line-height: 1.4;
+  text-transform: capitalize;
+}
 .sourceLinks, .sourceLinks a { display: flex; align-items: center; gap: 3px; }
 .sourceLinks { flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: #426756; margin-top: 2px; }
 .sourceLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 900px) {
   .exampleWorkspace { grid-template-columns: minmax(0, 1fr); }
   .exampleSidebar { position: static; }
+  .compareGrid { grid-template-columns: minmax(0, 1fr); }
 }
 .compare { display: grid; gap: 3px; margin-bottom: 0; }
 .compare .columns {

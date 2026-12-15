@@ -1,4 +1,7 @@
-import { dayKey, rebuildCard, schedule, type StoredCard } from "../lib/scheduler";
+import { catalog } from "../lib/catalog";
+import {
+  dayKey, MAX_INTERVAL_DAYS, rebuildCard, schedule, studyDate, type StoredCard,
+} from "../lib/scheduler";
 import type { Dashboard, Detail, Grade, Problem, Solution, Summary, Update } from "../lib/types";
 import type { Client } from "./connection";
 
@@ -234,6 +237,67 @@ export async function save(tx: Client, problem: Problem, change: Update, now = n
     if (!rows.length) throw new ConflictError();
   }
   return nextDue;
+}
+
+/** Rate selected catalog problems Easy without solution paste — for fast catch-up. */
+export async function markKnown(
+  tx: Client,
+  problems: Problem[],
+  now = new Date(),
+): Promise<{ marked: string[]; skipped: string[] }> {
+  const marked: string[] = [];
+  const skipped: string[] = [];
+  const today = dayKey(now);
+  const order = new Map(catalog.map((item, index) => [item.slug, index]));
+  const sorted = problems.slice().sort((a, b) =>
+    (order.get(a.slug) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.slug) ?? Number.MAX_SAFE_INTEGER),
+  );
+  let markIndex = 0;
+  for (const problem of sorted) {
+    const state = await tx.query<{ revision: number; solved: boolean }>(
+      `SELECT p.revision, COALESCE(a.solved, FALSE) AS solved
+       FROM tracker_problems p
+       CROSS JOIN LATERAL (
+         SELECT bool_or(grade > 1) AS solved FROM tracker_attempts WHERE slug = p.slug
+       ) a
+       WHERE p.slug = $1`,
+      [problem.slug],
+    );
+    if (state.rows[0]?.solved) {
+      skipped.push(problem.slug);
+      continue;
+    }
+    const revision = state.rows[0]?.revision ?? 0;
+    await save(tx, problem, { revision, grade: 4 }, now);
+    // Spread first Easy dues so a bulk catch-up does not cliff on one calendar day.
+    const offset = markIndex % 14;
+    markIndex += 1;
+    if (offset > 0) {
+      const { rows: [row] } = await tx.query<{ card: StoredCard }>(
+        "SELECT card FROM tracker_problems WHERE slug = $1",
+        [problem.slug],
+      );
+      if (row?.card) {
+        const scheduledDays = Math.min(
+          MAX_INTERVAL_DAYS,
+          Math.max(1, Math.round(row.card.scheduledDays) + offset),
+        );
+        const dueAt = studyDate(today, scheduledDays);
+        const due = dayKey(dueAt);
+        const card = {
+          ...row.card,
+          scheduledDays,
+          dueAt: dueAt.toISOString(),
+        };
+        await tx.query(
+          "UPDATE tracker_problems SET card = $2, due = $3 WHERE slug = $1",
+          [problem.slug, JSON.stringify(card), due],
+        );
+      }
+    }
+    marked.push(problem.slug);
+  }
+  return { marked, skipped };
 }
 
 export async function exportData(tx: Client) {

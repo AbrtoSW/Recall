@@ -1,6 +1,8 @@
 const arrays = {
   "contains-duplicate": {
     name: "One-pass hash set",
+    pattern: "Hash Set",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Insert each number into a set. A failed insertion means the number appeared earlier.",
     time: "O(n) average",
     space: "O(n)",
@@ -39,6 +41,8 @@ public:
   },
   "valid-anagram": {
     name: "Letter counts",
+    pattern: "Hash Map",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Count the letters in the first string, then spend one count per letter in the second. Equal lengths and no negative counts imply an exact match.",
     time: "O(n)",
     space: "O(1)",
@@ -85,6 +89,8 @@ public:
   },
   "two-sum": {
     name: "One-pass hash map",
+    pattern: "Hash Map",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Look up the complement before storing the current index. This lets equal values form a pair without ever using the same index twice.",
     time: "O(n) average",
     space: "O(n)",
@@ -127,6 +133,8 @@ public:
   },
   "group-anagrams": {
     name: "Sorted word keys",
+    pattern: "Hash Map",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Sorting the letters gives every anagram the same key. Group n words by those keys, where k is the longest word length and g is the number of groups.",
     time: "O(n · k log k) average",
     space: "O(g · k)",
@@ -184,6 +192,8 @@ private:
   },
   "top-k-frequent-elements": {
     name: "Frequency buckets",
+    pattern: "Bucket Sort",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Bucket each distinct number by frequency, which cannot exceed n. Read buckets from highest to lowest until k numbers have been collected.",
     time: "O(n) average",
     space: "O(n)",
@@ -249,6 +259,8 @@ public:
   },
   "product-of-array-except-self": {
     name: "Running prefix and suffix",
+    pattern: "Prefix Product",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Store the product strictly to the left of each index in the output. Multiply by a running right product on the return pass, avoiding division even when zeros occur.",
     time: "O(n)",
     space: "O(1)",
@@ -300,6 +312,8 @@ public:
   },
   "valid-sudoku": {
     name: "Row, column and box tables",
+    pattern: "Hash Map",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Track seen digits separately for each row, column and box. Dividing both coordinates by three maps each cell to one of nine boxes on the fixed board.",
     time: "O(1)",
     space: "O(1)",
@@ -359,6 +373,8 @@ public:
   },
   "encode-and-decode-strings": {
     name: "Decimal length prefixes",
+    pattern: "String",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Prefix each string with its byte count and a separator. Reading exactly that many bytes preserves empty strings and embedded separators; n is the encoded length.",
     time: "O(n)",
     space: "O(1)",
@@ -431,6 +447,8 @@ public:
   },
   "longest-consecutive-sequence": {
     name: "Hash set and run starts",
+    pattern: "Hash Set",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Start a run only at a value whose predecessor is absent. Iterating over distinct values ensures each run is traversed once, even with duplicates.",
     time: "O(n) average",
     space: "O(n)",
@@ -474,6 +492,8 @@ public:
   },
   "valid-palindrome": {
     name: "Inward two pointers",
+    pattern: "Two Pointers",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Move inward from both ends, skipping non-alphanumeric bytes. Compare the remaining pairs in lowercase without constructing a cleaned string.",
     time: "O(n)",
     space: "O(1)",
@@ -530,6 +550,8 @@ public:
   },
   "two-sum-ii-input-array-is-sorted": {
     name: "Opposing pointers",
+    pattern: "Two Pointers",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "If the sum of the endpoints is too small, the left value cannot work with any remaining partner. Apply the symmetric rule for a large sum and return one-based indices.",
     time: "O(n)",
     space: "O(1)",
@@ -580,6 +602,8 @@ public:
   },
   "3sum": {
     name: "Sort and sweep with two pointers",
+    pattern: "Two Pointers",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Sort the array and fix each distinct first value, then scan the remaining range with two pointers. Skip repeated endpoint values after a match so each triplet appears once.",
     time: "O(n²)",
     space: "O(log n)",
@@ -668,6 +692,8 @@ public:
   },
   "container-with-most-water": {
     name: "Two pointers on the shorter wall",
+    pattern: "Two Pointers",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Start with the widest container and move the shorter wall. Keeping that wall while reducing the width cannot improve the area.",
     time: "O(n)",
     space: "O(1)",
@@ -718,6 +744,8 @@ public:
   },
   "trapping-rain-water": {
     name: "Two pointers with running maxima",
+    pattern: "Two Pointers",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Track the highest wall seen from each end. The smaller maximum fixes the water level on its side because the opposite wall is already high enough.",
     time: "O(n)",
     space: "O(1)",
@@ -778,6 +806,8 @@ public:
   "best-time-to-buy-and-sell-stock": {
     name: "One-pass min-buy DP",
     pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
+
     approach: "Dynamic Programming: keep the cheapest buy so far and the best profit. On each day, sell against that min buy, then update the min. Same O(n)/O(1) idea as a sliding window, without needing two indices.",
     time: "O(n)",
     space: "O(1)",
@@ -817,6 +847,8 @@ public:
   },
   "longest-substring-without-repeating-characters": {
     name: "Last-seen sliding window",
+    pattern: "Sliding Window",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "For each byte, remember the index just after its last occurrence. Jump the left boundary to that index on a repeat, but never move it backward.",
     time: "O(n)",
     space: "O(1)",
@@ -862,6 +894,8 @@ public:
   },
   "longest-repeating-character-replacement": {
     name: "Sliding window with exact counts",
+    pattern: "Sliding Window",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "The cheapest way to make a window uniform is to keep its most frequent letter. Shrink until at most k other letters remain, checking only 26 counts each time.",
     time: "O(n)",
     space: "O(1)",
@@ -916,6 +950,8 @@ public:
   },
   "permutation-in-string": {
     name: "Fixed window with letter counts",
+    pattern: "Sliding Window",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Slide a window of length m, the length of s1, over the n characters of s2. Matching all 26 letter counts is equivalent to finding a permutation.",
     time: "O(m + n)",
     space: "O(1)",
@@ -987,6 +1023,8 @@ private:
   },
   "minimum-window-substring": {
     name: "Shrinking window with deficits",
+    pattern: "Sliding Window",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Track how many character copies are still missing from the window, letting negative counts represent surplus copies. Once all copies are present, shrink from the left until one is lost.",
     time: "O(m + n)",
     space: "O(1)",
@@ -1072,6 +1110,8 @@ public:
   },
   "sliding-window-maximum": {
     name: "Monotonic deque",
+    pattern: "Queue",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Keep indices in a deque ordered by decreasing value. Expire old indices at the front and discard smaller or equal values at the back because the new value outlasts them.",
     time: "O(n)",
     space: "O(k)",
@@ -1132,6 +1172,8 @@ public:
   },
   "valid-parentheses": {
     name: "Stack of expected closers",
+    pattern: "Stack",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Push the expected closing bracket for each opener. Every closer must match the top, and no unmatched brackets may remain at the end.",
     time: "O(n)",
     space: "O(n)",
@@ -1190,6 +1232,8 @@ public:
   },
   "min-stack": {
     name: "Minimum at each stack depth",
+    pattern: "Stack",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Store each value alongside the minimum at its depth. Popping restores the previous minimum automatically, so all operations take constant time.",
     time: "O(1)",
     space: "O(n)",
@@ -1257,6 +1301,8 @@ private:
   },
   "evaluate-reverse-polish-notation": {
     name: "Operand stack",
+    pattern: "Stack",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Push numbers and replace the top two values with their result at each operator. Pop the right operand first so subtraction and division preserve order.",
     time: "O(n)",
     space: "O(n)",
@@ -1325,6 +1371,9 @@ public:
   },
   "generate-parentheses": {
     name: "Backtracking with balance constraints",
+    pattern: "Backtracking",
+    sources: ["interview-consensus", "neetcode-contrast"],
+    why: "Interviewers almost always want the Catalan-number backtracking story (open/close balance), not a DP table of concatenations. NeetCode Best’s DP is optimal but harder to explain live.",
     approach: "Backtrack over valid prefixes, adding a closer only when an unmatched opener exists. Each of the Cₙ valid strings (the nth Catalan number) takes O(n) time to copy.",
     time: "O(n · Cₙ)",
     space: "O(n)",
@@ -1385,6 +1434,9 @@ private:
   },
   "daily-temperatures": {
     name: "Monotonic stack of days",
+    pattern: "Stack",
+    sources: ["interview-consensus", "neetcode-contrast"],
+    why: "The standard interview answer is a monotonic decreasing stack of indices. NeetCode Best’s DP framing is less common on whiteboards and hides the stack intuition recruiters listen for.",
     approach: "Keep unresolved days on a stack in nonincreasing temperature order. A warmer day resolves every cooler day on top, and the index difference gives the wait.",
     time: "O(n)",
     space: "O(n)",
@@ -1439,6 +1491,8 @@ public:
   },
   "car-fleet": {
     name: "Sort and track fleet arrival",
+    pattern: "Stack",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Process cars from closest to farthest from the target. A car joins the fleet ahead if it would arrive no later; only a strictly later arrival starts a new fleet.",
     time: "O(n log n)",
     space: "O(n)",
@@ -1499,6 +1553,8 @@ public:
   },
   "largest-rectangle-in-histogram": {
     name: "Increasing stack with left boundaries",
+    pattern: "Stack",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Stack increasing heights with the earliest index each can reach. A shorter bar ends taller rectangles and inherits their left boundary; a final zero closes the rest.",
     time: "O(n)",
     space: "O(n)",
@@ -1566,6 +1622,9 @@ public:
   },
   "binary-search": {
     name: "Iterative binary search",
+    pattern: "Binary Search",
+    sources: ["interview-consensus", "neetcode-contrast"],
+    why: "Write the loop yourself. NeetCode Best’s built-in / bit-trick framing fails the “implement binary search” interview prompt even when it runs.",
     approach: "Keep the target inside an inclusive search interval if it exists. Each comparison either finds the target or rules out the midpoint and one entire side.",
     time: "O(log n)",
     space: "O(1)",
@@ -1612,6 +1671,8 @@ public:
   },
   "search-a-2d-matrix": {
     name: "Flattened binary search",
+    pattern: "Binary Search",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Treat the m rows and n columns as one sorted array. Division and remainder by the column count recover the coordinates without copying the matrix.",
     time: "O(log(m · n))",
     space: "O(1)",
@@ -1682,6 +1743,8 @@ public:
   },
   "koko-eating-bananas": {
     name: "Binary search on speed",
+    pattern: "Binary Search",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "A faster speed never needs more hours, so binary search for the slowest feasible speed up to the largest pile M. Round up each pile separately because an hour cannot span piles.",
     time: "O(n log M)",
     space: "O(1)",
@@ -1741,6 +1804,8 @@ public:
   },
   "find-minimum-in-rotated-sorted-array": {
     name: "Binary search against the right edge",
+    pattern: "Binary Search",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Compare the midpoint with the right endpoint. A larger midpoint places the minimum strictly to its right; otherwise keep the midpoint as a possible minimum.",
     time: "O(log n)",
     space: "O(1)",
@@ -1784,6 +1849,8 @@ public:
   },
   "search-in-rotated-sorted-array": {
     name: "Binary search by sorted half",
+    pattern: "Binary Search",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "At least one half of a rotated array with distinct elements is sorted. Test whether the target lies in that half's value range to decide which half to keep.",
     time: "O(log n)",
     space: "O(1)",
@@ -1845,6 +1912,8 @@ public:
   },
   "time-based-key-value-store": {
     name: "Append-only histories and binary search",
+    pattern: "Binary Search",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Append increasing timestamps, then search for the first timestamp after the query and return the preceding value. Here n counts all records and k the records for one key.",
     time: "O(1) amortized set, O(log(k + 1)) get on average",
     space: "O(n)",
@@ -1913,6 +1982,8 @@ private:
   },
   "median-of-two-sorted-arrays": {
     name: "Binary partition of the shorter array",
+    pattern: "Binary Search",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Binary search the shorter array's cut, placing half the combined elements on the left and giving it the extra one for odd totals. When neither left maximum exceeds the opposite right minimum, the boundary values determine the median.",
     time: "O(log(min(m, n) + 1))",
     space: "O(1)",

@@ -1,7 +1,9 @@
 "use client";
 
 import { GraduationCap, LoaderCircle, Sparkles, X } from "lucide-react";
+import { ComplexityText } from "@/components/complexity-text";
 import { Button } from "@/components/ui/button";
+import { prettyComplexityInText } from "@/lib/complexity";
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import styles from "./problem.module.css";
 
@@ -157,21 +159,21 @@ function TutorResult({ review, model }: { review: TutorReview; model: string | n
           </div>
           <div>
             <dt>Time</dt>
-            <dd>{used.time}</dd>
+            <dd><ComplexityText value={used.time} /></dd>
           </div>
           <div>
             <dt>Space</dt>
-            <dd>{used.space}</dd>
+            <dd><ComplexityText value={used.space} /></dd>
           </div>
         </dl>
       </div>
 
-      <p className={styles.tutorSummary}>{review.summary}</p>
+      <p className={styles.tutorSummary}>{prettyComplexityInText(review.summary)}</p>
 
       {!!review.strengths.length && (
         <div>
           <h3>Working</h3>
-          <ul>{review.strengths.map(item => <li key={item}>{item}</li>)}</ul>
+          <ul>{review.strengths.map(item => <li key={item}>{prettyComplexityInText(item)}</li>)}</ul>
         </div>
       )}
       {review.verdict === "solid" || !review.improvements.length ? (
@@ -179,16 +181,18 @@ function TutorResult({ review, model }: { review: TutorReview; model: string | n
       ) : (
         <div>
           <h3>Improve</h3>
-          <ul>{review.improvements.map(item => <li key={item}>{item}</li>)}</ul>
+          <ul>{review.improvements.map(item => <li key={item}>{prettyComplexityInText(item)}</li>)}</ul>
         </div>
       )}
       {review.notesFeedback && (
-        <p className={styles.tutorNotesLine}><span>Notes</span> {review.notesFeedback}</p>
+        <p className={styles.tutorNotesLine}><span>Notes</span> {prettyComplexityInText(review.notesFeedback)}</p>
       )}
       <div className={styles.tutorCompare}>
         <h3>Vs references</h3>
-        <p>{review.comparedTo.interview}</p>
-        {review.comparedTo.neetcode && <p>{review.comparedTo.neetcode}</p>}
+        <p className="complexityText">{prettyComplexityInText(review.comparedTo.interview)}</p>
+        {review.comparedTo.neetcode && (
+          <p className="complexityText">{prettyComplexityInText(review.comparedTo.neetcode)}</p>
+        )}
         {model && model.startsWith("offline") && (
           <p className={styles.tutorHint}>Offline review ({model}).</p>
         )}

@@ -1,6 +1,8 @@
 const dp = {
   "reconstruct-itinerary": {
     name: "Iterative Hierholzer traversal",
+    pattern: "Graph",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Follow the smallest unused destination first, sorting in reverse so each ticket pops off the back. Append airports only when stranded, then reverse the result so a dead end comes last.",
     time: "O(E log E)",
     space: "O(E)",
@@ -65,6 +67,8 @@ private:
   },
   "min-cost-to-connect-all-points": {
     name: "Dense Prim’s algorithm",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Grow a minimum spanning tree with Prim’s algorithm. Track the cheapest edge from the tree to each unused point and compute Manhattan distances only when a point joins.",
     time: "O(n²)",
     space: "O(n)",
@@ -144,6 +148,8 @@ public:
   },
   "network-delay-time": {
     name: "Dijkstra with a min-heap",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Run Dijkstra’s algorithm from k, skipping stale heap entries. The last arrival determines the delay unless a node is unreachable.",
     time: "O(V + E log V)",
     space: "O(V + E)",
@@ -233,6 +239,8 @@ public:
   },
   "swim-in-rising-water": {
     name: "Min-heap flood fill",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Flood outward from the start, always taking the lowest cell on the frontier. The highest elevation removed so far is the minimum water level needed to reach the flooded region.",
     time: "O(n² log n)",
     space: "O(n²)",
@@ -318,6 +326,8 @@ private:
   },
   "alien-dictionary": {
     name: "Kahn’s topological sort",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Only the first mismatch between neighboring words imposes a letter order; reject a longer word before its prefix. Topologically sort all present letters, rejecting cycles (N total characters, A alphabet size).",
     time: "O(N + A²)",
     space: "O(A²)",
@@ -416,6 +426,8 @@ public:
   },
   "cheapest-flights-within-k-stops": {
     name: "Bounded Bellman–Ford",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "With k stops the route can use at most k + 1 flights. Relax every flight from the previous round’s prices so a round cannot chain multiple flights.",
     time: "O((k + 1)(V + E))",
     space: "O(V)",
@@ -472,6 +484,8 @@ public:
   },
   "climbing-stairs": {
     name: "Rolling Fibonacci DP",
+    pattern: "Dynamic Programming",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Every climb ends with a one-step or two-step move. Add the counts for those two starting positions, keeping only the last two counts.",
     time: "O(n)",
     space: "O(1)",
@@ -520,6 +534,8 @@ public:
   },
   "min-cost-climbing-stairs": {
     name: "Rolling cost DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Reaching either starting step is free. For each later step, choose the cheaper of reaching and paying for one of the two steps below it.",
     time: "O(n)",
     space: "O(1)",
@@ -560,6 +576,8 @@ public:
   },
   "house-robber": {
     name: "Rolling take-or-skip DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "At each house, either keep the best total so far or add its cash to the best total from two houses back. Only those two totals are needed.",
     time: "O(n)",
     space: "O(1)",
@@ -601,6 +619,8 @@ public:
   },
   "house-robber-ii": {
     name: "Two linear DP passes",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "The first and last houses are neighbors, so every valid plan skips at least one of them. Solve the two resulting linear ranges and take the better total.",
     time: "O(n)",
     space: "O(1)",
@@ -661,6 +681,8 @@ private:
   },
   "longest-palindromic-substring": {
     name: "Expand around centers",
+    pattern: "Dynamic Programming",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Expand around each character and each gap to cover odd and even palindromes. Save the best boundaries and copy the substring only once.",
     time: "O(n²)",
     space: "O(1)",
@@ -722,6 +744,8 @@ private:
   },
   "palindromic-substrings": {
     name: "Expand around centers",
+    pattern: "Dynamic Programming",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Each palindromic occurrence has a unique center and radius. Count every successful expansion from both character centers and gaps.",
     time: "O(n²)",
     space: "O(1)",
@@ -774,6 +798,8 @@ private:
   },
   "decode-ways": {
     name: "Rolling prefix DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Extend a decoded prefix with a nonzero digit or a pair from 10 through 26. A zero cannot stand alone, so only a valid pair can rescue it.",
     time: "O(n)",
     space: "O(1)",
@@ -829,6 +855,8 @@ public:
   },
   "coin-change": {
     name: "Bottom-up minimum coin DP",
+    pattern: "Dynamic Programming",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Try each of the n denominations as the last coin for every subtotal up to A, the requested amount. A + 1 is larger than any feasible coin count and marks unreachable totals.",
     time: "O(nA + 1)",
     space: "O(A + 1)",
@@ -876,6 +904,8 @@ public:
   },
   "maximum-product-subarray": {
     name: "Rolling min/max DP",
+    pattern: "Dynamic Programming",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Track both extreme products ending at the current index because a negative factor swaps their roles. Each number can also start a new subarray.",
     time: "O(n)",
     space: "O(1)",
@@ -923,6 +953,8 @@ public:
   },
   "word-break": {
     name: "Prefix DP with word matching",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "From each reachable prefix, test which dictionary words can extend it without allocating substrings. With D total dictionary characters, each starting position costs at most O(D).",
     time: "O(nD)",
     space: "O(n)",
@@ -979,6 +1011,8 @@ public:
   },
   "longest-increasing-subsequence": {
     name: "Greedy tails with binary search",
+    pattern: "Binary Search",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Keep the smallest possible tail for every subsequence length. Replace the first tail at least as large as the new value, so equal values never extend a strictly increasing sequence.",
     time: "O(n log n)",
     space: "O(n)",
@@ -1025,6 +1059,8 @@ public:
   },
   "partition-equal-subset-sum": {
     name: "One-row 0/1 knapsack",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "An even total S can be split equally exactly when a subset sums to S / 2. Update sums in descending order so each number is used at most once.",
     time: "O(nS)",
     space: "O(S)",
@@ -1084,6 +1120,8 @@ public:
   },
   "unique-paths": {
     name: "Rolling grid DP",
+    pattern: "Dynamic Programming",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Each cell receives paths from above and from the left. A single row holds both counts during a left-to-right sweep, and the shorter dimension minimizes storage.",
     time: "O(mn)",
     space: "O(min(m, n))",
@@ -1129,6 +1167,8 @@ public:
   },
   "longest-common-subsequence": {
     name: "Rolling prefix DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Matching characters extend the previous diagonal prefix by one; otherwise skip one character from either string. Save the diagonal before overwriting each entry of the shorter row.",
     time: "O(mn)",
     space: "O(min(m, n))",
@@ -1181,6 +1221,8 @@ public:
   },
   "best-time-to-buy-and-sell-stock-with-cooldown": {
     name: "Three-state rolling DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Track profits for holding a share, selling today, or resting without a share. Buy only from yesterday’s resting state to enforce the cooldown.",
     time: "O(n)",
     space: "O(1)",
@@ -1224,6 +1266,8 @@ public:
   },
   "coin-change-ii": {
     name: "One-row unbounded knapsack",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Process each of the n denominations once, scanning subtotals upward to A so a coin can be reused without counting permutations. Cap intermediate counts because only the final answer is guaranteed to fit in an int.",
     time: "O(n(A + 1))",
     space: "O(A + 1)",
@@ -1280,6 +1324,8 @@ private:
   },
   "target-sum": {
     name: "Subset-sum reduction",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "For total S, the numbers assigned a minus sign must sum to T = (S − target) / 2. Count those subsets in descending sum order, letting each zero double every count.",
     time: "O(n(T + 1))",
     space: "O(T + 1)",
@@ -1332,6 +1378,8 @@ private:
   },
   "interleaving-string": {
     name: "Rolling prefix DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "After taking i and j characters from the two inputs, the target prefix must have length i + j. Extend a valid prefix from above or the left when its next character matches.",
     time: "O((m + 1)(n + 1))",
     space: "O(min(m, n) + 1)",
@@ -1396,6 +1444,8 @@ private:
   },
   "longest-increasing-path-in-a-matrix": {
     name: "Layered topological sort",
+    pattern: "Dynamic Programming",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Direct edges from smaller cells to larger neighbors, forming an acyclic graph. Remove cells with no smaller predecessors in layers; the last layer number is the longest path length.",
     time: "O(mn)",
     space: "O(mn)",
@@ -1482,6 +1532,8 @@ private:
   },
   "distinct-subsequences": {
     name: "Reverse-update prefix DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Count ways to form each prefix of the n-character target from the m-character source. Scan backward on a match so each source character is used only once, capping counts at the guaranteed answer limit.",
     time: "O(mn)",
     space: "O(n)",
@@ -1539,6 +1591,8 @@ private:
   },
   "edit-distance": {
     name: "Rolling edit-distance DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Matching characters cost nothing beyond the diagonal prefix. Otherwise add one to the cheapest deletion, insertion, or replacement, keeping only one row and the previous diagonal.",
     time: "O((m + 1)(n + 1))",
     space: "O(min(m, n) + 1)",
@@ -1600,6 +1654,8 @@ public:
   },
   "burst-balloons": {
     name: "Bottom-up interval DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Choose the last balloon to burst inside each open interval, so its two surviving neighbors are known. The intervals on either side are independent and can be solved from shortest to longest.",
     time: "O(n³)",
     space: "O(n²)",
@@ -1668,6 +1724,8 @@ private:
   },
   "regular-expression-matching": {
     name: "Bottom-up pattern DP",
+    pattern: "Dynamic Programming",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Match text and pattern prefixes, using the diagonal for a literal or dot. For a star, either skip its entire pair or consume one matching character while keeping the pair available.",
     time: "O(mn)",
     space: "O(mn)",

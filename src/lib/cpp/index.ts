@@ -1,3 +1,4 @@
+import { prettyComplexity, prettyComplexityPair } from "@/lib/complexity";
 import arrays from "./arrays";
 import trees from "./trees";
 import graphs from "./graphs";
@@ -19,10 +20,12 @@ export type NeetcodeApproach = Implementation & {
 
 export type CppExample = Implementation & {
   approach: string;
-  /** NeetCode Best pattern this interview pick is meant to rehearse. */
+  /** Approach-family label for the interview pick (may differ from NeetCode Best). */
   pattern?: string;
   /** Optional hand-authored rationale; otherwise interviewWhy() synthesizes one. */
   why?: string;
+  /** Provenance tags for how this pick was chosen (UI/docs). */
+  sources?: string[];
   neetcode: Implementation & {
     file: string;
     comparison: string;
@@ -90,7 +93,7 @@ const examples = new Map(
     const best = approaches.find(item => item.best) ?? approaches[approaches.length - 1];
     return [slug, {
       ...example,
-      // Interview pick rehearses the same pattern family as NeetCode Best.
+      // Prefer an authored pattern; otherwise inherit Best as a starting label.
       pattern: example.pattern || best.pattern,
       neetcode: {
         ...example.neetcode,
@@ -120,6 +123,7 @@ export type ApproachOption = {
   space: string;
   code: string;
   best?: boolean;
+  summary?: string;
 };
 
 export function buildApproachOptions(example: CppExample): ApproachOption[] {
@@ -146,6 +150,7 @@ export function buildApproachOptions(example: CppExample): ApproachOption[] {
       time: example.time,
       space: example.space,
       code: example.code,
+      summary: example.approach,
     },
     ...approaches.map((item, index) => ({
       key: `neet-${index}`,
@@ -156,6 +161,9 @@ export function buildApproachOptions(example: CppExample): ApproachOption[] {
       space: item.space,
       code: item.code,
       best: item.best,
+      summary: item.best
+        ? `NeetCode Best (${item.pattern}): the site’s optimal approach for comparison.`
+        : `NeetCode ${item.pattern} variant — useful contrast, not necessarily the interview answer.`,
     })),
   ];
 }
@@ -166,7 +174,95 @@ export function approachOptionLabel(row: ApproachOption) {
     row.pattern && row.pattern !== row.name ? row.pattern : null,
     row.best ? "Best" : null,
   ].filter(Boolean).join(" · ");
-  return `${badges}: ${row.name} (${row.time} / ${row.space})`;
+  return `${badges}: ${row.name} (${prettyComplexity(row.time)} / ${prettyComplexity(row.space)})`;
+}
+
+/** Compact trigger text — Big O lives in the complexity chips, not the title. */
+export function approachTriggerLabel(row: ApproachOption) {
+  const badge = row.best ? `${row.label} · Best` : row.label;
+  return `${badge}: ${row.name}`;
+}
+
+function sameComplexity(a: string, b: string) {
+  return a.replace(/\s+/g, "").toLowerCase() === b.replace(/\s+/g, "").toLowerCase();
+}
+
+export type ApproachCompareNote = {
+  headline: string;
+  detail: string;
+  mechanics: string | null;
+};
+
+/** Verdict for Compare tab: prefer one side, or say the gap is mostly style. */
+export function approachCompareNote(
+  left: ApproachOption,
+  right: ApproachOption,
+  example: CppExample,
+): ApproachCompareNote | null {
+  if (left.key === right.key) return null;
+
+  const leftPat = left.pattern || left.name;
+  const rightPat = right.pattern || right.name;
+  const sameFamily = leftPat.toLowerCase() === rightPat.toLowerCase();
+  const sameBigO = sameComplexity(left.time, right.time) && sameComplexity(left.space, right.space);
+  const mechanics = (left.key === "interview" || right.key === "interview")
+    ? (example.neetcode.comparison?.trim() || null)
+    : null;
+
+  if (left.key === "interview" || right.key === "interview") {
+    const interview = left.key === "interview" ? left : right;
+    const other = left.key === "interview" ? right : left;
+    if (sameFamily && sameBigO) {
+      return {
+        headline: "Difference usually isn’t important",
+        detail: `Both are ${leftPat} at ${prettyComplexity(interview.time)} / ${prettyComplexity(interview.space)}. Either wording is fine in an interview — rehearse the Interview pick so you have one default.`,
+        mechanics,
+      };
+    }
+    if (sameFamily) {
+      return {
+        headline: "Prefer the interview pick’s Big-O",
+        detail: `Same ${leftPat} family, but Interview is ${prettyComplexityPair(interview.time, interview.space)} vs ${other.label} ${prettyComplexityPair(other.time, other.space)}. Lead with the interview pick.`,
+        mechanics,
+      };
+    }
+    return {
+      headline: `Why prefer “${interview.name}”`,
+      detail: `Interview pick (${interview.pattern || interview.name}, ${prettyComplexityPair(interview.time, interview.space)}) is the strong default recruiters expect. ${other.label} “${other.name}” (${other.pattern || other.name}, ${prettyComplexityPair(other.time, other.space)}) is useful contrast, not your first answer.`,
+      mechanics,
+    };
+  }
+
+  if (left.best !== right.best) {
+    const best = left.best ? left : right;
+    const other = left.best ? right : left;
+    if (sameFamily && sameBigO) {
+      return {
+        headline: "Difference usually isn’t important",
+        detail: `NeetCode Best and this variant share ${leftPat} at ${prettyComplexityPair(best.time, best.space)}. The gap is mostly implementation detail.`,
+        mechanics: null,
+      };
+    }
+    return {
+      headline: `Prefer NeetCode Best (${best.pattern || best.name})`,
+      detail: `Best is ${prettyComplexityPair(best.time, best.space)}. “${other.name}” (${other.pattern || other.name}, ${prettyComplexityPair(other.time, other.space)}) is a secondary framing unless they ask for it.`,
+      mechanics: null,
+    };
+  }
+
+  if (sameFamily && sameBigO) {
+    return {
+      headline: "Difference usually isn’t important",
+      detail: `Same pattern and complexity (${prettyComplexityPair(left.time, left.space)}). Treat them as interchangeable variants.`,
+      mechanics: null,
+    };
+  }
+
+  return {
+    headline: "What’s different",
+    detail: `${left.name} (${leftPat}, ${prettyComplexityPair(left.time, left.space)}) vs ${right.name} (${rightPat}, ${prettyComplexityPair(right.time, right.space)}).`,
+    mechanics: null,
+  };
 }
 
 export type InterviewWhy = {
@@ -197,12 +293,12 @@ export function interviewWhy(example: CppExample): InterviewWhy {
     reasons.push(example.approach.trim());
   }
   reasons.push(
-    `Interviewers expect this: the standard optimal ${pattern} solution at ${example.time} / ${example.space}. Lead with it when they ask for the best answer.`,
+    `Interviewers expect this: the standard optimal ${pattern} solution at ${prettyComplexity(example.time)} / ${prettyComplexity(example.space)}. Lead with it when they ask for the best answer.`,
   );
   if (alternatives.length) {
     const labels = alternatives.map(item => {
       const name = item.pattern || item.name;
-      if (item.time && item.time !== example.time) return `${name} (${item.time})`;
+      if (item.time && item.time !== example.time) return `${name} (${prettyComplexity(item.time)})`;
       return name;
     });
     reasons.push(
@@ -295,7 +391,7 @@ function cleanComplexity(value?: string | null) {
   return text.startsWith("O") || text.startsWith("o") ? text.replace(/^o/, "O") : `O(${text})`.replace(/^O\(O\(/, "O(");
 }
 
-/** Keep authored comparisons, but always name NeetCode Best when the text still describes an older approach. */
+/** Keep authored comparisons; mention NeetCode Best only when the text never names it. */
 function alignComparison(comparison: string, interviewName: string, best: NeetcodeApproach) {
   const text = comparison.trim();
   const needle = best.pattern.toLowerCase();
@@ -303,5 +399,5 @@ function alignComparison(comparison: string, interviewName: string, best: Neetco
     || text.toLowerCase().includes(best.name.toLowerCase())
     || /\bbest\b/i.test(text);
   if (alreadyNamesBest) return text;
-  return `${text} NeetCode Best is ${best.pattern} (${best.name}); rehearse that pattern with the interview pick (${interviewName}).`;
+  return `${text} NeetCode Best on the site is ${best.pattern} (${best.name}); the interview pick (${interviewName}) may match or intentionally differ when another answer is clearer in interviews.`;
 }

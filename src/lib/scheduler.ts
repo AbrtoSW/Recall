@@ -1,6 +1,9 @@
 import { DefaultScheduler, type DefaultSchedulerCard } from "ts-fsrs";
 import type { Grade } from "./types";
 
+/** Interview-prep cap: easy items still return within ~6 months instead of years. */
+export const MAX_INTERVAL_DAYS = 180;
+
 const scheduler = DefaultScheduler({
   version: "FSRS-7",
   desiredRetention: 0.9,
@@ -8,6 +11,7 @@ const scheduler = DefaultScheduler({
   learningSteps: [],
   relearningSteps: [],
   enableFuzz: false,
+  maximumInterval: MAX_INTERVAL_DAYS,
 });
 
 const calendar = new Intl.DateTimeFormat("en-CA", {
