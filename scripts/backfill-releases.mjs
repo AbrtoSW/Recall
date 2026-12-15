@@ -54,7 +54,7 @@ function changelogSection(version) {
 function githubToken() {
   const out = run("git", ["config", "--global", "--get-regexp", "^url\\.https://x-access-token:.*@github\\.com"]);
   const m = out.match(/x-access-token:([^@\s]+)@github\.com/);
-  if (!m) throw new Error("No GitHub x-access-token in git config; RequestAccess AbrtoSW/recall first.");
+  if (!m) throw new Error("No GitHub x-access-token in git config; RequestAccess AbrtoSW/Recall first.");
   return m[1];
 }
 
@@ -76,7 +76,7 @@ function ghApi(method, path, body) {
 
 function releaseExists(tag) {
   try {
-    const res = ghApi("GET", `/repos/AbrtoSW/recall/releases/tags/${tag}`);
+    const res = ghApi("GET", `/repos/AbrtoSW/Recall/releases/tags/${tag}`);
     return !!res?.id;
   } catch {
     return false;
@@ -113,7 +113,7 @@ for (const item of releases) {
   }
 
   console.log(`release ${item.tag}`);
-  const created = ghApi("POST", "/repos/AbrtoSW/recall/releases", {
+  const created = ghApi("POST", "/repos/AbrtoSW/Recall/releases", {
     tag_name: item.tag,
     target_commitish: sha,
     name: `${item.tag} — ${item.title}`,

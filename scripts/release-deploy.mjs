@@ -30,7 +30,7 @@ function runOut(cmd, args) {
 function githubToken() {
   const out = runOut("git", ["config", "--global", "--get-regexp", "^url\\.https://x-access-token:.*@github\\.com"]);
   const m = out.match(/x-access-token:([^@\s]+)@github\.com/);
-  if (!m) throw new Error("No GitHub x-access-token; RequestAccess AbrtoSW/recall first.");
+  if (!m) throw new Error("No GitHub x-access-token; RequestAccess AbrtoSW/Recall first.");
   return m[1];
 }
 
@@ -89,7 +89,7 @@ if (!dryRun) {
   const marker = "and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\n";
   if (!changelog.includes(marker)) throw new Error("CHANGELOG.md missing semver marker");
   let nextLog = changelog.replace(marker, `${marker}${section}`);
-  const link = `[${next}]: https://github.com/AbrtoSW/recall/releases/tag/${tag}`;
+  const link = `[${next}]: https://github.com/AbrtoSW/Recall/releases/tag/${tag}`;
   if (!nextLog.includes(link)) {
     nextLog = `${nextLog.trimEnd()}\n${link}\n`;
   }
@@ -122,7 +122,7 @@ if (!dryRun) {
     "-H", `Authorization: Bearer ${token}`,
     "-H", "Accept: application/vnd.github+json",
     "-H", "Content-Type: application/json",
-    "https://api.github.com/repos/AbrtoSW/recall/releases",
+    "https://api.github.com/repos/AbrtoSW/Recall/releases",
     "-d", payload,
   ], { encoding: "utf8", cwd: root });
   const created = JSON.parse(raw);
