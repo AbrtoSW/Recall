@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CodeXml,
-  Columns2, FileCode2, History, Pencil, Pin, Plus,
+  Columns2, FileCode2, History, Pencil, Pin, Plus, Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,8 +83,12 @@ function Editor({ draft, change, disabled }: {
   );
 }
 
-function HistoryPanel({ problem, selected, disabled, choose }: {
-  problem: Detail; selected?: string; disabled: boolean; choose: (id: string) => void;
+function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
+  problem: Detail;
+  selected?: string;
+  disabled: boolean;
+  choose: (id: string) => void;
+  onDelete: (attemptRevision: number) => void;
 }) {
   const { solutions, history, bestId } = problem;
   const numbers = new Map(solutions.map((s, i) => [s.id, solutions.length - i]));
@@ -92,13 +96,15 @@ function HistoryPanel({ problem, selected, disabled, choose }: {
   const unused = solutions.filter(s => !linked.has(s.id));
   const rows: {
     key: string;
+    revision?: number;
     grade?: Grade;
     solutionId?: string | null;
     createdAt: string;
     saved?: boolean;
   }[] = [
-    ...history.map((item, index) => ({
-      key: `attempt-${item.createdAt}-${index}`,
+    ...history.map((item) => ({
+      key: `attempt-${item.revision}`,
+      revision: item.revision,
       grade: item.grade,
       solutionId: item.solutionId,
       createdAt: item.createdAt,
@@ -121,32 +127,51 @@ function HistoryPanel({ problem, selected, disabled, choose }: {
           {rows.map(row => {
             const version = row.solutionId && numbers.get(row.solutionId);
             const clickable = !!row.solutionId;
+            const active = !!row.solutionId && selected === row.solutionId;
+            const label = row.grade ? grades[row.grade - 1].label : "Saved";
             return (
-              <Button
-                variant="ghost"
+              <div
                 key={row.key}
-                className={styles.historyRow}
-                aria-pressed={!!row.solutionId && selected === row.solutionId}
-                disabled={disabled || !clickable}
-                onClick={() => row.solutionId && choose(row.solutionId)}
+                className={`${styles.historyRow}${active ? ` ${styles.historyRowActive}` : ""}`}
               >
-                <span className={styles.historyMain}>
-                  {row.grade ? (
-                    <strong className={styles.grade} data-grade={row.grade}>
-                      {grades[row.grade - 1].label}
-                    </strong>
-                  ) : (
-                    <strong className={styles.saved}>Saved</strong>
-                  )}
-                  {version && (
-                    <span className={styles.versionChip}>
-                      v{version}
-                      {bestId === row.solutionId && <Pin />}
-                    </span>
-                  )}
-                </span>
-                <Timestamp value={row.createdAt} />
-              </Button>
+                <button
+                  type="button"
+                  className={styles.historySelect}
+                  aria-pressed={active}
+                  disabled={disabled || !clickable}
+                  onClick={() => row.solutionId && choose(row.solutionId)}
+                >
+                  <span className={styles.historyMain}>
+                    {row.grade ? (
+                      <strong className={styles.grade} data-grade={row.grade}>
+                        {label}
+                      </strong>
+                    ) : (
+                      <strong className={styles.saved}>{label}</strong>
+                    )}
+                    {version && (
+                      <span className={styles.versionChip}>
+                        v{version}
+                        {bestId === row.solutionId && <Pin />}
+                      </span>
+                    )}
+                  </span>
+                  <Timestamp value={row.createdAt} />
+                </button>
+                {row.revision !== undefined && row.grade !== undefined && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={styles.historyDelete}
+                    aria-label={`Delete ${label} attempt`}
+                    disabled={disabled}
+                    onClick={() => onDelete(row.revision!)}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
+              </div>
             );
           })}
         </div>
@@ -177,7 +202,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
   const [rated, setRated] = useState<Grade | null>(null);
-  const [pending, setPending] = useState<Grade | "save" | "pin" | null>(null);
+  const [pending, setPending] = useState<Grade | "save" | "pin" | "delete" | null>(null);
   const [error, setError] = useState<{ rating: boolean; message: string; stale?: boolean } | null>(null);
   const { slug, title, difficulty, topic, due, solutions, history, previews, bestId, revision } = data;
   const solution = solutions.find(s => s.id === selected) ?? solutions[0];
@@ -256,7 +281,11 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   async function save(update: Omit<Update, "revision">) {
     if (busy) return;
     const rating = !!update.grade;
-    setPending(update.grade ?? (update.solution ? "save" : "pin"));
+    const deleting = update.deleteAttemptRevision !== undefined;
+    setPending(
+      update.grade
+        ?? (deleting ? "delete" : update.solution ? "save" : "pin"),
+    );
     setError(null);
     try {
       const response = await fetch(`/api/problems/${slug}`, {
@@ -278,10 +307,21 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
       if (update.grade) {
         setRated(update.grade);
       }
+      if (deleting) {
+        const removed = history.find(item => item.revision === update.deleteAttemptRevision);
+        if (removed && nyDay.format(new Date(removed.createdAt)) === today) {
+          setRated(null);
+        }
+      }
       setDraft(null);
       router.refresh();
     } catch {
-      setError({ rating, message: "Couldn’t confirm the save. Check your connection and try again." });
+      setError({
+        rating,
+        message: deleting
+          ? "Couldn’t delete that attempt. Check your connection and try again."
+          : "Couldn’t confirm the save. Check your connection and try again.",
+      });
     } finally {
       setPending(null);
     }
@@ -510,12 +550,18 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
             </section>
           </div>
           {!tutorOpen && view === "mine" && (
-            <HistoryPanel problem={data} selected={solution?.id} disabled={busy || !!draft} choose={id => {
-              setView("mine");
-              setSelected(id);
-              solutionPanel.current?.focus({ preventScroll: true });
-              solutionPanel.current?.scrollIntoView({ block: "nearest" });
-            }} />
+            <HistoryPanel
+              problem={data}
+              selected={solution?.id}
+              disabled={busy || !!draft}
+              choose={id => {
+                setView("mine");
+                setSelected(id);
+                solutionPanel.current?.focus({ preventScroll: true });
+                solutionPanel.current?.scrollIntoView({ block: "nearest" });
+              }}
+              onDelete={attemptRevision => save({ deleteAttemptRevision: attemptRevision })}
+            />
           )}
         </div>
       )}

@@ -19,7 +19,11 @@ export const payload = z.object({
       notes: z.string().max(20000),
     }).refine(v => v.code.trim() || v.notes.trim()).optional(),
     bestId: z.uuid().nullable().optional(),
+    deleteAttemptRevision: z.int().positive().optional(),
   }).refine(v => {
+    if (v.deleteAttemptRevision !== undefined) {
+      return v.revision > 0 && !v.grade && !v.solution && !v.solutionId && v.bestId === undefined;
+    }
     if (v.solutionId) return v.grade && !v.solution && v.bestId === undefined;
     if (v.bestId !== undefined) return v.revision > 0 && !v.grade && !v.solution;
     return v.grade || v.solution;

@@ -114,8 +114,10 @@ export async function readDetail(tx: Client, problem: Problem, now = new Date())
     };
   }
 
-  const attempts = await tx.query<{ createdAt: Date; grade: Grade; solutionId: string | null }>(
-    `SELECT created_at AS "createdAt", grade, solution_id AS "solutionId"
+  const attempts = await tx.query<{
+    revision: number; createdAt: Date; grade: Grade; solutionId: string | null;
+  }>(
+    `SELECT revision, created_at AS "createdAt", grade, solution_id AS "solutionId"
      FROM tracker_attempts WHERE slug = $1 ORDER BY revision DESC`, args,
   );
   const solutions = await tx.query<Omit<Solution, "createdAt"> & { createdAt: Date }>(
@@ -144,7 +146,7 @@ export async function readDetail(tx: Client, problem: Problem, now = new Date())
 // Concurrent first ratings race on the slug PK; later ones on the prior revision.
 export async function save(tx: Client, problem: Problem, change: Update, now = new Date()) {
   const { slug, title, topic, difficulty } = problem;
-  const { revision, grade, solution, bestId } = change;
+  const { revision, grade, solution, bestId, deleteAttemptRevision } = change;
   const result = revision === 0
     ? await tx.query<State>(
         `INSERT INTO tracker_problems (slug, title, topic, difficulty, revision)
@@ -157,6 +159,16 @@ export async function save(tx: Client, problem: Problem, change: Update, now = n
       );
   const state = result.rows[0];
   if (!state) throw new ConflictError();
+
+  if (deleteAttemptRevision !== undefined) {
+    const deleted = await tx.query(
+      `DELETE FROM tracker_attempts WHERE slug = $1 AND revision = $2 RETURNING revision`,
+      [slug, deleteAttemptRevision],
+    );
+    if (!deleted.rows.length) throw new ConflictError();
+    await rebuildProblemCard(tx, slug);
+    return;
+  }
 
   let solutionId = null;
   if (solution) {
