@@ -17,9 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TutorAskButton, TutorPanel, type TutorAskResult } from "@/components/tutor-panel";
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import type { Detail, Grade, Update } from "@/lib/types";
-import {
-  approachOptionLabel, buildApproachOptions, type CppExample,
-} from "@/lib/cpp";
+import { buildApproachOptions, type CppExample } from "@/lib/cpp";
 import styles from "./problem.module.css";
 
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
@@ -359,35 +357,6 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   </Button>
                 </div>
                 <div className={styles.toolbarActions}>
-                  {view === "example" && example && (
-                    <Select
-                      value={approachKey}
-                      onValueChange={value => {
-                        if (value != null) setApproachKey(String(value));
-                      }}
-                    >
-                      <SelectTrigger
-                        id="cpp-approach"
-                        size="sm"
-                        className={styles.toolbarSelect}
-                        aria-label="Approach"
-                      >
-                        <SelectValue placeholder="Approach">
-                          {(value: string | null) => {
-                            const row = approachOptions.find(item => item.key === value);
-                            return row ? approachOptionLabel(row) : "Approach";
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent align="end" className={styles.approachMenu}>
-                        {approachOptions.map(row => (
-                          <SelectItem key={row.key} value={row.key}>
-                            {approachOptionLabel(row)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
                   {view === "mine" && !tutorOpen && (
                     <>
                       <TutorAskButton
@@ -444,7 +413,13 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
               <div className={`${styles.solutionSplit}${tutorOpen ? ` ${styles.tutorOpen}` : ""}`}>
                 <div className={styles.solutionPane}>
                   {view === "example" && example ? (
-                    <CppReference example={example} title={title} topic={topic} approachKey={approachKey} />
+                    <CppReference
+                      example={example}
+                      title={title}
+                      topic={topic}
+                      approachKey={approachKey}
+                      onApproachChange={setApproachKey}
+                    />
                   ) : (
                     <>
                       <div className={styles.row}>

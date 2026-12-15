@@ -236,6 +236,35 @@ export async function save(tx: Client, problem: Problem, change: Update, now = n
   return nextDue;
 }
 
+/** Rate selected catalog problems Easy without solution paste — for fast catch-up. */
+export async function markKnown(
+  tx: Client,
+  problems: Problem[],
+  now = new Date(),
+): Promise<{ marked: string[]; skipped: string[] }> {
+  const marked: string[] = [];
+  const skipped: string[] = [];
+  for (const problem of problems) {
+    const state = await tx.query<{ revision: number; solved: boolean }>(
+      `SELECT p.revision, COALESCE(a.solved, FALSE) AS solved
+       FROM tracker_problems p
+       CROSS JOIN LATERAL (
+         SELECT bool_or(grade > 1) AS solved FROM tracker_attempts WHERE slug = p.slug
+       ) a
+       WHERE p.slug = $1`,
+      [problem.slug],
+    );
+    if (state.rows[0]?.solved) {
+      skipped.push(problem.slug);
+      continue;
+    }
+    const revision = state.rows[0]?.revision ?? 0;
+    await save(tx, problem, { revision, grade: 4 }, now);
+    marked.push(problem.slug);
+  }
+  return { marked, skipped };
+}
+
 export async function exportData(tx: Client) {
   return {
     version: 1,

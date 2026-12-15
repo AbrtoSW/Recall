@@ -59,8 +59,19 @@ a, button { -webkit-tap-highlight-color: transparent; }
   transition: background .15s;
 }
 .start:hover { background: #006844; }
-.columns, .sidebar { display: grid; align-items: start; gap: 22px; }
+.columns, .sidebar, .today-main { display: grid; align-items: start; gap: 22px; }
 .columns { margin-top: 24px; grid-template-columns: minmax(0, 2.05fr) minmax(310px, 1fr); }
+.explore-hint {
+  margin: 0;
+  padding: 0 24px 12px;
+  font-size: 13px;
+  color: #5f6f67;
+  line-height: 1.4;
+}
+.explore-topic {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .panel { background: white; border-radius: 16px; border: 1px solid #e0e6e3; box-shadow: 0 2px 4px #19291d03; overflow: hidden; }
 .card { padding: 23px 24px; }
 .section-title { font-size: 18px; font-weight: 640; line-height: 26px; letter-spacing: -.032em; justify-content: space-between; }
@@ -140,6 +151,43 @@ footer { text-align: center; color: var(--soft); padding: 5px 0 22px; font-size:
   clip-path: polygon(24% 16%, 50% 42%, 76% 16%, 84% 24%, 58% 50%, 84% 76%, 76% 84%, 50% 58%, 24% 84%, 16% 76%, 42% 50%, 16% 24%);
 }
 .library-tools svg { position: absolute; left: 12px; top: 11px; color: var(--soft); }
+.library-tools { align-items: center; }
+.known-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.known-toggle, .known-submit { height: 36px; border-radius: 9px; font-size: 13px; }
+.known-submit { background: #047c55; color: white; }
+.known-submit:hover { background: #006844; }
+.known-hint, .known-error {
+  margin: -4px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5f6f67;
+}
+.known-error { color: #c2473a; }
+.known-topic {
+  margin-left: 10px;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 7px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #426759;
+}
+.known-topic:hover { background: #f2faf6; }
+.known-row { cursor: pointer; }
+.known-row input {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #047c55;
+  flex: none;
+  clip-path: none;
+  background: none;
+  cursor: pointer;
+}
+.known-disabled { opacity: 0.55; cursor: default; }
 .library summary, .library-row { gap: 14px; padding: 16px 24px; }
 .library summary { font-weight: 620; font-size: 16px; letter-spacing: -.025em; }
 .library summary::-webkit-details-marker { display: none; }

@@ -169,6 +169,12 @@ export function approachOptionLabel(row: ApproachOption) {
   return `${badges}: ${row.name} (${row.time} / ${row.space})`;
 }
 
+/** Compact trigger text — Big O lives in the complexity chips, not the title. */
+export function approachTriggerLabel(row: ApproachOption) {
+  const badge = row.best ? `${row.label} · Best` : row.label;
+  return `${badge}: ${row.name}`;
+}
+
 export type InterviewWhy = {
   headline: string;
   reasons: string[];

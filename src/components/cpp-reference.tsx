@@ -6,9 +6,12 @@ import Prism from "prismjs";
 import "prismjs/components/prism-c";
 import "prismjs/components/prism-cpp";
 import {
-  approachOptionLabel, buildApproachOptions, interviewWhy, type CppExample,
+  approachOptionLabel, approachTriggerLabel, buildApproachOptions, interviewWhy, type CppExample,
 } from "@/lib/cpp";
 import { Button } from "@/components/ui/button";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import styles from "./problem.module.css";
 
 const githubBase = "https://github.com/neetcode-gh/leetcode/blob/main/cpp/";
@@ -52,15 +55,32 @@ function CodeBlock({ code, label }: { code: string; label: string }) {
   </>;
 }
 
+function Complexity({ time, space }: { time: string; space: string }) {
+  return (
+    <dl className={styles.complexity}>
+      <div>
+        <dt>Time</dt>
+        <dd><code>{time}</code></dd>
+      </div>
+      <div>
+        <dt>Space</dt>
+        <dd><code>{space}</code></dd>
+      </div>
+    </dl>
+  );
+}
+
 export function CppReference({
   example,
   topic,
   approachKey,
+  onApproachChange,
 }: {
   example: CppExample;
   title: string;
   topic?: string | null;
   approachKey: string;
+  onApproachChange: (key: string) => void;
 }) {
   const rows = buildApproachOptions(example);
   const selected = rows.find(row => row.key === approachKey) ?? rows[0];
@@ -71,6 +91,54 @@ export function CppReference({
   return (
     <div className={styles.exampleWorkspace}>
       <aside className={styles.exampleSidebar}>
+        <div className={styles.approachSelect}>
+          <label htmlFor="cpp-approach">Approach</label>
+          <Select
+            value={selected.key}
+            onValueChange={value => {
+              if (value != null) onApproachChange(String(value));
+            }}
+          >
+            <SelectTrigger
+              id="cpp-approach"
+              className={styles.approachTrigger}
+              aria-label="Approach"
+            >
+              <SelectValue placeholder="Approach">
+                {(value: string | null) => {
+                  const row = rows.find(item => item.key === value) ?? selected;
+                  return (
+                    <span className={styles.approachTriggerText}>
+                      <span className={styles.approachBadge}>
+                        {row.best ? `${row.label} · Best` : row.label}
+                      </span>
+                      <span className={styles.approachName}>{row.name}</span>
+                    </span>
+                  );
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start" className={styles.approachMenu}>
+              {rows.map(row => (
+                <SelectItem key={row.key} value={row.key} className={styles.approachItem}>
+                  <span className={styles.approachOption}>
+                    <span className={styles.approachOptionHead}>
+                      <strong>{approachTriggerLabel(row)}</strong>
+                      {row.pattern && row.pattern !== row.name && (
+                        <span className={styles.pattern}>{row.pattern}</span>
+                      )}
+                    </span>
+                    <span className={styles.approachOptionMeta}>
+                      <span>Time {row.time}</span>
+                      <span>Space {row.space}</span>
+                    </span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className={styles.whyPick} role="note">
           <h3>{why.headline}</h3>
           <ul>
@@ -80,10 +148,10 @@ export function CppReference({
           </ul>
         </div>
 
+        <Complexity time={selected.time} space={selected.space} />
+
         <p className={styles.approachMeta} aria-label={approachOptionLabel(selected)}>
           {selected.pattern && <span className={styles.pattern}>{selected.pattern}</span>}
-          <span>{selected.time}</span>
-          <span>{selected.space}</span>
           {selected.best && <span className={styles.bestPattern}><Sparkles size={12} /> Best</span>}
         </p>
 

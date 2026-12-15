@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Brackets, CalendarDays, Check, ChevronRight, Clock3, CodeXml, Flame, Hash, Layers, Network, PanelsTopLeft, ScanLine, SlidersHorizontal } from "lucide-react";
-import { catalog, dueQueue } from "@/lib/catalog";
-import type { Dashboard, Summary } from "@/lib/types";
+import { ArrowRight, ArrowUpRight, Brackets, CalendarDays, Check, ChevronRight, Clock3, CodeXml, Compass, Flame, Hash, Layers, Network, PanelsTopLeft, ScanLine, SlidersHorizontal } from "lucide-react";
+import { catalog, dueQueue, exploreQueue } from "@/lib/catalog";
+import type { Dashboard, Problem, Summary } from "@/lib/types";
 import { AddProblem } from "./workspace";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./ui/dropdown-menu";
 
@@ -84,12 +84,37 @@ function Queue({ queue, today }: { queue: Summary[]; today: string }) {
   </section>;
 }
 
+function Explore({ items }: { items: Problem[] }) {
+  if (!items.length) {
+    return <section className="panel card suggestion">
+      <h2 className="section-title"><Compass size={20} />Explore</h2>
+      <p className="empty">Every NeetCode problem is on your schedule. Keep reviewing.</p>
+    </section>;
+  }
+  return <section className="panel queue explore">
+    <div className="section-title">
+      <h2>New to explore <span className="count">{items.length}</span></h2>
+    </div>
+    <p className="explore-hint">Next untried problems from topics you’ve started, then the roadmap order.</p>
+    <div className="queue-row labels"><span>Problem</span><span>Difficulty</span><span>Topic</span></div>
+    {items.map(p => {
+      const Icon = tiles[p.topic as keyof typeof tiles] ?? CodeXml;
+      return <Link key={p.slug} className="queue-row" href={`/problems/${p.slug}`}>
+        <span className="problem-name"><span className="tile"><Icon /></span>{p.title}</span>
+        <span className={`tag ${p.difficulty}`}>{p.difficulty}</span>
+        <span className="due explore-topic">{p.topic}</span>
+        <ChevronRight size={17} color="#8b9692" />
+      </Link>;
+    })}
+  </section>;
+}
+
 export function Today({ data }: { data: Dashboard }) {
   const { problems, today } = data;
   const queue = dueQueue(data);
+  const explore = exploreQueue(data);
   const late = queue.filter(p => p.due! < today).length;
   const upcoming = problems.flatMap(p => p.due ? [p.due] : []).sort()[0];
-  const untried = catalog.find(c => !problems.some(p => p.slug === c.slug && p.attempts));
   return <>
     <div className="page-heading">
       <h1>Today</h1>
@@ -98,16 +123,22 @@ export function Today({ data }: { data: Dashboard }) {
     </div>
     <section className="hero">
       <h2>{queue.length ? `${queue.length} ${queue.length === 1 ? "problem" : "problems"} due` : "All caught up"}</h2>
-      <p>{queue.length ? <>{late} overdue <span>·</span> {queue.length - late} due today</>
-        : upcoming ? `Next review on ${dateLabel(upcoming)}` : "Rate your first solve to start scheduling."}</p>
-      <Link className="start" href={queue.length ? reviewUrl(queue[0]) : "/roadmap"}>
-        {queue.length ? "Start review" : "Explore roadmap"} <ArrowRight size={18} /></Link>
+      <p>{queue.length ? <>{late} overdue <span>·</span> {queue.length - late} due today
+        {explore.length ? <><span>·</span> {explore.length} new to explore</> : null}</>
+        : upcoming ? `Next review on ${dateLabel(upcoming)}${explore.length ? ` · ${explore.length} new to explore` : ""}`
+          : explore.length ? `${explore.length} new problems ready to explore.`
+            : "Rate your first solve to start scheduling."}</p>
+      <Link className="start" href={queue.length ? reviewUrl(queue[0]) : explore[0] ? `/problems/${explore[0].slug}` : "/roadmap"}>
+        {queue.length ? "Start review" : explore[0] ? "Explore next" : "Explore roadmap"} <ArrowRight size={18} /></Link>
     </section>
     <div className="columns">
-      {queue.length ? <Queue queue={queue} today={today} /> : <section className="panel card suggestion">
-        <h2 className="section-title"><Clock3 size={20} />{untried ? "Next on the roadmap" : "Review queue complete"}</h2>
-        {untried && <Link href={`/problems/${untried.slug}`}>{untried.title}<ChevronRight size={18} /></Link>}
-      </section>}
+      <div className="today-main">
+        {queue.length ? <Queue queue={queue} today={today} /> : <section className="panel card suggestion">
+          <h2 className="section-title"><Clock3 size={20} />Review queue</h2>
+          <p className="empty">{upcoming ? `Nothing due today. Next review on ${dateLabel(upcoming)}.` : "No reviews scheduled yet."}</p>
+        </section>}
+        <Explore items={explore} />
+      </div>
       <aside className="sidebar"><Progress problems={problems} /><Activity {...data} /></aside>
     </div>
   </>;

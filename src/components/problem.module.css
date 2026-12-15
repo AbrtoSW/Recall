@@ -311,15 +311,116 @@
 }
 .approachTrigger {
   width: 100% !important;
-  min-height: 40px;
+  min-height: 44px;
   height: auto !important;
   white-space: normal !important;
   align-items: flex-start;
   padding-block: 8px;
 }
+.approachTrigger :global(*[data-slot="select-value"]) {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  line-clamp: unset;
+  -webkit-line-clamp: unset;
+}
+.approachTriggerText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.approachBadge {
+  font-size: 11px;
+  font-weight: 650;
+  color: #06734d;
+  letter-spacing: .01em;
+}
+.approachName {
+  font-size: 13px;
+  font-weight: 560;
+  color: #1f3a30;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .approachMenu {
-  min-width: min(100vw - 32px, 420px) !important;
-  width: var(--anchor-width);
+  min-width: min(100vw - 32px, 360px) !important;
+  width: max(var(--anchor-width), 280px);
+}
+.approachItem {
+  align-items: flex-start !important;
+  min-height: auto;
+  padding-block: 8px;
+}
+.approachMenu :global([data-slot="select-item"]) > span {
+  white-space: normal !important;
+  align-items: flex-start !important;
+  height: auto;
+  flex: 1;
+  min-width: 0;
+}
+.approachOption {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  white-space: normal;
+}
+.approachOptionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.approachOptionHead strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.approachOptionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11px;
+  font-weight: 550;
+  color: #3f5a4d;
+  line-height: 1.35;
+}
+.complexity {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.complexity > div {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #d7e8df;
+  background: #f7fbf9;
+  min-width: 0;
+}
+.complexity dt {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #6a7a72;
+}
+.complexity dd {
+  margin: 0;
+  min-width: 0;
+}
+.complexity code {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f3a30;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .approachMeta {
   display: flex;

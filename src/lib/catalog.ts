@@ -31,3 +31,32 @@ export function dueQueue({ problems, today }: Dashboard) {
   return problems.filter(p => p.due && p.due <= today)
     .sort((a,b) => a.due!.localeCompare(b.due!));
 }
+
+/** Untried catalog problems, preferring open topics the learner has already started. */
+export function exploreQueue({ problems }: Pick<Dashboard, "problems">, limit = 5): Problem[] {
+  const tracked = new Map(problems.map(p => [p.slug, p] as const));
+  const tried = (slug: string) => (tracked.get(slug)?.attempts ?? 0) > 0;
+  const picks: Problem[] = [];
+  const seen = new Set<string>();
+
+  const topics = Array.from(new Set(catalog.map(p => p.topic)));
+  for (const topic of topics) {
+    const inTopic = catalog.filter(p => p.topic === topic);
+    const started = inTopic.some(p => tried(p.slug) || tracked.get(p.slug)?.solved);
+    if (!started) continue;
+    const next = inTopic.find(p => !tried(p.slug));
+    if (next && !seen.has(next.slug)) {
+      picks.push(next);
+      seen.add(next.slug);
+      if (picks.length >= limit) return picks;
+    }
+  }
+
+  for (const problem of catalog) {
+    if (tried(problem.slug) || seen.has(problem.slug)) continue;
+    picks.push(problem);
+    seen.add(problem.slug);
+    if (picks.length >= limit) break;
+  }
+  return picks;
+}

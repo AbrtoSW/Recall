@@ -7,10 +7,10 @@ import { embedded } from "../src/db/connection";
 import { seedDemo } from "../src/db/demo";
 import { migrate } from "../src/db/schema";
 import {
-  ConflictError, dedupeSameDayAttempts, exportData, readDashboard, readDetail, save,
+  ConflictError, dedupeSameDayAttempts, exportData, markKnown, readDashboard, readDetail, save,
 } from "../src/db/tracker";
-import { catalog } from "../src/lib/catalog";
-import { dayKey, schedule } from "../src/lib/scheduler";
+import { catalog, exploreQueue } from "../src/lib/catalog";
+import { dayKey, MAX_INTERVAL_DAYS, schedule } from "../src/lib/scheduler";
 
 test("FSRS uses New York calendar days across DST and clamps fractional intervals", async () => {
   for (const [lastSecond, today, tomorrow] of [
@@ -48,6 +48,34 @@ test("after Again, Hard Good and Easy no longer collapse to the same day", async
     const result = (await schedule(again.card, nextDay)).rate(grade);
     assert.equal(result.due, previews[grade]);
   }
+});
+
+test("FSRS intervals never exceed the interview-prep maximum", async () => {
+  let day = "2026-01-01";
+  let card = (await schedule(null, day)).rate(4).card;
+  for (let i = 0; i < 24; i++) {
+    day = dayKey(new Date(card.dueAt));
+    card = (await schedule(card, day)).rate(4).card;
+    assert.ok(card.scheduledDays <= MAX_INTERVAL_DAYS, `interval ${card.scheduledDays} on pass ${i}`);
+  }
+  assert.equal(card.scheduledDays, MAX_INTERVAL_DAYS);
+});
+
+test("explore queue prefers open topics already started", () => {
+  const started = catalog.filter(p => p.topic === catalog[0].topic).slice(0, 2);
+  const problems = started.map((p, i) => ({
+    ...p,
+    solved: true,
+    due: null,
+    lastAttempt: "2026-11-01T12:00:00.000Z",
+    bestId: null,
+    versions: 1,
+    attempts: 1 + i,
+  }));
+  const picks = exploreQueue({ problems }, 3);
+  assert.ok(picks.length);
+  assert.equal(picks[0].topic, catalog[0].topic);
+  assert.ok(!problems.some(p => p.slug === picks[0].slug));
 });
 
 const problem = catalog[0];
@@ -240,4 +268,20 @@ test("demo seeds only once with six due reviews and a four-day streak", async (t
     assert.ok(data.activity[day] > 0);
   }
   assert.equal(data.activity["2026-10-30"], undefined);
+});
+
+test("markKnown rates unsolved problems Easy and skips already solved", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const fresh = catalog[1];
+  const known = catalog[2];
+  await db.transaction((tx) => save(tx, known, { revision: 0, grade: 3 }, now));
+  const result = await db.transaction((tx) => markKnown(tx, [fresh, known], now));
+  assert.deepEqual(result.marked, [fresh.slug]);
+  assert.deepEqual(result.skipped, [known.slug]);
+  const detail = await db.transaction((tx) => readDetail(tx, fresh, now));
+  assert.equal(detail.solved, true);
+  assert.equal(detail.history[0].grade, 4);
+  assert.ok(detail.due && detail.due > dayKey(now));
 });
