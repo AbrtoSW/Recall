@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CodeXml,
-  FileCode2, GraduationCap, History, Layers, Pencil, Pin, Plus,
+  FileCode2, GraduationCap, History, Pencil, Pin, Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,43 +81,68 @@ function HistoryPanel({ problem, selected, disabled, choose }: {
 }) {
   const { solutions, history, bestId } = problem;
   const numbers = new Map(solutions.map((s, i) => [s.id, solutions.length - i]));
+  const linked = new Set(history.map(item => item.solutionId).filter(Boolean) as string[]);
+  const unused = solutions.filter(s => !linked.has(s.id));
+  const rows: {
+    key: string;
+    grade?: Grade;
+    solutionId?: string | null;
+    createdAt: string;
+    saved?: boolean;
+  }[] = [
+    ...history.map((item, index) => ({
+      key: `attempt-${item.createdAt}-${index}`,
+      grade: item.grade,
+      solutionId: item.solutionId,
+      createdAt: item.createdAt,
+    })),
+    ...unused.map(s => ({
+      key: `version-${s.id}`,
+      solutionId: s.id,
+      createdAt: s.createdAt,
+      saved: true,
+    })),
+  ];
+  const count = history.length + unused.length;
+
   return (
     <aside className={styles.history}>
       <section className={styles.panel}>
-        <h2><Layers /> Versions <span>{solutions.length}</span></h2>
-        {!solutions.length && <p>Your saved solutions will appear here.</p>}
+        <h2><History /> History <span>{count}</span></h2>
+        {!rows.length && <p>Rate an attempt or save a version to build history.</p>}
         <div className={styles.list}>
-          {solutions.map(s => (
-            <Button variant="ghost" key={s.id} className={styles.version}
-              aria-pressed={selected === s.id} disabled={disabled} onClick={() => choose(s.id)}>
-              <span>
-                <strong>v{numbers.get(s.id)}</strong>
-                {s.language && <span className={styles.language}>{s.language}</span>}
-                {bestId === s.id && <span className={styles.best}><Pin /> Best</span>}
-              </span>
-              <Timestamp value={s.createdAt} />
-            </Button>
-          ))}
+          {rows.map(row => {
+            const version = row.solutionId && numbers.get(row.solutionId);
+            const clickable = !!row.solutionId;
+            return (
+              <Button
+                variant="ghost"
+                key={row.key}
+                className={styles.historyRow}
+                aria-pressed={!!row.solutionId && selected === row.solutionId}
+                disabled={disabled || !clickable}
+                onClick={() => row.solutionId && choose(row.solutionId)}
+              >
+                <span className={styles.historyMain}>
+                  {row.grade ? (
+                    <strong className={styles.grade} data-grade={row.grade}>
+                      {grades[row.grade - 1].label}
+                    </strong>
+                  ) : (
+                    <strong className={styles.saved}>Saved</strong>
+                  )}
+                  {version && (
+                    <span className={styles.versionChip}>
+                      v{version}
+                      {bestId === row.solutionId && <Pin />}
+                    </span>
+                  )}
+                </span>
+                <Timestamp value={row.createdAt} />
+              </Button>
+            );
+          })}
         </div>
-      </section>
-      <section className={styles.panel}>
-        <h2><History /> Attempts <span>{history.length}</span></h2>
-        {!history.length && <p>Rate an attempt to start your history.</p>}
-        <ol className={styles.list}>
-          {history.map(({ grade, createdAt, solutionId }, index) => (
-            <li key={`${createdAt}-${index}`}>
-              <div className={styles.row}>
-                <strong className={styles.grade} data-grade={grade}>{grades[grade - 1].label}</strong>
-                {solutionId && numbers.has(solutionId) && (
-                  <Button variant="link" size="xs" disabled={disabled} onClick={() => choose(solutionId)}>
-                    View v{numbers.get(solutionId)}
-                  </Button>
-                )}
-              </div>
-              <Timestamp value={createdAt} />
-            </li>
-          ))}
-        </ol>
       </section>
     </aside>
   );
