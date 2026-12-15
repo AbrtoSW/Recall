@@ -22,7 +22,12 @@ export function Library({ problems, roadmap = false }: { problems: Summary[]; ro
   const items = roadmap ? catalog : problems.slice().sort((a,b) =>
     (b.lastAttempt ?? "").localeCompare(a.lastAttempt ?? ""));
   const results = search(query, items);
-  const topics = Array.from(new Set(results.map(p => p.topic)));
+  const catalogTopics = Array.from(new Set(catalog.map(p => p.topic)));
+  const resultTopics = new Set(results.map(p => p.topic));
+  const topics = [
+    ...catalogTopics.filter(topic => resultTopics.has(topic)),
+    ...Array.from(resultTopics).filter(topic => !catalogTopics.includes(topic)),
+  ];
   const markable = results.filter(p => !solved(p));
 
   function toggle(slug: string) {
@@ -145,15 +150,15 @@ export function Library({ problems, roadmap = false }: { problems: Summary[]; ro
       {results.length === 0 ? <div className="panel empty">
         <p>{query ? "No matching problems." : "Rate an attempt or save your first solution to see it here."}</p>
         <AddProblem query={problemSlug(query) ? query : ""} />
-      </div> : roadmap ? topics.map((topic, i) => {
+      </div> : topics.map(topic => {
         const group = results.filter(p => p.topic === topic);
-        const all = catalog.filter(p => p.topic === topic);
+        const all = roadmap ? catalog.filter(p => p.topic === topic) : group;
         const open = group.filter(p => !solved(p));
-        return <details key={`${topic}-${!!query}-${picking}`} className="panel" open={!!query || picking || i === 0}>
+        return <details key={`${topic}-${!!query}-${picking}`} className="panel" open={!!query || picking}>
           <summary>
             {topic}
-            <span>{all.filter(solved).length} / {all.length}</span>
-            {picking && open.length > 0 && (
+            <span>{roadmap ? `${all.filter(solved).length} / ${all.length}` : `${group.length}`}</span>
+            {roadmap && picking && open.length > 0 && (
               <button type="button" className="known-topic" disabled={busy}
                 onClick={e => { e.preventDefault(); toggleTopic(group); }}>
                 {open.every(p => selected.has(p.slug)) ? "Clear" : "Select"}
@@ -163,7 +168,7 @@ export function Library({ problems, roadmap = false }: { problems: Summary[]; ro
           </summary>
           {group.map(row)}
         </details>;
-      }) : <div className="panel">{results.map(row)}</div>}
+      })}
     </div>
   </>;
 }

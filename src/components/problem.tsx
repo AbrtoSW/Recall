@@ -202,6 +202,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
   const [rated, setRated] = useState<Grade | null>(null);
+  const [editingRating, setEditingRating] = useState(false);
   const [pending, setPending] = useState<Grade | "save" | "pin" | "delete" | null>(null);
   const [error, setError] = useState<{ rating: boolean; message: string; stale?: boolean } | null>(null);
   const { slug, title, difficulty, topic, due, solutions, history, previews, bestId, revision } = data;
@@ -212,7 +213,9 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const saveDraft = changed && (draft.code.trim() || draft.notes.trim()) ? draft : undefined;
   const busy = pending !== null;
   const todayAttempt = history.find(item => nyDay.format(new Date(item.createdAt)) === today);
+  const ratedToday = !!todayAttempt || rated !== null;
   const shownGrade = rated ?? todayAttempt?.grade ?? null;
+  const showRatings = !ratedToday || editingRating;
   const tutorPayload = draft ?? (solution ? {
     code: solution.code,
     language: solution.language,
@@ -306,6 +309,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
       }
       if (update.grade) {
         setRated(update.grade);
+        setEditingRating(false);
       }
       if (deleting) {
         const removed = history.find(item => item.revision === update.deleteAttemptRevision);
@@ -401,59 +405,64 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   </Button>
                 </div>
                 <div className={styles.toolbarActions}>
-                  {view === "mine" && !tutorOpen && (
+                  {!tutorOpen && (
                     <>
-                      <TutorAskButton
-                        slug={slug}
-                        payload={tutorPayload}
-                        disabled={busy || tutorPending}
-                        onStarted={runTutor}
-                      />
-                      <Select
-                        value={shownGrade != null ? String(shownGrade) : null}
-                        onValueChange={value => {
-                          if (value == null) return;
-                          submitGrade(Number(value) as Grade);
-                        }}
-                      >
-                        <SelectTrigger
-                          size="sm"
-                          className={styles.toolbarSelect}
-                          aria-label={shownGrade ? "Change rating" : "Rate attempt"}
-                          disabled={busy || !!(changed && !saveDraft)}
-                        >
-                          <SelectValue placeholder="Rate" className={styles.rateValue}>
-                            {() => (
-                              shownGrade ? (
-                                <span className={styles.rateTrigger}>
-                                  <CheckCircle2 size={14} aria-hidden />
-                                  <span className={styles.rateTriggerText}>
-                                    Rated {grades[shownGrade - 1].label}
-                                    {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
+                      {view === "mine" && (
+                        <TutorAskButton
+                          slug={slug}
+                          payload={tutorPayload}
+                          disabled={busy || tutorPending}
+                          onStarted={runTutor}
+                        />
+                      )}
+                      <div className={styles.ratingSlot}>
+                        {showRatings ? (
+                          <Select
+                            onValueChange={value => {
+                              if (value == null) return;
+                              submitGrade(Number(value) as Grade);
+                            }}
+                          >
+                            <SelectTrigger
+                              size="sm"
+                              className={styles.toolbarSelect}
+                              aria-label={editingRating ? "Change rating" : "Rate attempt"}
+                              disabled={busy || !!(changed && !saveDraft)}
+                            >
+                              <SelectValue placeholder={editingRating ? "Change rating" : "Rate"}>
+                                {() => (editingRating ? "Change rating" : "Rate")}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent
+                              align="end"
+                              side="bottom"
+                              sideOffset={6}
+                              alignItemWithTrigger={false}
+                              className={styles.rateMenu}
+                            >
+                              {grades.map(({ grade, label, hint }) => (
+                                <SelectItem key={grade} value={String(grade)}>
+                                  <span className={styles.rateOption}>
+                                    <strong className={styles.grade} data-grade={grade}>{label}</strong>
+                                    <span>{hint}</span>
+                                    <span className={styles.rateNext}>Next · {dueDate(previews[grade])}</span>
                                   </span>
-                                </span>
-                              ) : "Rate"
-                            )}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent
-                          align="end"
-                          side="bottom"
-                          sideOffset={6}
-                          alignItemWithTrigger={false}
-                          className={styles.rateMenu}
-                        >
-                          {grades.map(({ grade, label, hint }) => (
-                            <SelectItem key={grade} value={String(grade)}>
-                              <span className={styles.rateOption}>
-                                <strong className={styles.grade} data-grade={grade}>{label}</strong>
-                                <span>{hint}</span>
-                                <span className={styles.rateNext}>Next · {dueDate(previews[grade])}</span>
-                              </span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : shownGrade ? (
+                          <div className={styles.ratedChip} role="status">
+                            <span className={styles.rateTriggerText}>
+                              <CheckCircle2 size={14} aria-hidden /> Rated {grades[shownGrade - 1].label}
+                              {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
+                            </span>
+                            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditingRating(true)}>
+                              Change
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
                     </>
                   )}
                 </div>

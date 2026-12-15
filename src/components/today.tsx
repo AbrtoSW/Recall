@@ -69,7 +69,6 @@ function Queue({ queue, today }: { queue: Summary[]; today: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-    <div className="queue-row labels"><span>Problem</span><span>Difficulty</span><span>Due</span></div>
     {visible.map(p => {
       const Icon = tiles[p.topic as keyof typeof tiles] ?? CodeXml;
       const days = (Date.parse(today) - Date.parse(p.due!)) / 86400000;
@@ -100,7 +99,6 @@ function Explore({ items, topic }: { items: Problem[]; topic: string | null }) {
         ? `Up to 3 new problems in ${topic} — stay with the pattern you’re studying.`
         : "Up to 3 new problems in your current NeetCode topic."}
     </p>
-    <div className="queue-row labels"><span>Problem</span><span>Difficulty</span><span>Topic</span></div>
     {items.map(p => {
       const Icon = tiles[p.topic as keyof typeof tiles] ?? CodeXml;
       return <Link key={p.slug} className="queue-row" href={`/problems/${p.slug}`}>

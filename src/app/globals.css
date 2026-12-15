@@ -7,9 +7,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Inter Variable", sans-serif;
-  --font-mono: ui-monospace, monospace;
-  --font-heading: var(--font-sans);
+  /* Lexend: reading-proficiency face (ADHD / dyslexia–friendly). Atkinson for display. */
+  --font-sans: "Lexend Variable", "Lexend", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --font-heading: "Atkinson Hyperlegible", "Lexend Variable", "Lexend", system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -121,24 +122,43 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    /* Open tracking + taller lines reduce crowding for dyslexia / ADHD reading. */
+    letter-spacing: 0.02em;
+    word-spacing: 0.04em;
+    line-height: 1.65;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    line-height: 1.65;
+    letter-spacing: 0.02em;
+    word-spacing: 0.04em;
+  }
+  h1, h2, h3, h4, .brand, .page-heading h1, .login h1 {
+    font-family: var(--font-heading);
+    letter-spacing: 0.01em;
+    line-height: 1.35;
+    word-spacing: 0.02em;
+  }
+  p, li, dd, dt, label, td, th {
+    line-height: 1.7;
   }
 }
 
-/* Big-O / complexity: math-friendly face so n² / · render cleanly (not n ^ 2). */
+/* Big-O: keep Lexend so superscripts stay in the same readable face. */
 .complexityText {
-  font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", Georgia, "Iowan Old Style", serif;
+  font-family: var(--font-sans);
   font-weight: 600;
   font-variant-numeric: lining-nums;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 p.complexityText,
 li.complexityText {
   white-space: normal;
   font-weight: 550;
+  line-height: 1.7;
 }

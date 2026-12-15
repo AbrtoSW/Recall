@@ -25,7 +25,7 @@
 .back { width: fit-content; font-weight: 500; margin-bottom: 20px; }
 .back:hover { color: var(--accent); }
 .page header { margin-bottom: 26px; }
-.page h1 { font: inherit; font-size: 32px; font-weight: 650; letter-spacing: -.04em; line-height: 1.2; }
+.page h1 { font: inherit; font-family: var(--font-heading); font-size: 32px; font-weight: 700; letter-spacing: 0.01em; line-height: 1.35; }
 .meta { margin-top: 12px; gap: 8px 16px; }
 .meta span { gap: 6px; }
 .badge {
@@ -51,18 +51,18 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .panel {
-  border: 1px solid var(--line);
+  border: 1px solid #e4ebe7;
   border-radius: 16px;
   background: white;
   min-width: 0;
   padding: 24px;
-  box-shadow: 0 2px 4px #14261b03;
+  box-shadow: none;
   scroll-margin-block: 80px 20px;
 }
 .panel:focus { outline: none; }
-.panel h2 { font-size: 17px; font-weight: 630; letter-spacing: -.025em; line-height: 1.4; }
+.panel h2 { font-family: var(--font-heading); font-size: 17px; font-weight: 700; letter-spacing: 0.01em; line-height: 1.45; }
 .panel h2 svg { width: 19px; height: 19px; stroke-width: 1.8; color: var(--muted); }
-.panel p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.panel p { font-size: 14px; color: var(--muted); line-height: 1.7; }
 .panel > p, .finished p { margin-top: 8px; }
 .panel .best, .finished h2 svg { color: var(--accent); }
 .finished .actions { margin-top: 16px; }
@@ -104,8 +104,8 @@
   box-shadow: 0 0 0 5px white, 0 0 0 6px #e5f1eb, 0 6px 16px #047e5117;
   color: var(--accent);
 }
-.intro h2 { font-size: 23px; letter-spacing: -.035em; }
-.intro p { font-size: 15px; max-width: 400px; text-wrap: balance; }
+.intro h2 { font-family: var(--font-heading); font-size: 23px; letter-spacing: 0.01em; line-height: 1.4; }
+.intro p { font-size: 15px; max-width: 400px; text-wrap: balance; line-height: 1.7; }
 .intro .actions { justify-content: center; margin-top: 26px; gap: 12px; }
 
 .detail {
@@ -138,9 +138,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eef2ef;
 }
 .toolbarActions {
   display: flex;
@@ -150,18 +152,21 @@
   flex-wrap: wrap;
   min-width: 0;
 }
+.ratingSlot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 13.5rem;
+  min-width: 13.5rem;
+  min-height: 32px;
+}
 .toolbarSelect {
-  /* Fixed slot so Rate ↔ Rated label never shifts the solution tabs. */
-  width: 13.5rem !important;
-  min-width: 13.5rem !important;
-  max-width: 13.5rem;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100%;
   min-height: 32px;
   height: 32px !important;
   white-space: nowrap !important;
-}
-.rateValue {
-  min-width: 0;
-  overflow: hidden;
 }
 .rateMenu {
   min-width: min(100vw - 32px, 280px) !important;
@@ -175,17 +180,28 @@
 .rateOption strong { font-size: 13px; }
 .rateOption > span { font-size: 11px; color: var(--muted); line-height: 1.35; }
 .rateNext { font-weight: 550; color: #426756 !important; }
-.rateTrigger {
+.ratedChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 8px;
+  border: 1px solid #d7e8df;
+  background: #f3faf6;
+  font-size: 12px;
+  font-weight: 600;
+  color: #046b48;
+  box-sizing: border-box;
+}
+.ratedChip > span,
+.rateTriggerText {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  font-weight: 600;
-  color: #046b48;
-}
-.rateTriggerText {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -193,18 +209,18 @@
 .ratedNext { color: var(--muted); font-weight: 500; }
 .switcher {
   display: flex;
-  gap: 4px;
-  background: #f0f4f2;
+  gap: 2px;
+  background: #eef2f0;
   width: fit-content;
   border-radius: 10px;
-  padding: 4px;
+  padding: 3px;
 }
-.switcher button { color: var(--muted); font-size: 13px; }
+.switcher button { color: #6a7871; font-size: 13px; letter-spacing: 0.01em; }
 .switcher button[aria-pressed=true] {
   background: white;
-  box-shadow: 0 1px 3px #163b281c;
+  box-shadow: none;
   color: #04704d;
-  font-weight: 600;
+  font-weight: 650;
 }
 .tutorToggle[aria-expanded=true] {
   background: #e8f6f0;
@@ -276,16 +292,17 @@
   margin: 0 0 6px;
   font-size: 13px;
   font-weight: 650;
-  letter-spacing: -.01em;
+  letter-spacing: 0.02em;
   color: #1f3a30;
   text-transform: none;
-  line-height: 1.35;
+  line-height: 1.45;
+  font-family: var(--font-heading);
 }
 .compareNote p {
   margin: 0;
   font-size: 13px;
   color: #294138;
-  line-height: 1.5;
+  line-height: 1.7;
 }
 .compareNote p + p { margin-top: 8px; }
 .compareMechanics {
@@ -342,10 +359,11 @@
   margin: 0 0 8px;
   font-size: 13px;
   font-weight: 650;
-  letter-spacing: -.01em;
+  letter-spacing: 0.02em;
   color: #1f3a30;
   text-transform: none;
-  line-height: 1.35;
+  line-height: 1.45;
+  font-family: var(--font-heading);
 }
 .whyPick ul {
   margin: 0;
@@ -909,8 +927,9 @@
 .tutorFlag[data-focus="no"] { background: #dff3e9; color: #046b48; }
 .tutorScore strong {
   font-size: 22px;
-  letter-spacing: -.04em;
+  letter-spacing: 0.01em;
   color: #046b48;
+  font-family: var(--font-heading);
 }
 .tutorVerdict {
   font-size: 12px;
