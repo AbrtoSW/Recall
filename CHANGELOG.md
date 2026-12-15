@@ -5,6 +5,31 @@ All notable changes to Recall are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-12-15
+
+### Changed
+
+- Merge dyslexia UI with rating slot and history delete
+- Merge pull request #4 from AbrtoSW/cursor/delete-history-fsrs-2c33 Co-authored-by: AC <AbrtoSW@users.noreply.github.com>
+- Merge pull request #3 from AbrtoSW/cursor/fix-rating-layout-shift-2c33 Co-authored-by: AC <AbrtoSW@users.noreply.github.com>
+- Allow deleting history attempts and rebuild FSRS
+- Keep Rate control width fixed so toolbar tabs do not shift
+- Restore Change rating button after a grade is set
+- Keep Roadmap topics collapsed; group Solutions by topic
+- Calm layout chrome for ADHD-friendly focus
+- Use Lexend and Atkinson for ADHD/dyslexia-friendly type
+- Merge pull request #1 from AbrtoSW/cursor/fsrs-cap-today-bulk-ui-4c09
+- Render Big-O with math-friendly type and superscripts
+- Explain when Compare differences matter vs when they don’t
+- Use one rating Select for both Rate and Change
+- Add Compare tab, full-width Approach, and fair tutor match scores
+- Open approach menu under the trigger and hide current pick
+- Focus explore on active topic and slide approach details open
+- Animate approach panel, stagger bulk Easy, multi-source interview picks
+- Cap FSRS intervals, surface explore on Today, and polish examples UI
+- Point release links at AbrtoSW/Recall
+- Add GitHub Releases workflow and historical CHANGELOG
+
 ## [0.13.0] - 2026-12-15
 
 ### Changed
@@ -101,3 +126,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.3.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.3.0
 [0.2.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.2.0
 [0.1.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.1.0
+[0.14.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.0
