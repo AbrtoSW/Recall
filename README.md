@@ -13,7 +13,7 @@ References are read-only and separate from your own saved versions. New drafts d
 
 ## Tutor
 
-On a problem page, open the **Tutor** tab next to My solution. **Ask tutor** sends your current code and notes to xAI Grok (`grok-4-1-fast-non-reasoning`) through the AI SDK. The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
+On a problem page, open **Tutor** beside My solution — it slides in next to the paste editor so you can keep your code visible. **Ask tutor** sends your current code and notes to xAI Grok (`grok-4-1-fast-non-reasoning`) through the AI SDK. The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
 
 Set `XAI_API_KEY` for live reviews: in `.env.local` for local demo (gitignored), and in Vercel **Production** environment variables for the deployed app. Without the key, Ask tutor still works with an offline comparative review against the same bundled references. Set `AI_TUTOR_MOCK=1` to force that offline path.
 

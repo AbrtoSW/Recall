@@ -22,7 +22,7 @@ const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppRefe
 
 type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample };
 type Draft = NonNullable<Update["solution"]>;
-type View = "example" | "mine" | "tutor";
+type View = "example" | "mine";
 const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
 const grades = [
   { grade: 1, label: "Again", hint: "Forgot or needed help" },
@@ -159,6 +159,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const hasSolutions = problem.solutions.length > 0;
   const [revealed, setRevealed] = useState(!review && hasSolutions);
   const [view, setView] = useState<View>("mine");
+  const [tutorOpen, setTutorOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(problem.bestId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
@@ -283,77 +284,109 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
         <div className={styles.layout}>
           <div className={styles.main}>
             <section className={styles.panel} ref={solutionPanel} tabIndex={-1} aria-label="Solution">
-              <div className={styles.switcher} role="group" aria-label="Solution view">
-                {example && (
-                  <Button variant="ghost" aria-pressed={view === "example"} onClick={() => setView("example")}>
-                    <CodeXml /> C++23 examples
+              <div className={styles.toolbar}>
+                <div className={styles.switcher} role="group" aria-label="Solution view">
+                  {example && (
+                    <Button variant="ghost" aria-pressed={view === "example"} onClick={() => setView("example")}>
+                      <CodeXml /> C++23 examples
+                    </Button>
+                  )}
+                  <Button variant="ghost" aria-pressed={view === "mine"}
+                    onClick={() => {
+                      if (!solution && !draft) openInput();
+                      else setView("mine");
+                    }}>
+                    <FileCode2 /> {draft ? "My draft" : solution ? "My solution" : "Add solution"}
                   </Button>
-                )}
-                <Button variant="ghost" aria-pressed={view === "mine"}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={styles.tutorToggle}
+                  aria-expanded={tutorOpen}
+                  aria-controls="tutor-panel"
                   onClick={() => {
-                    if (!solution && !draft) openInput();
-                    else setView("mine");
-                  }}>
-                  <FileCode2 /> {draft ? "My draft" : solution ? "My solution" : "Add solution"}
-                </Button>
-                <Button variant="ghost" aria-pressed={view === "tutor"} onClick={() => setView("tutor")}>
-                  <GraduationCap /> Tutor
+                    const next = !tutorOpen;
+                    setTutorOpen(next);
+                    if (next) {
+                      setView("mine");
+                      if (!solution && !draft) {
+                        setEditing(false);
+                        setDraft(emptyDraft);
+                      }
+                    }
+                  }}
+                >
+                  <GraduationCap /> {tutorOpen ? "Close tutor" : "Tutor"}
                 </Button>
               </div>
 
-              {view === "example" && example ? (
-                <CppReference example={example} title={title} />
-              ) : view === "tutor" ? (
-                <TutorPanel slug={slug} disabled={busy} payload={tutorPayload} />
-              ) : (
-                <>
-                  <div className={styles.row}>
-                    <h2><FileCode2 /> {draft ? (editing ? "Edit solution" : "New solution") : "Solution"}</h2>
-                    {!draft && (
-                      <div className={styles.actions}>
-                        {solution && (
-                          <Button variant="ghost" disabled={busy} onClick={() => {
-                            setEditing(true);
-                            setDraft({ code: solution.code, language: solution.language, notes: solution.notes });
-                          }}><Pencil /> Edit</Button>
-                        )}
-                        <Button variant="outline" disabled={busy} onClick={openInput}>
-                          <Plus /> {solution ? "New" : "Add solution"}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  {draft ? (
+              <div className={`${styles.solutionSplit}${tutorOpen ? ` ${styles.tutorOpen}` : ""}`}>
+                <div className={styles.solutionPane}>
+                  {view === "example" && example ? (
+                    <CppReference example={example} title={title} />
+                  ) : (
                     <>
-                      <Editor draft={draft} change={setDraft} disabled={busy} />
                       <div className={styles.row}>
-                        <p>Saving a version won’t change your schedule.</p>
-                        <div className={styles.actions}>
-                          <Button variant="ghost" disabled={busy} onClick={() => {
-                            setDraft(null);
-                          }}>Cancel</Button>
-                          <Button disabled={busy || !saveDraft} onClick={() => save({ solution: saveDraft })}>
-                            {pending === "save" ? "Saving…" : "Save version"}
-                          </Button>
-                        </div>
+                        <h2><FileCode2 /> {draft ? (editing ? "Edit solution" : "New solution") : "Solution"}</h2>
+                        {!draft && (
+                          <div className={styles.actions}>
+                            {solution && (
+                              <Button variant="ghost" disabled={busy} onClick={() => {
+                                setEditing(true);
+                                setDraft({ code: solution.code, language: solution.language, notes: solution.notes });
+                              }}><Pencil /> Edit</Button>
+                            )}
+                            <Button variant="outline" disabled={busy} onClick={openInput}>
+                              <Plus /> {solution ? "New" : "Add solution"}
+                            </Button>
+                          </div>
+                        )}
                       </div>
+                      {draft ? (
+                        <>
+                          <Editor draft={draft} change={setDraft} disabled={busy} />
+                          <div className={styles.row}>
+                            <p>Saving a version won’t change your schedule.</p>
+                            <div className={styles.actions}>
+                              <Button variant="ghost" disabled={busy} onClick={() => {
+                                setDraft(null);
+                              }}>Cancel</Button>
+                              <Button disabled={busy || !saveDraft} onClick={() => save({ solution: saveDraft })}>
+                                {pending === "save" ? "Saving…" : "Save version"}
+                              </Button>
+                            </div>
+                          </div>
+                        </>
+                      ) : solution ? (
+                        <>
+                          <div className={`${styles.row} ${styles.detail}`}>
+                            <span>Version {solutions.length - solutions.indexOf(solution)} {solution.language && `· ${solution.language}`}</span>
+                            <Button variant="ghost" size="sm" disabled={busy} aria-pressed={pinned}
+                              className={pinned ? styles.best : undefined}
+                              onClick={() => save({ bestId: pinned ? null : solution.id })}>
+                              <Pin /> {pending === "pin" ? "Saving…" : pinned ? "Unpin best" : "Pin as best"}
+                            </Button>
+                          </div>
+                          {solution.code && <pre tabIndex={0}><code>{solution.code}</code></pre>}
+                          {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
+                        </>
+                      ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
                     </>
-                  ) : solution ? (
-                    <>
-                      <div className={`${styles.row} ${styles.detail}`}>
-                        <span>Version {solutions.length - solutions.indexOf(solution)} {solution.language && `· ${solution.language}`}</span>
-                        <Button variant="ghost" size="sm" disabled={busy} aria-pressed={pinned}
-                          className={pinned ? styles.best : undefined}
-                          onClick={() => save({ bestId: pinned ? null : solution.id })}>
-                          <Pin /> {pending === "pin" ? "Saving…" : pinned ? "Unpin best" : "Pin as best"}
-                        </Button>
-                      </div>
-                      {solution.code && <pre tabIndex={0}><code>{solution.code}</code></pre>}
-                      {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
-                    </>
-                  ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
-                </>
-              )}
+                  )}
+                </div>
+                <aside
+                  id="tutor-panel"
+                  className={styles.tutorPane}
+                  aria-label="Tutor"
+                  aria-hidden={!tutorOpen}
+                  inert={!tutorOpen || undefined}
+                >
+                  {tutorOpen && (
+                    <TutorPanel slug={slug} disabled={busy} payload={tutorPayload} />
+                  )}
+                </aside>
+              </div>
               {!error?.rating && alert}
             </section>
 
