@@ -32,4 +32,9 @@ test("writes require bounded JSON, a single valid action, and same-site protecti
   assert.equal(await request({ ...rating, bestId: null }), 400);
   assert.equal(await request({ ...rating, grade: 5 }), 400);
   assert.equal(await request({ ...rating, code: "a".repeat(524288) }), 413);
+  const del = { revision: 1, deleteAttemptRevision: 1 };
+  assert.deepEqual(await request(del), { problem: catalog[0], update: del });
+  assert.equal(await request({ revision: 0, deleteAttemptRevision: 1 }), 400);
+  assert.equal(await request({ ...del, grade: 3 }), 400);
+  assert.equal(await request({ ...del, bestId: null }), 400);
 });

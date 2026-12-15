@@ -10,7 +10,7 @@ import {
   ConflictError, dedupeSameDayAttempts, exportData, markKnown, readDashboard, readDetail, save,
 } from "../src/db/tracker";
 import { catalog, exploreQueue } from "../src/lib/catalog";
-import { dayKey, MAX_INTERVAL_DAYS, schedule } from "../src/lib/scheduler";
+import { dayKey, MAX_INTERVAL_DAYS, rebuildCard, schedule } from "../src/lib/scheduler";
 
 test("FSRS uses New York calendar days across DST and clamps fractional intervals", async () => {
   for (const [lastSecond, today, tomorrow] of [
@@ -193,6 +193,84 @@ test("same-day re-rate updates one attempt and rebuilds due from pre-today card"
   const secondDay = await read(later);
   assert.equal(secondDay.attempts, 2);
   assert.equal(secondDay.history[0].grade, 3);
+});
+
+test("deleting an attempt rebuilds FSRS from remaining history", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const day1 = now;
+  const day2 = new Date("2026-11-04T05:00:00Z");
+  const day3 = new Date("2026-11-06T05:00:00Z");
+  const read = (when = day3) => db.transaction((tx) => readDetail(tx, problem, when));
+
+  await db.transaction((tx) => save(tx, problem, { revision: 0, grade: 2, solution }, day1));
+  await db.transaction((tx) => save(tx, problem, { revision: 1, grade: 3 }, day2));
+  await db.transaction((tx) => save(tx, problem, { revision: 2, grade: 4 }, day3));
+  const full = await read();
+  assert.equal(full.attempts, 3);
+  assert.equal(full.history.length, 3);
+  const [newest, middle, oldest] = full.history;
+  assert.equal(newest.grade, 4);
+  assert.equal(middle.grade, 3);
+  assert.equal(oldest.grade, 2);
+
+  // Delete the middle attempt → due matches replaying oldest + newest only.
+  await db.transaction((tx) => save(tx, problem, {
+    revision: full.revision, deleteAttemptRevision: middle.revision,
+  }, day3));
+  const withoutMiddle = await read();
+  assert.equal(withoutMiddle.attempts, 2);
+  assert.deepEqual(withoutMiddle.history.map((item) => item.grade), [4, 2]);
+  const expected = await rebuildCard([
+    { grade: 2, day: dayKey(day1) },
+    { grade: 4, day: dayKey(day3) },
+  ]);
+  assert.ok(expected);
+  assert.equal(withoutMiddle.due, dayKey(new Date(expected.dueAt)));
+
+  // Stale problem revision conflicts and leaves history untouched.
+  const beforeConflict = await read();
+  await assert.rejects(db.transaction((tx) => save(tx, problem, {
+    revision: withoutMiddle.revision - 1, deleteAttemptRevision: newest.revision,
+  }, day3)), ConflictError);
+  assert.deepEqual(await read(), beforeConflict);
+
+  // Missing attempt revision also conflicts.
+  await assert.rejects(db.transaction((tx) => save(tx, problem, {
+    revision: withoutMiddle.revision, deleteAttemptRevision: 999,
+  }, day3)), ConflictError);
+
+  // Delete today's attempt → schedule falls back to the prior day only.
+  const afterToday = await read();
+  const todayAttempt = afterToday.history[0];
+  assert.equal(dayKey(new Date(todayAttempt.createdAt)), dayKey(day3));
+  await db.transaction((tx) => save(tx, problem, {
+    revision: afterToday.revision, deleteAttemptRevision: todayAttempt.revision,
+  }, day3));
+  const priorOnly = await read();
+  assert.equal(priorOnly.attempts, 1);
+  assert.equal(priorOnly.history[0].grade, 2);
+  const priorCard = await rebuildCard([{ grade: 2, day: dayKey(day1) }]);
+  assert.ok(priorCard);
+  assert.equal(priorOnly.due, dayKey(new Date(priorCard.dueAt)));
+  // Previews match a fresh schedule from the remaining card (no same-day attempt).
+  assert.deepEqual(priorOnly.previews, (await schedule(priorCard, dayKey(day3))).previews());
+
+  // Delete the last attempt → clear card/due and mark unsolved.
+  await db.transaction((tx) => save(tx, problem, {
+    revision: priorOnly.revision, deleteAttemptRevision: priorOnly.history[0].revision,
+  }, day3));
+  const empty = await read();
+  assert.equal(empty.attempts, 0);
+  assert.deepEqual(empty.history, []);
+  assert.equal(empty.due, null);
+  assert.equal(empty.solved, false);
+  assert.ok(empty.versions >= 1); // linked solution remains as a saved version
+  const backup = await db.transaction(exportData);
+  assert.equal(backup.attempts.length, 0);
+  assert.equal(backup.problems[0].card, null);
+  assert.equal(backup.problems[0].due, null);
 });
 
 test("ratings can reference a prior version only on the same problem", async (t) => {

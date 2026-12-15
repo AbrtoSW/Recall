@@ -18,7 +18,7 @@ export type Solution = {
   id: string; createdAt: string; code: string; language: string; notes: string;
 };
 export type Detail = Summary & {
-  history: { createdAt: string; grade: Grade; solutionId: string | null }[];
+  history: { revision: number; createdAt: string; grade: Grade; solutionId: string | null }[];
   solutions: Solution[]; // newest first
   previews: Record<Grade, string>; // YYYY-MM-DD
   revision: number;
@@ -29,4 +29,6 @@ export type Update = {
   solution?: Pick<Solution, "code" | "language" | "notes">;
   grade?: Grade;
   bestId?: string | null;
+  /** Attempt PK revision to remove; FSRS card/due are rebuilt from what remains. */
+  deleteAttemptRevision?: number;
 };
