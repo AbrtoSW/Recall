@@ -182,8 +182,14 @@ export function CppReference({
                 }}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent align="start" className={styles.approachMenu}>
-              {rows.map(row => (
+            <SelectContent
+              align="start"
+              side="bottom"
+              sideOffset={6}
+              alignItemWithTrigger={false}
+              className={styles.approachMenu}
+            >
+              {rows.filter(row => row.key !== selected.key).map(row => (
                 <SelectItem key={row.key} value={row.key} className={styles.approachItem}>
                   <span className={styles.approachOption}>
                     <span className={styles.approachOptionHead}>
