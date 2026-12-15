@@ -151,11 +151,17 @@
   min-width: 0;
 }
 .toolbarSelect {
-  width: auto !important;
-  max-width: min(420px, 56vw);
+  /* Fixed slot so Rate ↔ Rated label never shifts the solution tabs. */
+  width: 13.5rem !important;
+  min-width: 13.5rem !important;
+  max-width: 13.5rem;
   min-height: 32px;
-  height: auto !important;
-  white-space: normal !important;
+  height: 32px !important;
+  white-space: nowrap !important;
+}
+.rateValue {
+  min-width: 0;
+  overflow: hidden;
 }
 .rateMenu {
   min-width: min(100vw - 32px, 280px) !important;
@@ -173,8 +179,16 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   font-weight: 600;
   color: #046b48;
+}
+.rateTriggerText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ratedNext { color: var(--muted); font-weight: 500; }
 .switcher {

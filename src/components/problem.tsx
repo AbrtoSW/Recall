@@ -382,13 +382,15 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                           aria-label={shownGrade ? "Change rating" : "Rate attempt"}
                           disabled={busy || !!(changed && !saveDraft)}
                         >
-                          <SelectValue placeholder="Rate">
+                          <SelectValue placeholder="Rate" className={styles.rateValue}>
                             {() => (
                               shownGrade ? (
                                 <span className={styles.rateTrigger}>
-                                  <CheckCircle2 size={14} />
-                                  Rated {grades[shownGrade - 1].label}
-                                  {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
+                                  <CheckCircle2 size={14} aria-hidden />
+                                  <span className={styles.rateTriggerText}>
+                                    Rated {grades[shownGrade - 1].label}
+                                    {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
+                                  </span>
                                 </span>
                               ) : "Rate"
                             )}
