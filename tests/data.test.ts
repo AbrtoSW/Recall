@@ -6,7 +6,9 @@ import test from "node:test";
 import { embedded } from "../src/db/connection";
 import { seedDemo } from "../src/db/demo";
 import { migrate } from "../src/db/schema";
-import { ConflictError, exportData, readDashboard, readDetail, save } from "../src/db/tracker";
+import {
+  ConflictError, dedupeSameDayAttempts, exportData, readDashboard, readDetail, save,
+} from "../src/db/tracker";
 import { catalog } from "../src/lib/catalog";
 import { dayKey, schedule } from "../src/lib/scheduler";
 
@@ -95,6 +97,30 @@ test("first and later duplicate ratings conflict; invalid pin rolls the entire r
   assert.equal(backup.solutions.length, 2);
   assert.ok(backup.attempts[1].revlog);
   assert.ok(backup.problems[0].card);
+});
+
+test("dedupeSameDayAttempts removes legacy same-day duplicates and keeps latest grade", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  await db.transaction((tx) => save(tx, problem, { revision: 0, grade: 2, solution }, now));
+  // Simulate pre-fix duplicates: insert a second same-day attempt by hand.
+  await db.transaction(async (tx) => {
+    await tx.query("UPDATE tracker_problems SET revision = revision + 1 WHERE slug = $1", [problem.slug]);
+    await tx.query(
+      `INSERT INTO tracker_attempts (slug, revision, created_at, grade, solution_id, revlog)
+       VALUES ($1, 2, $2, 4, NULL, '{}'::jsonb)`,
+      [problem.slug, now],
+    );
+  });
+  const before = await db.transaction((tx) => readDetail(tx, problem, now));
+  assert.equal(before.attempts, 2);
+  const cleaned = await db.transaction((tx) => dedupeSameDayAttempts(tx, problem.slug));
+  assert.deepEqual(cleaned, [problem.slug]);
+  const after = await db.transaction((tx) => readDetail(tx, problem, now));
+  assert.equal(after.attempts, 1);
+  assert.equal(after.history.length, 1);
+  assert.equal(after.history[0].grade, 4);
 });
 
 test("same-day re-rate updates one attempt and rebuilds due from pre-today card", async (t) => {

@@ -30,6 +30,59 @@ function summary(row: SummaryRow): Summary {
   return { ...row, lastAttempt: row.lastAttempt?.toISOString() ?? null };
 }
 
+/** Keep one attempt per New York calendar day (latest revision). Rebuild FSRS after deletes. */
+export async function dedupeSameDayAttempts(tx: Client, slug?: string) {
+  const affected = slug
+    ? await tx.query<{ slug: string }>(
+        `WITH d AS (
+           DELETE FROM tracker_attempts AS a
+           USING tracker_attempts AS b
+           WHERE a.slug = $1 AND b.slug = $1
+             AND (a.created_at AT TIME ZONE 'America/New_York')::date
+               = (b.created_at AT TIME ZONE 'America/New_York')::date
+             AND a.revision < b.revision
+           RETURNING a.slug
+         )
+         SELECT DISTINCT slug FROM d`, [slug],
+      )
+    : await tx.query<{ slug: string }>(
+        `WITH d AS (
+           DELETE FROM tracker_attempts AS a
+           USING tracker_attempts AS b
+           WHERE a.slug = b.slug
+             AND (a.created_at AT TIME ZONE 'America/New_York')::date
+               = (b.created_at AT TIME ZONE 'America/New_York')::date
+             AND a.revision < b.revision
+           RETURNING a.slug
+         )
+         SELECT DISTINCT slug FROM d`,
+      );
+  for (const { slug: target } of affected.rows) {
+    await rebuildProblemCard(tx, target);
+  }
+  return affected.rows.map((row) => row.slug);
+}
+
+async function rebuildProblemCard(tx: Client, slug: string) {
+  const attempts = await tx.query<{ createdAt: Date; grade: Grade }>(
+    `SELECT created_at AS "createdAt", grade FROM tracker_attempts
+     WHERE slug = $1 ORDER BY revision ASC`, [slug],
+  );
+  if (!attempts.rows.length) {
+    await tx.query("UPDATE tracker_problems SET card = NULL, due = NULL WHERE slug = $1", [slug]);
+    return;
+  }
+  const card = await rebuildCard(
+    attempts.rows.map((item) => ({ grade: item.grade, day: dayKey(item.createdAt) })),
+  );
+  if (!card) {
+    await tx.query("UPDATE tracker_problems SET card = NULL, due = NULL WHERE slug = $1", [slug]);
+    return;
+  }
+  await tx.query("UPDATE tracker_problems SET card = $2, due = $3 WHERE slug = $1",
+    [slug, JSON.stringify(card), dayKey(new Date(card.dueAt))]);
+}
+
 export async function readDashboard(tx: Client, now = new Date()): Promise<Dashboard> {
   const problems = await tx.query<SummaryRow>(
     `SELECT ${summaryFields} ${summaryTables} ORDER BY p.due, a.last_attempt, p.slug`,

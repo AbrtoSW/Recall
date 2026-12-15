@@ -1,7 +1,7 @@
 import type { Dashboard, Detail, Problem, Update } from "../lib/types";
 import { embedded, postgres, type Database } from "./connection";
 import { migrate } from "./schema";
-import { exportData, readDashboard, readDetail, save } from "./tracker";
+import { dedupeSameDayAttempts, exportData, readDashboard, readDetail, save } from "./tracker";
 
 export { ConflictError } from "./tracker";
 
@@ -32,11 +32,17 @@ function database() {
 }
 
 export async function dashboard(): Promise<Dashboard> {
-  return (await database()).transaction(readDashboard, true);
+  return (await database()).transaction(async (tx) => {
+    await dedupeSameDayAttempts(tx);
+    return readDashboard(tx);
+  });
 }
 
 export async function detail(problem: Problem): Promise<Detail> {
-  return (await database()).transaction((tx) => readDetail(tx, problem), true);
+  return (await database()).transaction(async (tx) => {
+    await dedupeSameDayAttempts(tx, problem.slug);
+    return readDetail(tx, problem);
+  });
 }
 
 export async function update(problem: Problem, change: Update): Promise<void> {
