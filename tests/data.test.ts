@@ -285,3 +285,19 @@ test("markKnown rates unsolved problems Easy and skips already solved", async (t
   assert.equal(detail.history[0].grade, 4);
   assert.ok(detail.due && detail.due > dayKey(now));
 });
+
+test("markKnown staggers Easy dues across multiple calendar days", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const batch = catalog.slice(10, 24);
+  const result = await db.transaction((tx) => markKnown(tx, batch, now));
+  assert.equal(result.marked.length, batch.length);
+  const dues = new Set<string>();
+  for (const problem of batch) {
+    const detail = await db.transaction((tx) => readDetail(tx, problem, now));
+    assert.ok(detail.due);
+    dues.add(detail.due!);
+  }
+  assert.ok(dues.size > 1, `expected staggered dues, got ${[...dues].join(",")}`);
+});

@@ -138,7 +138,7 @@ export function Library({ problems, roadmap = false }: { problems: Summary[]; ro
       </div>
       {picking && roadmap && (
         <p className="known-hint">
-          Marks each pick as Easy so FSRS schedules a far-out review (capped at 180 days). Already-solved items stay unchanged.
+          Marks each pick as Easy. Reviews are staggered across ~two weeks (not one cliff day) and capped at 180 days. Already-solved items stay unchanged.
         </p>
       )}
       {error && <p className="known-error" role="alert">{error}</p>}

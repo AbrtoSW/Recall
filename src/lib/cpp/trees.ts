@@ -1,6 +1,8 @@
 const trees = {
   "reverse-linked-list": {
     name: "Iterative reversal",
+    pattern: "Linked List",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Save the next node before reversing each link. The previous pointer always heads the reversed prefix.",
     time: "O(n)",
     space: "O(1)",
@@ -45,6 +47,8 @@ public:
   },
   "merge-two-sorted-lists": {
     name: "Two-pointer merge",
+    pattern: "Linked List",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Append the smaller front node to a dummy-headed list until one input runs out. The other list is already sorted, so attach it in one step.",
     time: "O(m + n)",
     space: "O(1)",
@@ -113,6 +117,8 @@ public:
   },
   "reorder-list": {
     name: "Split, reverse and weave",
+    pattern: "Linked List",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Split at the midpoint, keeping the middle node in the first half for odd lengths. Reverse the second half and weave its nodes between those of the first.",
     time: "O(n)",
     space: "O(1)",
@@ -212,6 +218,8 @@ private:
   },
   "remove-nth-node-from-end-of-list": {
     name: "Fixed-gap pointers",
+    pattern: "Two Pointers",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Keep two pointers n nodes apart starting from a dummy head. When the leader reaches the tail of the length-L list, the follower is immediately before the node to remove.",
     time: "O(L)",
     space: "O(1)",
@@ -271,6 +279,8 @@ public:
   },
   "copy-list-with-random-pointer": {
     name: "Original-to-copy hash map",
+    pattern: "Linked List",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Create every copy before wiring any links, mapping each original address to its copy. Both forward and backward random links then resolve with one lookup.",
     time: "O(n) average",
     space: "O(n)",
@@ -320,6 +330,8 @@ public:
   },
   "add-two-numbers": {
     name: "Iterative digit addition",
+    pattern: "Linked List",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "The digits arrive least significant first, so add corresponding digits and carry the tens forward. Continue after both lists end if a final carry remains; space excludes the result.",
     time: "O(max(m, n))",
     space: "O(1)",
@@ -390,6 +402,8 @@ public:
   },
   "linked-list-cycle": {
     name: "Floyd's cycle detection",
+    pattern: "Two Pointers",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Move one pointer twice as fast as the other. Inside a cycle it gains one position per step and must catch the slower pointer; otherwise it reaches the end.",
     time: "O(n)",
     space: "O(1)",
@@ -437,6 +451,8 @@ public:
   },
   "find-the-duplicate-number": {
     name: "Floyd's cycle entrance",
+    pattern: "Two Pointers",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Treat each value as the next index; the cycle reached from index zero starts at the duplicate because two distinct indices lead there. After Floyd's pointers meet, restart one at zero and advance both one step at a time to find the entrance.",
     time: "O(n)",
     space: "O(1)",
@@ -487,6 +503,8 @@ public:
   },
   "lru-cache": {
     name: "Hash map and recency list",
+    pattern: "Design",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Map keys to iterators in a list ordered by recency, moving hits to the front without invalidating iterators. Evict from the back when capacity c is exceeded; each operation takes constant time on average.",
     time: "O(1) average",
     space: "O(c)",
@@ -596,6 +614,8 @@ private:
   },
   "merge-k-sorted-lists": {
     name: "Min-heap merge",
+    pattern: "Heap",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Keep the first unmerged node of each nonempty list in a min-heap. Pop the smallest and push its successor, processing n total nodes with at most k candidates at once.",
     time: "O(k + n log(k + 1))",
     space: "O(k)",
@@ -691,6 +711,8 @@ private:
   },
   "reverse-nodes-in-k-group": {
     name: "In-place group reversal",
+    pattern: "Linked List",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Locate the kth node before changing links so a short final group stays intact. Reverse each full group toward its successor, then use the old first node as the new tail.",
     time: "O(n)",
     space: "O(1)",
@@ -761,6 +783,8 @@ public:
   },
   "invert-binary-tree": {
     name: "Recursive DFS",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Swap each node's children and recursively mirror both subtrees. The recursion stack follows one path of height h at a time.",
     time: "O(n)",
     space: "O(h)",
@@ -796,6 +820,8 @@ public:
   },
   "maximum-depth-of-binary-tree": {
     name: "Recursive height calculation",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "An empty tree has depth zero; every other tree adds one to its deeper child's depth. At most h nodes on a root-to-leaf path are active on the stack.",
     time: "O(n)",
     space: "O(h)",
@@ -836,6 +862,8 @@ public:
   },
   "diameter-of-binary-tree": {
     name: "Single-pass postorder DFS",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Return each subtree's height in nodes, but score the path through its root in edges by adding the two child heights. Track the largest score anywhere in the tree of height h.",
     time: "O(n)",
     space: "O(h)",
@@ -885,6 +913,8 @@ private:
   },
   "balanced-binary-tree": {
     name: "Postorder DFS with a sentinel",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Compute heights bottom-up, returning -1 as soon as a subtree is unbalanced. This detects imbalance without recomputing heights and uses a stack bounded by tree height h.",
     time: "O(n)",
     space: "O(h)",
@@ -940,6 +970,8 @@ private:
   },
   "same-tree": {
     name: "Paired recursive DFS",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Visit corresponding nodes together and stop when their values or null positions differ. Only the shared portion is traversed, bounded by the smaller tree's size n and height h.",
     time: "O(n)",
     space: "O(h)",
@@ -977,6 +1009,8 @@ public:
   },
   "subtree-of-another-tree": {
     name: "DFS with exact subtree matching",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Try each of the n nodes as a root and compare its values and shape with the m-node target, stopping at the first mismatch. The call stack follows a path of height at most h.",
     time: "O(n · m)",
     space: "O(h)",
@@ -1032,6 +1066,8 @@ private:
   },
   "lowest-common-ancestor-of-a-binary-search-tree": {
     name: "Iterative BST descent",
+    pattern: "Iteration",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Descend only when both targets lie strictly on the same side. The first split or target encountered is their lowest common ancestor, at most h levels down.",
     time: "O(h)",
     space: "O(1)",
@@ -1073,6 +1109,8 @@ public:
   },
   "binary-tree-level-order-traversal": {
     name: "Level-by-level BFS",
+    pattern: "Tree BFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Freeze the queue size before each level so children added during that pass wait until the next. The queue needs space proportional to the maximum level width w, excluding the output.",
     time: "O(n)",
     space: "O(w)",
@@ -1143,6 +1181,8 @@ public:
   },
   "binary-tree-right-side-view": {
     name: "Right-first DFS",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Visit right children before left children so the first node reached at each depth is the visible one. The result length identifies the next unseen depth, up to tree height h.",
     time: "O(n)",
     space: "O(h)",
@@ -1206,6 +1246,8 @@ public:
   },
   "count-good-nodes-in-binary-tree": {
     name: "DFS with a path maximum",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Carry the largest ancestor value along each root-to-node path and count the current node if it ties or exceeds that maximum. Each recursive branch keeps its own maximum on a stack of height h.",
     time: "O(n)",
     space: "O(h)",
@@ -1254,6 +1296,8 @@ private:
   },
   "validate-binary-search-tree": {
     name: "DFS with strict bounds",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Carry strict lower and upper bounds from all ancestors, tightening one bound per descent. Wider integer bounds admit both extreme int values, and the recursion depth is the tree height h.",
     time: "O(n)",
     space: "O(h)",
@@ -1295,6 +1339,8 @@ private:
   },
   "kth-smallest-element-in-a-bst": {
     name: "Early-stop inorder traversal",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "An inorder traversal visits BST values in ascending order, so stop at the kth pop. The stack holds at most h pending ancestors in a tree of height h.",
     time: "O(h + k)",
     space: "O(h)",
@@ -1346,6 +1392,8 @@ private:
   },
   "construct-binary-tree-from-preorder-and-inorder-traversal": {
     name: "Recursive splits with an index map",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Take each subtree's root from the next preorder entry and split its inorder range at that value. A map of unique values to inorder positions gives constant-time splits on average.",
     time: "O(n) average",
     space: "O(n)",
@@ -1412,6 +1460,8 @@ private:
   },
   "binary-tree-maximum-path-sum": {
     name: "Postorder path gains",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "A path through a node can take both positive child gains, but a path extending to its parent can take only one. Initialize the best sum to the smallest integer for all-negative trees; h is the tree height.",
     time: "O(n)",
     space: "O(h)",
@@ -1463,6 +1513,8 @@ private:
   },
   "serialize-and-deserialize-binary-tree": {
     name: "Preorder with null markers",
+    pattern: "Tree DFS",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Write nodes in preorder with a marker for every missing child so different shapes never share an encoding. Read the same stream recursively, consuming one complete subtree per call.",
     time: "O(n)",
     space: "O(n)",
@@ -1548,6 +1600,8 @@ private:
   },
   "implement-trie-prefix-tree": {
     name: "Fixed-alphabet trie",
+    pattern: "Trie",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Follow one edge per character, marking complete words to distinguish them from prefixes. Each operation visits at most L characters, and storage grows with the number P of distinct prefixes.",
     time: "O(L)",
     space: "O(P)",
@@ -1652,6 +1706,8 @@ private:
   },
   "design-add-and-search-words-data-structure": {
     name: "Trie with wildcard DFS",
+    pattern: "Trie",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Follow literal letters directly and try each existing child at a dot, stopping on the first match. Insertion is linear in length L; search can branch at d dots, with space for P stored prefixes and the recursion stack.",
     time: "O(L · 26^d)",
     space: "O(P + L)",
@@ -1753,6 +1809,8 @@ private:
   },
   "word-search-ii": {
     name: "Trie-guided backtracking",
+    pattern: "Trie",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Build a trie from S dictionary characters, then backtrack from each of B cells only along valid prefixes up to maximum word length L. Temporarily mark visited cells and clear matched word indices to prevent duplicate results.",
     time: "O(S + B · 3^L)",
     space: "O(S + L)",

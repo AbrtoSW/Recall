@@ -1,12 +1,12 @@
 "use client";
 
-import { memo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Sparkles } from "lucide-react";
 import Prism from "prismjs";
 import "prismjs/components/prism-c";
 import "prismjs/components/prism-cpp";
 import {
-  approachOptionLabel, approachTriggerLabel, buildApproachOptions, interviewWhy, type CppExample,
+  approachOptionLabel, approachTriggerLabel, buildApproachOptions, interviewWhy, type ApproachOption, type CppExample,
 } from "@/lib/cpp";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,6 +70,51 @@ function Complexity({ time, space }: { time: string; space: string }) {
   );
 }
 
+function ApproachDetail({
+  selected,
+  sources,
+}: {
+  selected: ApproachOption;
+  sources?: string[];
+}) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    setVisible(false);
+    const id = requestAnimationFrame(() => {
+      requestAnimationFrame(() => setVisible(true));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [selected.key]);
+
+  const summary = selected.summary?.trim()
+    || (selected.pattern
+      ? `${selected.pattern} approach — compare the code on the right with the interview pick.`
+      : "Compare this approach with the interview pick on the right.");
+
+  return (
+    <div
+      key={selected.key}
+      className={`${styles.approachDetail}${visible ? ` ${styles.approachDetailOpen}` : ""}`}
+      aria-live="polite"
+    >
+      <div className={styles.howItWorks}>
+        <h3>How it works</h3>
+        <p>{summary}</p>
+      </div>
+      <Complexity time={selected.time} space={selected.space} />
+      <p className={styles.approachMeta} aria-label={approachOptionLabel(selected)}>
+        {selected.pattern && <span className={styles.pattern}>{selected.pattern}</span>}
+        {selected.best && <span className={styles.bestPattern}><Sparkles size={12} /> Best</span>}
+      </p>
+      {selected.key === "interview" && sources && sources.length > 0 && (
+        <p className={styles.sourceTags}>
+          Sources: {sources.map(tag => tag.replace(/-/g, " ")).join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function CppReference({
   example,
   topic,
@@ -87,6 +132,14 @@ export function CppReference({
   const best = rows.find(row => row.best) ?? rows[rows.length - 1];
   const why = interviewWhy(example);
   const siteUrl = example.neetcode.url ?? `https://neetcode.io/solutions/${example.neetcode.file.slice(5, -4)}`;
+  const [codeVisible, setCodeVisible] = useState(true);
+  useEffect(() => {
+    setCodeVisible(false);
+    const id = requestAnimationFrame(() => {
+      requestAnimationFrame(() => setCodeVisible(true));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [selected.key]);
 
   return (
     <div className={styles.exampleWorkspace}>
@@ -139,21 +192,18 @@ export function CppReference({
           </Select>
         </div>
 
-        <div className={styles.whyPick} role="note">
-          <h3>{why.headline}</h3>
-          <ul>
-            {why.reasons.map(reason => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-        </div>
+        <ApproachDetail selected={selected} sources={example.sources} />
 
-        <Complexity time={selected.time} space={selected.space} />
-
-        <p className={styles.approachMeta} aria-label={approachOptionLabel(selected)}>
-          {selected.pattern && <span className={styles.pattern}>{selected.pattern}</span>}
-          {selected.best && <span className={styles.bestPattern}><Sparkles size={12} /> Best</span>}
-        </p>
+        {approachKey === "interview" && (
+          <div className={styles.whyPick} role="note">
+            <h3>{why.headline}</h3>
+            <ul>
+              {why.reasons.map(reason => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {(topic || best?.pattern) && (
           <p className={styles.bestLine} role="status">
@@ -165,8 +215,8 @@ export function CppReference({
             )}
             {best?.pattern && (
               <>
-                <strong>Best:</strong> {best.pattern}
-                {example.pattern === best.pattern && <span> · matches interview</span>}
+                <strong>NeetCode Best:</strong> {best.pattern}
+                {example.pattern === best.pattern && <span> · same family as interview</span>}
               </>
             )}
           </p>
@@ -183,7 +233,7 @@ export function CppReference({
         </div>
       </aside>
 
-      <div className={styles.exampleCodePane}>
+      <div className={`${styles.exampleCodePane}${codeVisible ? ` ${styles.codePaneOpen}` : ""}`}>
         <CodeBlock
           key={selected.key}
           code={selected.code}

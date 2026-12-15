@@ -1,6 +1,8 @@
 const greedy = {
   "maximum-subarray": {
     name: "Kadane’s algorithm",
+    pattern: "Dynamic Programming",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "At each number, either extend the best subarray ending just before it or start fresh. Track the largest ending sum seen, starting with the first number so all-negative inputs work.",
     time: "O(n)",
     space: "O(1)",
@@ -40,6 +42,8 @@ public:
   },
   "jump-game": {
     name: "Greedy forward reach",
+    pattern: "Greedy",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Keep the farthest index reachable from the prefix scanned so far. If the next index lies beyond that boundary, no earlier jump can cross the gap.",
     time: "O(n)",
     space: "O(1)",
@@ -84,6 +88,8 @@ public:
   },
   "jump-game-ii": {
     name: "Greedy range expansion",
+    pattern: "Greedy",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Scan all positions reachable with the current jump count to find the farthest next landing. Only count another jump when the current range ends, stopping before the last index.",
     time: "O(n)",
     space: "O(1)",
@@ -141,6 +147,8 @@ public:
   },
   "gas-station": {
     name: "Greedy start elimination",
+    pattern: "Greedy",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "When the tank goes negative, every start since the last reset also fails because it skips a nonnegative prefix. The remaining candidate works exactly when total gas covers total cost.",
     time: "O(n)",
     space: "O(1)",
@@ -199,6 +207,8 @@ public:
   },
   "hand-of-straights": {
     name: "Ordered frequency map",
+    pattern: "Greedy",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "The smallest remaining card must start a group, since nothing smaller can precede it. Use an ordered frequency map to consume one copy of each consecutive value and remove exhausted keys.",
     time: "O(n log n)",
     space: "O(n)",
@@ -260,6 +270,8 @@ public:
   },
   "merge-triplets-to-form-target-triplet": {
     name: "Greedy coordinate coverage",
+    pattern: "Greedy",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Discard triplets that exceed the target anywhere, since a maximum can never undo an overshoot. Among the rest, each target coordinate must be matched at least once.",
     time: "O(n)",
     space: "O(1)",
@@ -309,6 +321,8 @@ public:
   },
   "partition-labels": {
     name: "Last-occurrence greedy scan",
+    pattern: "Greedy",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Record the last occurrence of each lowercase letter. Extend the current partition through every letter's last occurrence and cut as soon as the scan reaches that boundary.",
     time: "O(n)",
     space: "O(1)",
@@ -369,6 +383,8 @@ public:
   },
   "valid-parenthesis-string": {
     name: "Greedy balance range",
+    pattern: "Greedy",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Track the minimum and maximum possible counts of unmatched opens, letting each star widen the range. A negative maximum means a close cannot be matched; a final minimum of zero means a balanced choice exists.",
     time: "O(n)",
     space: "O(1)",
@@ -418,6 +434,8 @@ public:
   },
   "insert-interval": {
     name: "Three-phase linear merge",
+    pattern: "Intervals",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Sorted, disjoint intervals split into three runs: before the new interval, overlapping it, and after it. Expand both endpoints over the middle run, then append the untouched suffix.",
     time: "O(n)",
     space: "O(1)",
@@ -471,6 +489,8 @@ public:
   },
   "merge-intervals": {
     name: "Sort and merge",
+    pattern: "Intervals",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Sort by start time so only the last merged interval can overlap the next one. Extend its end when they overlap or touch; otherwise start a new interval.",
     time: "O(n log n)",
     space: "O(log n)",
@@ -528,6 +548,8 @@ public:
   },
   "non-overlapping-intervals": {
     name: "Earliest finish greedy",
+    pattern: "Intervals",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Keep the earliest finishing compatible interval to leave as much room as possible for later ones. Count every rejected interval, treating touching endpoints as compatible.",
     time: "O(n log n)",
     space: "O(log n)",
@@ -575,6 +597,8 @@ public:
   },
   "meeting-rooms": {
     name: "Sort and check neighbors",
+    pattern: "Intervals",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Sort meetings by start time so any conflict will appear between adjacent meetings. A meeting may start exactly when the previous one ends.",
     time: "O(n log n)",
     space: "O(log n)",
@@ -614,6 +638,8 @@ public:
   },
   "meeting-rooms-ii": {
     name: "Endpoint sweep",
+    pattern: "Intervals",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Sweep starts and ends in time order, processing ends first on ties so a room can be reused immediately. The peak number of simultaneous meetings is the minimum room count.",
     time: "O(n log n)",
     space: "O(n)",
@@ -665,6 +691,8 @@ public:
   },
   "minimum-interval-to-include-each-query": {
     name: "Offline min-heap sweep",
+    pattern: "Heap",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Sweep n intervals by start and q queries by value, keeping started intervals in a min-heap ordered by inclusive length. Pop expired candidates from the top until the shortest remaining one covers the query.",
     time: "O(n log n + q log q)",
     space: "O(n + q)",
@@ -748,6 +776,8 @@ public:
   },
   "rotate-image": {
     name: "Transpose and reverse",
+    pattern: "Math",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Transpose across the main diagonal, then reverse each row. Together these operations move (row, col) to (col, n - 1 - row), a clockwise quarter turn.",
     time: "O(n²)",
     space: "O(1)",
@@ -787,6 +817,8 @@ public:
   },
   "spiral-matrix": {
     name: "Shrinking boundaries",
+    pattern: "Math",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Walk the four edges of the unvisited rectangle clockwise, shrinking each boundary after use. Recheck the bounds before walking back to avoid repeating a single remaining row or column.",
     time: "O(mn)",
     space: "O(1)",
@@ -870,6 +902,8 @@ public:
   },
   "set-matrix-zeroes": {
     name: "In-place row and column markers",
+    pattern: "Math",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Save whether the first row and column originally contain zeros, then reuse them as markers for the interior. Apply the markers before clearing the first row or column.",
     time: "O(mn)",
     space: "O(1)",
@@ -965,6 +999,8 @@ public:
   },
   "happy-number": {
     name: "Floyd’s cycle detection",
+    pattern: "Math",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Repeated digit-square sums eventually enter a cycle, with 1 forming its own cycle. Advance one value once and another twice per round; their meeting point is 1 exactly for happy numbers.",
     time: "O(log n)",
     space: "O(1)",
@@ -1026,6 +1062,8 @@ private:
   },
   "plus-one": {
     name: "Trailing-nine carry",
+    pattern: "Math",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Turn trailing nines into zeros until a digit can absorb the carry. If every digit was nine, the result needs a new leading one.",
     time: "O(n)",
     space: "O(1)",
@@ -1071,6 +1109,8 @@ public:
   },
   "powx-n": {
     name: "Iterative binary exponentiation",
+    pattern: "Math",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Each bit of the exponent selects a power obtained by repeatedly squaring the base. For negative exponents, invert the base and widen the exponent before negating it so INT_MIN is safe.",
     time: "O(log |n|)",
     space: "O(1)",
@@ -1121,6 +1161,8 @@ public:
   },
   "multiply-strings": {
     name: "Grade-school multiplication",
+    pattern: "Math",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "For strings of lengths m and n, the product fits in m + n digits. Multiply right to left, adding each digit pair's product at index i + j + 1 and carrying one position left.",
     time: "O(mn)",
     space: "O(m + n)",
@@ -1180,6 +1222,8 @@ public:
   },
   "detect-squares": {
     name: "Row-indexed hash counts",
+    pattern: "Math",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Store n distinct points by row, and scan the k distinct points on the query row for nonzero horizontal sides. Check both possible opposite rows and multiply the three corner counts to include duplicates.",
     time: "O(1) add, O(k + 1) count on average",
     space: "O(n)",
@@ -1261,6 +1305,8 @@ private:
   },
   "single-number": {
     name: "XOR cancellation",
+    pattern: "Bit Manipulation",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "XOR is order-independent and every equal pair cancels to zero. XORing the entire array leaves only the unpaired number.",
     time: "O(n)",
     space: "O(1)",
@@ -1294,6 +1340,8 @@ public:
   },
   "number-of-1-bits": {
     name: "Standard popcount",
+    pattern: "Bit Manipulation",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Use std::popcount from <bit> to count the ones in the unsigned 32-bit input. The fixed word width makes this constant time.",
     time: "O(1)",
     space: "O(1)",
@@ -1326,6 +1374,8 @@ public:
   },
   "counting-bits": {
     name: "Right-shift DP",
+    pattern: "Bit Manipulation",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Shifting right drops the lowest bit and gives a smaller number whose count is already known. Add the dropped bit to that count.",
     time: "O(n)",
     space: "O(1)",
@@ -1361,6 +1411,8 @@ public:
   },
   "reverse-bits": {
     name: "Shift and append",
+    pattern: "Bit Manipulation",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Read the input from its lowest bit upward, shifting the result left before appending each bit. Process exactly 32 bits so leading zeros are preserved as trailing zeros.",
     time: "O(1)",
     space: "O(1)",
@@ -1399,6 +1451,8 @@ public:
   },
   "missing-number": {
     name: "XOR cancellation",
+    pattern: "Bit Manipulation",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "XOR the indices and n with all array values. Each present number cancels its counterpart in the range from 0 through n, leaving the missing value.",
     time: "O(n)",
     space: "O(1)",
@@ -1434,6 +1488,8 @@ public:
   },
   "sum-of-two-integers": {
     name: "XOR and carry propagation",
+    pattern: "Bit Manipulation",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "XOR adds bits without carrying, while AND identifies carries to shift one place left. Repeat on unsigned 32-bit values until no carries remain, avoiding signed shifts.",
     time: "O(1)",
     space: "O(1)",
@@ -1470,6 +1526,8 @@ public:
   },
   "reverse-integer": {
     name: "Checked digit reversal",
+    pattern: "Bit Manipulation",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Pop signed decimal digits so even INT_MIN needs no absolute value. Before appending each digit, compare against the quotient and remainder of the 32-bit limits to prevent overflow.",
     time: "O(log |x|)",
     space: "O(1)",

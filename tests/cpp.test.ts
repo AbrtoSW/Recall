@@ -38,7 +38,9 @@ test("every roadmap problem compares an interview pick with its NeetCode C++ ref
     assert.ok(best.pattern, slug);
     assert.equal(example.neetcode.pattern, best.pattern, slug);
     assert.equal(example.neetcode.code, best.code, slug);
-    assert.equal(example.pattern, best.pattern, slug);
+    assert.ok(example.pattern, slug);
+    // Interview pick may match NeetCode Best or intentionally differ when
+    // another algorithm is clearer for interviews.
     assert.match(example.neetcode.comparison, /./, slug);
   }
   const stock = cppExample("best-time-to-buy-and-sell-stock")!;

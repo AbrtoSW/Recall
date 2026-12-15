@@ -261,7 +261,16 @@
   position: sticky;
   top: 12px;
 }
-.exampleCodePane { min-width: 0; }
+.exampleCodePane {
+  min-width: 0;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 220ms ease, transform 280ms ease;
+}
+.codePaneOpen {
+  opacity: 1;
+  transform: none;
+}
 .exampleCodePane pre.exampleCode,
 .exampleWorkspace pre.exampleCode {
   max-height: min(68vh, 640px);
@@ -431,6 +440,18 @@
   font-size: 12px;
   color: #426756;
 }
+.approachDetail {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 220ms ease, transform 280ms ease;
+}
+.approachDetailOpen {
+  opacity: 1;
+  transform: none;
+}
 .howItWorks {
   padding: 10px 12px;
   border-radius: 10px;
@@ -450,6 +471,13 @@
   font-size: 13px;
   color: #33493e;
   line-height: 1.45;
+}
+.sourceTags {
+  margin: 0;
+  font-size: 11px;
+  color: #5f6f67;
+  line-height: 1.4;
+  text-transform: capitalize;
 }
 .sourceLinks, .sourceLinks a { display: flex; align-items: center; gap: 3px; }
 .sourceLinks { flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: #426756; margin-top: 2px; }

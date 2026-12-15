@@ -1,6 +1,8 @@
 const graphs = {
   "kth-largest-element-in-a-stream": {
     name: "Min-heap of size k",
+    pattern: "Heap",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Keep the k largest values seen so far in a min-heap. Once it holds k values, its smallest element is the kth largest overall.",
     time: "O(n log k) to build, O(log k) per add",
     space: "O(k)",
@@ -53,6 +55,8 @@ private:
   },
   "last-stone-weight": {
     name: "Max-heap simulation",
+    pattern: "Heap",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "A max-heap exposes the two heaviest stones for each round. Only put their difference back if they have unequal weights.",
     time: "O(n log n)",
     space: "O(n)",
@@ -104,6 +108,8 @@ public:
   },
   "k-closest-points-to-origin": {
     name: "Max-heap of size k",
+    pattern: "Heap",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Compare squared distances to avoid square roots. Evict the farthest point whenever the max-heap grows beyond k, leaving exactly the k closest.",
     time: "O(n log k)",
     space: "O(k)",
@@ -154,6 +160,8 @@ public:
   },
   "kth-largest-element-in-an-array": {
     name: "Randomized quickselect",
+    pattern: "Quick Select",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Partition the array into values below, equal to and above a random pivot. Keep only the region containing index n − k, stopping immediately if it lies in the equal block.",
     time: "O(n) expected, O(n²) worst case",
     space: "O(1)",
@@ -204,6 +212,8 @@ public:
   },
   "task-scheduler": {
     name: "Frequency-based slot counting",
+    pattern: "Greedy",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "If the highest frequency is f, its first f − 1 occurrences start blocks of at least n + 1 slots, followed by one final slot per tied task. When other tasks fill all gaps, the answer is simply the task count.",
     time: "O(t) for t tasks",
     space: "O(1)",
@@ -257,6 +267,8 @@ public:
   },
   "design-twitter": {
     name: "Heap merge of author timelines",
+    pattern: "Heap",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Keep only each user's newest ten posts, since older posts can never make a top-ten feed. Merge the latest posts from the user and their f followees with a max-heap; u counts users and e counts follow links.",
     time: "O(f + 1) per feed, O(1) otherwise, on average",
     space: "O(u + e)",
@@ -359,6 +371,8 @@ private:
   },
   "find-median-from-data-stream": {
     name: "Balanced dual heaps",
+    pattern: "Heap",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Split the stream into a lower max-heap and an upper min-heap, keeping the lower half equal in size or one larger. Their roots expose the middle value or pair.",
     time: "O(log n) per insertion, O(1) per median",
     space: "O(n)",
@@ -492,6 +506,8 @@ private:
   },
   "combination-sum": {
     name: "Sorted backtracking with reuse",
+    pattern: "Backtracking",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Sort the n candidates so the search can stop when a value exceeds the remainder, and recurse from the same index to allow reuse without reordering. The maximum depth d is the target divided by the smallest candidate, rounded down.",
     time: "O(n log n + (d + 1) · C(n + d, d))",
     space: "O(d + log n) excluding output",
@@ -604,6 +620,8 @@ private:
   },
   "subsets-ii": {
     name: "Duplicate-skipping backtracking",
+    pattern: "Backtracking",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Sort to group equal values, then skip repeats only among choices at the same depth. A deeper call can still take another copy of the same value.",
     time: "O(n · 2ⁿ)",
     space: "O(n) excluding output",
@@ -661,6 +679,8 @@ private:
   },
   "combination-sum-ii": {
     name: "Sorted single-use backtracking",
+    pattern: "Backtracking",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Sort and skip duplicate choices at each depth, advancing past each selected index so it is used only once. Stop the loop as soon as a candidate exceeds the remaining sum.",
     time: "O(n · 2ⁿ)",
     space: "O(n) excluding output",
@@ -729,6 +749,8 @@ private:
   },
   "word-search": {
     name: "In-place DFS backtracking",
+    pattern: "Backtracking",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Try each cell as the start of the length-L word, temporarily marking matched cells so a path cannot reuse them. Restore the board on return, even when a match succeeds.",
     time: "O(mn · 3ᴸ)",
     space: "O(min(mn, L))",
@@ -811,6 +833,8 @@ private:
   },
   "palindrome-partitioning": {
     name: "Palindrome DP and backtracking",
+    pattern: "Backtracking",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Precompute which substrings are palindromes by checking their endpoints and interiors. Backtrack over valid prefix cuts, recording a partition only when it consumes the whole string.",
     time: "O(n · 2ⁿ)",
     space: "O(n²) excluding output",
@@ -889,6 +913,8 @@ private:
   },
   "letter-combinations-of-a-phone-number": {
     name: "Digit-by-digit backtracking",
+    pattern: "Backtracking",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Fill one position per digit, branching over its keypad letters. Each complete path yields a string of length n, with at most four choices per position.",
     time: "O(n · 4ⁿ)",
     space: "O(n) excluding output",
@@ -963,6 +989,8 @@ private:
   },
   "n-queens": {
     name: "Column and diagonal tracking",
+    pattern: "Backtracking",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Place one queen per row, tracking occupied columns and diagonals by the sum and difference of coordinates. Each check is constant time, and copying each of the s solutions costs O(n²).",
     time: "O(n · n! + s · n²)",
     space: "O(n²) excluding output",
@@ -1042,6 +1070,8 @@ public:
   },
   "number-of-islands": {
     name: "BFS flood fill",
+    pattern: "Graph",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Each unvisited land cell starts a new island. Flood-fill it with a queue, changing land to water as soon as it is enqueued so each cell is counted once.",
     time: "O(mn)",
     space: "O(mn)",
@@ -1121,6 +1151,8 @@ private:
   },
   "clone-graph": {
     name: "BFS with a clone map",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Map each original node to its unique clone as soon as it is discovered. Traverse the original graph once, wiring every edge to the mapped neighbor so cycles and shared references are preserved.",
     time: "O(V + E) average",
     space: "O(V) excluding output",
@@ -1193,6 +1225,8 @@ private:
   },
   "max-area-of-island": {
     name: "Iterative DFS flood fill",
+    pattern: "Graph",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Use an explicit stack to count the land cells in each connected component. Mark land when pushing it to prevent double counting, and keep the largest completed area.",
     time: "O(mn)",
     space: "O(mn)",
@@ -1271,6 +1305,8 @@ private:
   },
   "pacific-atlantic-water-flow": {
     name: "Reverse multi-source BFS",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Reverse the flow: start on each ocean's borders and move only to cells of equal or greater height. The intersection of the two searches contains every cell that can drain to both oceans.",
     time: "O(mn)",
     space: "O(mn)",
@@ -1376,6 +1412,8 @@ private:
   },
   "surrounded-regions": {
     name: "Border-first BFS",
+    pattern: "Graph",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Mark every O reachable from a border O as safe. Flip the remaining O cells to X and restore the marked cells.",
     time: "O(mn)",
     space: "O(mn)",
@@ -1467,6 +1505,8 @@ private:
   },
   "rotting-oranges": {
     name: "Level-order multi-source BFS",
+    pattern: "Graph",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "Start a multi-source BFS with every rotten orange, processing one layer per minute. Count fresh oranges so the search stops as soon as the last one rots or reports that some are unreachable.",
     time: "O(mn)",
     space: "O(mn)",
@@ -1576,6 +1616,8 @@ private:
   },
   "walls-and-gates": {
     name: "Multi-source BFS from gates",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Enqueue every gate at distance zero and expand in BFS order. The first visit to an empty room gives its shortest distance to any gate, so its updated value also marks it visited.",
     time: "O(mn)",
     space: "O(mn)",
@@ -1653,6 +1695,8 @@ private:
   },
   "course-schedule": {
     name: "Kahn’s topological sort",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Track the number of unmet prerequisites for each course, taking courses with none left. If the queue empties before all courses are taken, a cycle blocks the remainder.",
     time: "O(V + E)",
     space: "O(V + E)",
@@ -1730,6 +1774,8 @@ private:
   },
   "course-schedule-ii": {
     name: "Kahn’s topological ordering",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Build a topological order by appending each course when its final prerequisite is satisfied. Use the growing result as a queue and discard it if a cycle prevents a complete order.",
     time: "O(V + E)",
     space: "O(V + E)",
@@ -1809,6 +1855,8 @@ private:
   },
   "redundant-connection": {
     name: "Union-find cycle detection",
+    pattern: "Union Find",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Use union-find with path compression and union by size to track connected components. The edge whose endpoints already share a root is the last edge of the unique cycle in input order.",
     time: "O(n · α(n))",
     space: "O(n)",
@@ -1899,6 +1947,8 @@ private:
   },
   "number-of-connected-components-in-an-undirected-graph": {
     name: "Union-find component count",
+    pattern: "Union Find",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Start with n singleton components and use union-find to merge the endpoints of each of the e edges. Decrease the count only when two previously distinct components join.",
     time: "O(n + e · α(n))",
     space: "O(n)",
@@ -1984,6 +2034,8 @@ private:
   },
   "graph-valid-tree": {
     name: "Edge count and BFS connectivity",
+    pattern: "Graph",
+    sources: ["interview-consensus", "neetcode-contrast"],
     approach: "A tree on n vertices must have exactly n − 1 edges. With that edge count, reaching every vertex from vertex zero also guarantees there is no cycle.",
     time: "O(n)",
     space: "O(n)",
@@ -2065,6 +2117,8 @@ private:
   },
   "word-ladder": {
     name: "BFS with letter substitutions",
+    pattern: "Graph",
+    sources: ["neetcode-best", "interview-consensus"],
     approach: "Use BFS to find the shortest sequence, generating neighbors by changing one letter and removing each discovered word from the dictionary. For n words of length L, each of O(L) substitutions per word takes O(L) to hash.",
     time: "O(n · L²) average",
     space: "O(n · L)",

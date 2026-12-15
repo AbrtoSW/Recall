@@ -19,10 +19,12 @@ export type NeetcodeApproach = Implementation & {
 
 export type CppExample = Implementation & {
   approach: string;
-  /** NeetCode Best pattern this interview pick is meant to rehearse. */
+  /** Approach-family label for the interview pick (may differ from NeetCode Best). */
   pattern?: string;
   /** Optional hand-authored rationale; otherwise interviewWhy() synthesizes one. */
   why?: string;
+  /** Provenance tags for how this pick was chosen (UI/docs). */
+  sources?: string[];
   neetcode: Implementation & {
     file: string;
     comparison: string;
@@ -90,7 +92,7 @@ const examples = new Map(
     const best = approaches.find(item => item.best) ?? approaches[approaches.length - 1];
     return [slug, {
       ...example,
-      // Interview pick rehearses the same pattern family as NeetCode Best.
+      // Prefer an authored pattern; otherwise inherit Best as a starting label.
       pattern: example.pattern || best.pattern,
       neetcode: {
         ...example.neetcode,
@@ -120,6 +122,7 @@ export type ApproachOption = {
   space: string;
   code: string;
   best?: boolean;
+  summary?: string;
 };
 
 export function buildApproachOptions(example: CppExample): ApproachOption[] {
@@ -146,6 +149,7 @@ export function buildApproachOptions(example: CppExample): ApproachOption[] {
       time: example.time,
       space: example.space,
       code: example.code,
+      summary: example.approach,
     },
     ...approaches.map((item, index) => ({
       key: `neet-${index}`,
@@ -156,6 +160,9 @@ export function buildApproachOptions(example: CppExample): ApproachOption[] {
       space: item.space,
       code: item.code,
       best: item.best,
+      summary: item.best
+        ? `NeetCode Best (${item.pattern}): the site’s optimal approach for comparison.`
+        : `NeetCode ${item.pattern} variant — useful contrast, not necessarily the interview answer.`,
     })),
   ];
 }
@@ -301,7 +308,7 @@ function cleanComplexity(value?: string | null) {
   return text.startsWith("O") || text.startsWith("o") ? text.replace(/^o/, "O") : `O(${text})`.replace(/^O\(O\(/, "O(");
 }
 
-/** Keep authored comparisons, but always name NeetCode Best when the text still describes an older approach. */
+/** Keep authored comparisons; mention NeetCode Best only when the text never names it. */
 function alignComparison(comparison: string, interviewName: string, best: NeetcodeApproach) {
   const text = comparison.trim();
   const needle = best.pattern.toLowerCase();
@@ -309,5 +316,5 @@ function alignComparison(comparison: string, interviewName: string, best: Neetco
     || text.toLowerCase().includes(best.name.toLowerCase())
     || /\bbest\b/i.test(text);
   if (alreadyNamesBest) return text;
-  return `${text} NeetCode Best is ${best.pattern} (${best.name}); rehearse that pattern with the interview pick (${interviewName}).`;
+  return `${text} NeetCode Best on the site is ${best.pattern} (${best.name}); the interview pick (${interviewName}) may match or intentionally differ when another answer is clearer in interviews.`;
 }
