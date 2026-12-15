@@ -174,41 +174,40 @@ export type InterviewWhy = {
   reasons: string[];
 };
 
-/** Structured rationale for why this problem’s interview pick is the one to rehearse. */
+/** Structured rationale for why this algorithm is the interview answer. */
 export function interviewWhy(example: CppExample): InterviewWhy {
   if (example.why?.trim()) {
     return {
-      headline: `Interview pick: ${example.name}`,
+      headline: `Why “${example.name}” is the interview pick`,
       reasons: [example.why.trim()],
     };
   }
 
   const pattern = example.pattern || example.neetcode.pattern || example.name;
-  const others = (example.neetcode.approaches ?? [])
+  const alternatives = (example.neetcode.approaches ?? [])
     .filter(item => !item.best)
-    .map(item => item.pattern || item.name)
-    .filter((label, index, list) => label && list.indexOf(label) === index)
+    .filter((item, index, list) => {
+      const label = item.pattern || item.name;
+      return label && list.findIndex(row => (row.pattern || row.name) === label) === index;
+    })
     .slice(0, 3);
-  const matchesBest = !example.pattern
-    || !example.neetcode.pattern
-    || example.pattern.toLowerCase() === example.neetcode.pattern.toLowerCase();
 
   const reasons: string[] = [];
-  reasons.push(
-    matchesBest
-      ? `Best match: this is the interview choice because it is NeetCode Best (${pattern}) — lead with this when asked.`
-      : `Interview framing: rehearse ${pattern} in C++23 (NeetCode Best is labeled ${example.neetcode.pattern}).`,
-  );
-  if (others.length) {
-    reasons.push(
-      `Not ${others.join(" / ")}: those can also pass tests, but interviews expect the Best pattern (${pattern}).`,
-    );
+  if (example.approach?.trim()) {
+    reasons.push(example.approach.trim());
   }
   reasons.push(
-    `C++23 style: memorize this body (${example.time} / ${example.space}) — modern semantics, not a legacy rewrite of NeetCode.`,
+    `Interviewers expect this: the standard optimal ${pattern} solution at ${example.time} / ${example.space}. Lead with it when they ask for the best answer.`,
   );
-  if (example.neetcode.comparison?.trim()) {
-    reasons.push(`Vs NeetCode: ${example.neetcode.comparison.trim()}`);
+  if (alternatives.length) {
+    const labels = alternatives.map(item => {
+      const name = item.pattern || item.name;
+      if (item.time && item.time !== example.time) return `${name} (${item.time})`;
+      return name;
+    });
+    reasons.push(
+      `Prefer this over ${labels.join(" / ")}: those can pass tests, but this pick is cleaner and usually tighter on Big-O — what recruiters grade as the strong solution.`,
+    );
   }
 
   return {

@@ -7,14 +7,15 @@ import test from "node:test";
 import { catalog } from "../src/lib/catalog";
 import { cppExample, interviewWhy } from "../src/lib/cpp";
 
-test("interviewWhy names Best and other approaches for stock", () => {
+test("interviewWhy explains algorithm merit for stock", () => {
   const stock = cppExample("best-time-to-buy-and-sell-stock")!;
   const why = interviewWhy(stock);
   assert.match(why.headline, /interview pick/i);
   assert.ok(why.reasons.length >= 2);
-  assert.ok(why.reasons.some(reason => /interview choice|Best/i.test(reason)));
-  assert.ok(why.reasons.some(reason => /Two Pointers|Brute Force|Other listed/i.test(reason)));
-  assert.ok(why.reasons.some(reason => /C\+\+23/i.test(reason)));
+  assert.ok(why.reasons.some(reason => /cheapest buy|min buy|one pass|Dynamic Programming/i.test(reason)));
+  assert.ok(why.reasons.some(reason => /Interviewers expect|recruiters|optimal/i.test(reason)));
+  assert.ok(why.reasons.some(reason => /Two Pointers|Brute Force/i.test(reason)));
+  assert.ok(!why.reasons.some(reason => /NeetCode Best|Best match/i.test(reason)));
 });
 
 test("every roadmap problem compares an interview pick with its NeetCode C++ reference", () => {
