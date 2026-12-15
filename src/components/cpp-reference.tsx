@@ -119,6 +119,11 @@ export function CppReference({ example, topic }: {
   return (
     <div className={styles.exampleWorkspace}>
       <aside className={styles.exampleSidebar}>
+        <div className={styles.whyPick} role="note">
+          <h3>Why interview pick · C++23</h3>
+          <p>{why}</p>
+        </div>
+
         <div role="group" aria-label="Choose a C++ approach" className={styles.compare}>
           <div className={styles.columns} aria-hidden="true">
             <span>Approach</span><span>Time</span><span>Space</span>
@@ -141,11 +146,6 @@ export function CppReference({ example, topic }: {
               <span><span className={styles.costLabel}>Space </span>{row.space}</span>
             </Button>
           )}
-        </div>
-
-        <div className={styles.whyPick} role="note">
-          <h3>Why interview pick · C++23</h3>
-          <p>{why}</p>
         </div>
 
         <p className={styles.approachLine}><strong>How it works:</strong> {example.approach}</p>
