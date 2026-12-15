@@ -12,18 +12,40 @@ type Implementation = {
   code: string;
 };
 
+export type NeetcodeApproach = Implementation & {
+  pattern: string;
+  best: boolean;
+};
+
 export type CppExample = Implementation & {
   approach: string;
-  neetcode: Implementation & { file: string; comparison: string; url?: string };
+  neetcode: Implementation & {
+    file: string;
+    comparison: string;
+    url?: string;
+    pattern?: string;
+    approaches?: NeetcodeApproach[];
+  };
+};
+
+type SiteApproach = {
+  name: string;
+  pattern: string;
+  time?: string | null;
+  space?: string | null;
+  code: string;
+  best: boolean;
 };
 
 type SiteSolution = {
   slug: string;
   url: string;
   name?: string | null;
+  pattern?: string | null;
   time?: string | null;
   space?: string | null;
   code: string;
+  approaches?: SiteApproach[];
 };
 
 const siteCodes = new Map(
@@ -37,15 +59,42 @@ const examples = new Map(
   groups.flatMap(group => Object.entries(group).map(([slug, example]) => {
     const site = siteCodes.get(slug);
     if (!site?.code) return [slug, example] as const;
+    const bestCode = alignToLeetCode(site.code, example.code, example.neetcode.code);
+    const approaches = (site.approaches?.length ? site.approaches : [{
+      name: site.name || example.neetcode.name,
+      pattern: site.pattern || example.neetcode.name,
+      time: site.time,
+      space: site.space,
+      code: site.code,
+      best: true,
+    }]).map((item, index, list) => {
+      const aligned = alignToLeetCode(item.code, example.code, example.neetcode.code);
+      // Interval-incompatible site bodies fall back to the previous NeetCode
+      // adaptation; keep that only on the best row so other approaches stay distinct.
+      const code = aligned === example.neetcode.code && !item.best
+        ? item.code.trim()
+        : aligned;
+      return {
+        name: cleanLabel(item.name) || `Approach ${index + 1}`,
+        pattern: cleanLabel(item.pattern) || "Other",
+        time: cleanComplexity(item.time) || example.neetcode.time,
+        space: cleanComplexity(item.space) || example.neetcode.space,
+        code,
+        best: item.best || index === list.length - 1,
+      } satisfies NeetcodeApproach;
+    });
+    const best = approaches.find(item => item.best) ?? approaches[approaches.length - 1];
     return [slug, {
       ...example,
       neetcode: {
         ...example.neetcode,
-        name: cleanLabel(site.name) || example.neetcode.name,
-        time: cleanComplexity(site.time) || example.neetcode.time,
-        space: cleanComplexity(site.space) || example.neetcode.space,
+        name: best.name,
+        pattern: best.pattern,
+        time: best.time,
+        space: best.space,
         url: site.url,
-        code: alignToLeetCode(site.code, example.code, example.neetcode.code),
+        code: bestCode,
+        approaches,
       },
     }] as const;
   })),

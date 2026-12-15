@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * Fetch the latest C++ from neetcode.io solution pages (not GitHub) and
+ * Fetch C++ approaches from neetcode.io solution pages (not GitHub) and
  * write src/lib/cpp/neetcode-site.json for the app to prefer at load time.
+ *
+ * Each slug includes every numbered approach with a pattern label; the last
+ * approach is marked best and also flattened onto code/name/time/space.
  *
  * Usage: node scripts/sync-neetcode-site.mjs [--limit N] [--slug two-sum]
  */
@@ -22,34 +25,92 @@ const only = slugIdx >= 0 ? new Set(args[slugIdx + 1].split(",")) : null;
 const concurrency = 6;
 const base = "https://neetcode.io/solutions";
 
-function extractCpp(articleBody) {
-  const blocks = [...articleBody.matchAll(/```cpp\n([\s\S]*?)```/g)].map((m) => m[1].trim());
-  if (!blocks.length) return null;
-  // Numbered approaches run brute → optimal; prefer the last C++ block.
-  const code = blocks[blocks.length - 1];
+const patternRules = [
+  [/brute\s*force/i, "Brute Force"],
+  [/sliding\s*window/i, "Sliding Window"],
+  [/fast\s*(and|&)\s*slow|floyd.?s?\s*cycle/i, "Two Pointers"],
+  [/two\s*pointers?/i, "Two Pointers"],
+  [/binary\s*search|segment\s*tree/i, "Binary Search"],
+  [/hash\s*map|hashmap|hash\s*table/i, "Hash Map"],
+  [/hash\s*set|hashset/i, "Hash Set"],
+  [/union\s*find|disjoint/i, "Union Find"],
+  [/dynamic\s*programming|\bdp\b|memoization|tabulation/i, "Dynamic Programming"],
+  [/backtrack/i, "Backtracking"],
+  [/bit\s*manip|built-?in\s*function/i, "Bit Manipulation"],
+  [/linked\s*list/i, "Linked List"],
+  [/tree\s*dfs|dfs\s*\(.*tree|inorder|preorder|postorder|morris/i, "Tree DFS"],
+  [/tree\s*bfs|bfs\s*\(.*tree|level\s*order/i, "Tree BFS"],
+  [/\btrie\b|prefix\s*tree/i, "Trie"],
+  [/\bheap\b|priority\s*queue/i, "Heap"],
+  [/\bstack\b|monotonic\s*stack/i, "Stack"],
+  [/\bqueue\b|deque|monotonic\s*queue/i, "Queue"],
+  [/graph|dijkstra|topolog|bellman|kruskal|prim/i, "Graph"],
+  [/greedy/i, "Greedy"],
+  [/interval/i, "Interval"],
+  [/sort/i, "Sorting"],
+  [/math|geometry|counting|combinator|multiplicat|transpose|matrix|kadane/i, "Math"],
+  [/design|data\s*structure|cache|stream/i, "Design"],
+  [/recursion|recursive/i, "Recursion"],
+  [/iteration|iterative/i, "Iteration"],
+  [/divide\s*and\s*conquer/i, "Divide and Conquer"],
+];
+
+function patternFromTitle(title) {
+  for (const [re, label] of patternRules) {
+    if (re.test(title)) return label;
+  }
+  return "Other";
+}
+
+function sectionComplexity(section) {
+  const t = section.match(/-\s*Time complexity:\s*\$?([^$\n]+)\$?/i);
+  const s = section.match(/-\s*Space complexity:\s*\$?([^$\n]+)\$?/i);
+  return {
+    time: t ? tidyComplexity(t[1]) : null,
+    space: s ? tidyComplexity(s[1]) : null,
+  };
+}
+
+function extractApproaches(articleBody) {
   const headings = [...articleBody.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => ({
+    index: m.index,
     n: Number(m[1]),
     title: m[2].trim(),
   }));
-  const approach = headings.length ? headings[headings.length - 1].title : "NeetCode solution";
-  let time = null;
-  let space = null;
-  const lastHeading = headings.at(-1);
-  if (lastHeading) {
-    const split = articleBody.split(
-      new RegExp(`^## ${lastHeading.n}\\. ${escapeReg(lastHeading.title)}$`, "m"),
-    );
-    const section = (split[1] ?? articleBody).split(/^## \d+\. /m)[0];
-    const t = section.match(/-\s*Time complexity:\s*\$?([^$\n]+)\$?/i);
-    const s = section.match(/-\s*Space complexity:\s*\$?([^$\n]+)\$?/i);
-    if (t) time = tidyComplexity(t[1]);
-    if (s) space = tidyComplexity(s[1]);
+  if (!headings.length) {
+    const blocks = [...articleBody.matchAll(/```cpp\n([\s\S]*?)```/g)].map((m) => m[1].trim());
+    if (!blocks.length) return null;
+    const { time, space } = sectionComplexity(articleBody);
+    return [{
+      name: "NeetCode solution",
+      pattern: "Other",
+      time,
+      space,
+      code: blocks[blocks.length - 1],
+      best: true,
+    }];
   }
-  return { code, approach, time, space, blockCount: blocks.length };
-}
 
-function escapeReg(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const approaches = [];
+  for (let i = 0; i < headings.length; i++) {
+    const start = headings[i].index;
+    const end = i + 1 < headings.length ? headings[i + 1].index : articleBody.length;
+    const section = articleBody.slice(start, end);
+    const blocks = [...section.matchAll(/```cpp\n([\s\S]*?)```/g)].map((m) => m[1].trim());
+    if (!blocks.length) continue;
+    const { time, space } = sectionComplexity(section);
+    approaches.push({
+      name: headings[i].title,
+      pattern: patternFromTitle(headings[i].title),
+      time,
+      space,
+      code: blocks[blocks.length - 1],
+      best: false,
+    });
+  }
+  if (!approaches.length) return null;
+  approaches[approaches.length - 1].best = true;
+  return approaches;
 }
 
 function tidyComplexity(value) {
@@ -78,18 +139,21 @@ async function fetchSolution(slug) {
   const key = Object.keys(state).find((k) => k.startsWith("solution-") && !k.includes("headings"));
   const body = key && state[key]?.articleBody;
   if (!body) throw new Error(`missing articleBody for ${slug}`);
-  const extracted = extractCpp(body);
-  if (!extracted) throw new Error(`no cpp blocks for ${slug}`);
+  const approaches = extractApproaches(body);
+  if (!approaches) throw new Error(`no cpp approaches for ${slug}`);
+  const best = approaches.find((item) => item.best) ?? approaches[approaches.length - 1];
   return {
     slug,
     url,
     source: "neetcode.io",
     fetchedAt: new Date().toISOString(),
-    name: extracted.approach,
-    time: extracted.time,
-    space: extracted.space,
-    blockCount: extracted.blockCount,
-    code: extracted.code,
+    name: best.name,
+    pattern: best.pattern,
+    time: best.time,
+    space: best.space,
+    blockCount: approaches.length,
+    code: best.code,
+    approaches,
   };
 }
 
@@ -119,7 +183,7 @@ await mapPool(targets, concurrency, async (slug) => {
   try {
     const item = await fetchSolution(slug);
     results[slug] = item;
-    process.stdout.write(`ok ${slug} (${item.blockCount} cpp)\n`);
+    process.stdout.write(`ok ${slug} (${item.approaches.length} approaches, best=${item.pattern})\n`);
   } catch (err) {
     errors.push({ slug, error: String(err.message || err) });
     process.stdout.write(`fail ${slug}: ${err.message || err}\n`);
@@ -128,7 +192,7 @@ await mapPool(targets, concurrency, async (slug) => {
 
 mkdirSync(dirname(outPath), { recursive: true });
 const payload = {
-  version: 1,
+  version: 2,
   source: "https://neetcode.io/solutions/{slug}",
   generatedAt: new Date().toISOString(),
   count: Object.keys(results).length,

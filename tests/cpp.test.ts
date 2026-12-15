@@ -20,6 +20,13 @@ test("every roadmap problem compares an interview pick with its NeetCode C++ ref
       assert.ok(solution.name && solution.time && solution.space, slug);
       assert.match(solution.code, /class \w+/, slug);
     }
+    const approaches = example.neetcode.approaches ?? [];
+    assert.ok(approaches.length >= 1, slug);
+    assert.equal(approaches.filter(item => item.best).length, 1, slug);
+    const best = approaches.find(item => item.best)!;
+    assert.ok(best.pattern, slug);
+    assert.equal(example.neetcode.pattern, best.pattern, slug);
+    assert.equal(example.neetcode.code, best.code, slug);
   }
   assert.equal(sources.size, 150);
   assert.equal(cppExample("not-on-the-roadmap"), undefined);
