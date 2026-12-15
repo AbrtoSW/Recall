@@ -1,6 +1,11 @@
 # Recall
 
+[![GitHub release](https://img.shields.io/github/v/release/AbrtoSW/recall)](https://github.com/AbrtoSW/recall/releases)
+[![Production](https://img.shields.io/badge/prod-recall--leetcode.vercel.app-black)](https://recall-leetcode.vercel.app)
+
 A private, single-owner LeetCode tracker built with Next.js, TypeScript and Postgres. Search the NeetCode 150 or paste a LeetCode problem URL, save solution versions and rate each attempt. FSRS schedules reviews by New York calendar day, never earlier than tomorrow. Re-rating on the same New York day updates that day’s attempt instead of adding a duplicate.
+
+Source: [github.com/AbrtoSW/recall](https://github.com/AbrtoSW/recall). Releases follow semver on the [Releases](https://github.com/AbrtoSW/recall/releases) page.
 
 ## Practice for an interview
 
@@ -37,6 +42,17 @@ npm run build
 ```
 
 With a C++23-capable `g++` and libstdc++ installed, `npm test` compiles both examples for every problem and runs the same smoke case against each pair. These cases don't replace the LeetCode judge. Without `g++` the compiler test is skipped. The app never compiles or runs user code.
+
+## Release and deploy
+
+Each production ship cuts a GitHub Release, then deploys:
+
+```sh
+npm run release:deploy          # bump minor, tag, GitHub Release, Vercel --prod
+npm run release:deploy -- --patch
+```
+
+Historical tags `v0.1.0`–`v0.13.0` were backfilled with `npm run release:backfill`. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Deploy privately
 

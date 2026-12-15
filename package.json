@@ -1,7 +1,11 @@
 {
   "name": "recall",
-  "version": "0.1.0",
+  "version": "0.13.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AbrtoSW/recall.git"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,7 +14,9 @@
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "migrate": "tsx scripts/auth-migrate.ts && tsx src/db/migrate.ts",
-    "sync:neetcode": "node scripts/sync-neetcode-site.mjs"
+    "sync:neetcode": "node scripts/sync-neetcode-site.mjs",
+    "release:backfill": "node scripts/backfill-releases.mjs",
+    "release:deploy": "node scripts/release-deploy.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
