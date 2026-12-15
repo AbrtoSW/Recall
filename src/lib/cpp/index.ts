@@ -3,6 +3,7 @@ import trees from "./trees";
 import graphs from "./graphs";
 import dp from "./dp";
 import greedy from "./greedy";
+import siteBundle from "./neetcode-site.json";
 
 type Implementation = {
   name: string;
@@ -13,13 +14,122 @@ type Implementation = {
 
 export type CppExample = Implementation & {
   approach: string;
-  neetcode: Implementation & { file: string; comparison: string };
+  neetcode: Implementation & { file: string; comparison: string; url?: string };
 };
+
+type SiteSolution = {
+  slug: string;
+  url: string;
+  name?: string | null;
+  time?: string | null;
+  space?: string | null;
+  code: string;
+};
+
+const siteCodes = new Map(
+  Object.entries((siteBundle as { solutions: Record<string, SiteSolution> }).solutions)
+    .map(([slug, item]) => [slug, item] as const),
+);
 
 // Only the current example crosses the server/client boundary.
 const groups: Record<string, CppExample>[] = [arrays, trees, graphs, dp, greedy];
-const examples = new Map(groups.flatMap(group => Object.entries(group)));
+const examples = new Map(
+  groups.flatMap(group => Object.entries(group).map(([slug, example]) => {
+    const site = siteCodes.get(slug);
+    if (!site?.code) return [slug, example] as const;
+    return [slug, {
+      ...example,
+      neetcode: {
+        ...example.neetcode,
+        name: cleanLabel(site.name) || example.neetcode.name,
+        time: cleanComplexity(site.time) || example.neetcode.time,
+        space: cleanComplexity(site.space) || example.neetcode.space,
+        url: site.url,
+        code: alignToLeetCode(site.code, example.code, example.neetcode.code),
+      },
+    }] as const;
+  })),
+);
 
 export function cppExample(slug: string) {
   return examples.get(slug);
+}
+
+/** NeetCode.io sometimes uses its own problem API names; map back to LeetCode. */
+function alignToLeetCode(siteCode: string, interviewCode: string, previousNeetcode: string) {
+  let code = siteCode.trim();
+  // Prefer the previous LeetCode-compatible body when the site still uses
+  // premium Interval helpers that our LeetCode cases don't call.
+  if (/\bInterval\b/.test(code) && !/\bInterval\b/.test(previousNeetcode)
+    && /\bvector\s*<\s*vector\s*<\s*int\s*>\s*>/.test(previousNeetcode)) {
+    return previousNeetcode;
+  }
+  const interviewClass = primaryClass(interviewCode) || primaryClass(previousNeetcode);
+  const siteClass = primaryClass(code);
+  if (interviewClass && siteClass && interviewClass !== siteClass
+    && interviewClass !== "Solution") {
+    code = renameClass(code, siteClass, interviewClass);
+  }
+  if ((/\bclass\s+Codec\b/.test(interviewCode) || /\bclass\s+Codec\b/.test(previousNeetcode))
+    && /\bclass\s+Solution\b/.test(code)
+    && /\bencode\s*\(/.test(code) && /\bdecode\s*\(/.test(code)) {
+    code = renameClass(code, "Solution", "Codec");
+  }
+  const interviewMethods = publicMethods(codeForClass(interviewCode, interviewClass));
+  const siteMethods = publicMethods(codeForClass(code, primaryClass(code)));
+  if (interviewMethods.length === 1 && siteMethods.length === 1
+    && interviewMethods[0] !== siteMethods[0]) {
+    code = renameIdentifier(code, siteMethods[0], interviewMethods[0]);
+  }
+  return code;
+}
+
+function primaryClass(code: string) {
+  const names = [...code.matchAll(/\bclass\s+(\w+)\b/g)].map(match => match[1]);
+  if (!names.length) return null;
+  // Prefer the LeetCode entry class over helper nodes (TrieNode, ListNode, …).
+  const preferred = names.find(name => !/(?:Node|Node\d+)$/i.test(name) || names.length === 1);
+  return preferred ?? names[names.length - 1];
+}
+
+function codeForClass(code: string, name: string | null) {
+  if (!name) return code;
+  const match = code.match(new RegExp(`\\bclass\\s+${name}\\b[\\s\\S]*`));
+  return match?.[0] ?? code;
+}
+
+function publicMethods(code: string) {
+  const name = primaryClass(code);
+  if (!name) return [] as string[];
+  const match = code.match(new RegExp(`\\bclass\\s+${name}\\b[\\s\\S]*?\\{([\\s\\S]*)`));
+  if (!match) return [] as string[];
+  return [...match[1].matchAll(
+    /(?:^|\n)[ \t]*(?:[\w:<>,\s\*&]+?)\s+(\w+)\s*\([^;]*\)\s*(?:const\s*)?\{/g,
+  )]
+    .map(item => item[1])
+    .filter(method => method !== name && !["if", "for", "while", "switch", "catch"].includes(method));
+}
+
+function renameClass(code: string, from: string, to: string) {
+  return code
+    .replace(new RegExp(`\\bclass\\s+${from}\\b`), `class ${to}`)
+    .replace(new RegExp(`\\b${from}\\s*\\(`, "g"), `${to}(`)
+    .replace(new RegExp(`\\b${from}\\s*::`, "g"), `${to}::`);
+}
+
+function renameIdentifier(code: string, from: string, to: string) {
+  return code.replace(new RegExp(`\\b${from}\\b`, "g"), to);
+}
+
+function cleanLabel(value?: string | null) {
+  if (!value) return null;
+  const text = value.trim();
+  return text && !text.startsWith("-") ? text : null;
+}
+
+function cleanComplexity(value?: string | null) {
+  if (!value) return null;
+  const text = value.trim();
+  if (!text || text === "-" || !/[Oo]\(/.test(text) || /time complexity/i.test(text)) return null;
+  return text.startsWith("O") || text.startsWith("o") ? text.replace(/^o/, "O") : `O(${text})`.replace(/^O\(O\(/, "O(");
 }

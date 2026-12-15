@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import styles from "./problem.module.css";
 
-const sourceBase = "https://github.com/neetcode-gh/leetcode/blob/92556571dc26bfd5dc3b3d6fbda45a8edf117f27/cpp/";
+const githubBase = "https://github.com/neetcode-gh/leetcode/blob/main/cpp/";
 const labels = ["Interview pick", "NeetCode 150"];
 
 function highlight(tokens: Prism.TokenStream): ReactNode {
@@ -53,9 +53,13 @@ function CodeBlock({ code, label }: { code: string; label: string }) {
 export function CppReference({ example, title }: { example: CppExample; title: string }) {
   const [choice, setChoice] = useState(0);
   const options = [example, example.neetcode];
+  const siteUrl = example.neetcode.url ?? `https://neetcode.io/solutions/${example.neetcode.file.slice(5, -4)}`;
   const attribution = <div className={styles.sourceLinks}>
-    <a href={sourceBase + example.neetcode.file} target="_blank" rel="noopener noreferrer">
-      Adapted from NeetCode C++ <ArrowUpRight size={13} />
+    <a href={siteUrl} target="_blank" rel="noopener noreferrer">
+      NeetCode.io solution <ArrowUpRight size={13} />
+    </a>
+    <a href={githubBase + example.neetcode.file} target="_blank" rel="noopener noreferrer">
+      GitHub C++ mirror <ArrowUpRight size={13} />
     </a>
     <a href="/neetcode-license.txt" target="_blank" rel="noopener noreferrer">MIT license</a>
   </div>;

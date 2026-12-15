@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "next typegen && tsc --noEmit",
-    "migrate": "tsx scripts/auth-migrate.ts && tsx src/db/migrate.ts"
+    "migrate": "tsx scripts/auth-migrate.ts && tsx src/db/migrate.ts",
+    "sync:neetcode": "node scripts/sync-neetcode-site.mjs"
   },
   "dependencies": {
     "@ai-sdk/xai": "^5.0.62",

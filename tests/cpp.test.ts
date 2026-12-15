@@ -198,12 +198,23 @@ test("compile and exercise both C++23 implementations of every roadmap problem",
   const input = `
     #include <bits/stdc++.h>
     using namespace std;
-    struct ListNode { int val; ListNode* next = nullptr; ListNode(int v) : val(v) {} };
-    struct TreeNode { int val; TreeNode *left=nullptr,*right=nullptr; TreeNode(int v) : val(v) {} };
+    struct ListNode {
+      int val; ListNode* next = nullptr;
+      ListNode() : val(0) {}
+      ListNode(int v) : val(v) {}
+      ListNode(int v, ListNode* n) : val(v), next(n) {}
+    };
+    struct TreeNode {
+      int val; TreeNode *left=nullptr,*right=nullptr;
+      TreeNode() : val(0) {}
+      TreeNode(int v) : val(v) {}
+      TreeNode(int v, TreeNode* l, TreeNode* r) : val(v), left(l), right(r) {}
+    };
+    struct Interval { int start, end; Interval() : start(0), end(0) {} Interval(int s, int e) : start(s), end(e) {} };
     ${examples.map(({ slug, name, code }, i) => `
       namespace problem${i} {
-        ${slug === "clone-graph" ? "struct Node { int val; vector<Node*> neighbors; Node(int v) : val(v) {} };" : ""}
-        ${slug === "copy-list-with-random-pointer" ? "struct Node { int val; Node *next=nullptr,*random=nullptr; Node(int v) : val(v) {} };" : ""}
+        ${slug === "clone-graph" ? "struct Node { int val; vector<Node*> neighbors; Node() : val(0) {} Node(int v) : val(v) {} Node(int v, vector<Node*> n) : val(v), neighbors(n) {} };" : ""}
+        ${slug === "copy-list-with-random-pointer" ? "struct Node { int val; Node *next=nullptr,*random=nullptr; Node() : val(0) {} Node(int v) : val(v) {} Node(int v, Node* n, Node* r) : val(v), next(n), random(r) {} };" : ""}
         #line 1 "${slug}: ${name}"
         ${code}
         void check() { ${cases[slug]} }
