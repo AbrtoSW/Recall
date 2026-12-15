@@ -1,3 +1,4 @@
+import { prettyComplexity, prettyComplexityPair } from "@/lib/complexity";
 import arrays from "./arrays";
 import trees from "./trees";
 import graphs from "./graphs";
@@ -173,7 +174,7 @@ export function approachOptionLabel(row: ApproachOption) {
     row.pattern && row.pattern !== row.name ? row.pattern : null,
     row.best ? "Best" : null,
   ].filter(Boolean).join(" · ");
-  return `${badges}: ${row.name} (${row.time} / ${row.space})`;
+  return `${badges}: ${row.name} (${prettyComplexity(row.time)} / ${prettyComplexity(row.space)})`;
 }
 
 /** Compact trigger text — Big O lives in the complexity chips, not the title. */
@@ -214,20 +215,20 @@ export function approachCompareNote(
     if (sameFamily && sameBigO) {
       return {
         headline: "Difference usually isn’t important",
-        detail: `Both are ${leftPat} at ${interview.time} / ${interview.space}. Either wording is fine in an interview — rehearse the Interview pick so you have one default.`,
+        detail: `Both are ${leftPat} at ${prettyComplexity(interview.time)} / ${prettyComplexity(interview.space)}. Either wording is fine in an interview — rehearse the Interview pick so you have one default.`,
         mechanics,
       };
     }
     if (sameFamily) {
       return {
         headline: "Prefer the interview pick’s Big-O",
-        detail: `Same ${leftPat} family, but Interview is ${interview.time}/${interview.space} vs ${other.label} ${other.time}/${other.space}. Lead with the interview pick.`,
+        detail: `Same ${leftPat} family, but Interview is ${prettyComplexityPair(interview.time, interview.space)} vs ${other.label} ${prettyComplexityPair(other.time, other.space)}. Lead with the interview pick.`,
         mechanics,
       };
     }
     return {
       headline: `Why prefer “${interview.name}”`,
-      detail: `Interview pick (${interview.pattern || interview.name}, ${interview.time}/${interview.space}) is the strong default recruiters expect. ${other.label} “${other.name}” (${other.pattern || other.name}, ${other.time}/${other.space}) is useful contrast, not your first answer.`,
+      detail: `Interview pick (${interview.pattern || interview.name}, ${prettyComplexityPair(interview.time, interview.space)}) is the strong default recruiters expect. ${other.label} “${other.name}” (${other.pattern || other.name}, ${prettyComplexityPair(other.time, other.space)}) is useful contrast, not your first answer.`,
       mechanics,
     };
   }
@@ -238,13 +239,13 @@ export function approachCompareNote(
     if (sameFamily && sameBigO) {
       return {
         headline: "Difference usually isn’t important",
-        detail: `NeetCode Best and this variant share ${leftPat} at ${best.time}/${best.space}. The gap is mostly implementation detail.`,
+        detail: `NeetCode Best and this variant share ${leftPat} at ${prettyComplexityPair(best.time, best.space)}. The gap is mostly implementation detail.`,
         mechanics: null,
       };
     }
     return {
       headline: `Prefer NeetCode Best (${best.pattern || best.name})`,
-      detail: `Best is ${best.time}/${best.space}. “${other.name}” (${other.pattern || other.name}, ${other.time}/${other.space}) is a secondary framing unless they ask for it.`,
+      detail: `Best is ${prettyComplexityPair(best.time, best.space)}. “${other.name}” (${other.pattern || other.name}, ${prettyComplexityPair(other.time, other.space)}) is a secondary framing unless they ask for it.`,
       mechanics: null,
     };
   }
@@ -252,14 +253,14 @@ export function approachCompareNote(
   if (sameFamily && sameBigO) {
     return {
       headline: "Difference usually isn’t important",
-      detail: `Same pattern and complexity (${left.time}/${left.space}). Treat them as interchangeable variants.`,
+      detail: `Same pattern and complexity (${prettyComplexityPair(left.time, left.space)}). Treat them as interchangeable variants.`,
       mechanics: null,
     };
   }
 
   return {
     headline: "What’s different",
-    detail: `${left.name} (${leftPat}, ${left.time}/${left.space}) vs ${right.name} (${rightPat}, ${right.time}/${right.space}).`,
+    detail: `${left.name} (${leftPat}, ${prettyComplexityPair(left.time, left.space)}) vs ${right.name} (${rightPat}, ${prettyComplexityPair(right.time, right.space)}).`,
     mechanics: null,
   };
 }
@@ -292,12 +293,12 @@ export function interviewWhy(example: CppExample): InterviewWhy {
     reasons.push(example.approach.trim());
   }
   reasons.push(
-    `Interviewers expect this: the standard optimal ${pattern} solution at ${example.time} / ${example.space}. Lead with it when they ask for the best answer.`,
+    `Interviewers expect this: the standard optimal ${pattern} solution at ${prettyComplexity(example.time)} / ${prettyComplexity(example.space)}. Lead with it when they ask for the best answer.`,
   );
   if (alternatives.length) {
     const labels = alternatives.map(item => {
       const name = item.pattern || item.name;
-      if (item.time && item.time !== example.time) return `${name} (${item.time})`;
+      if (item.time && item.time !== example.time) return `${name} (${prettyComplexity(item.time)})`;
       return name;
     });
     reasons.push(

@@ -128,3 +128,17 @@
     @apply font-sans;
   }
 }
+
+/* Big-O / complexity: math-friendly face so n² / · render cleanly (not n ^ 2). */
+.complexityText {
+  font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", Georgia, "Iowan Old Style", serif;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+p.complexityText,
+li.complexityText {
+  white-space: normal;
+  font-weight: 550;
+}

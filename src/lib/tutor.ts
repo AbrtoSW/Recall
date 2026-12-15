@@ -1,5 +1,6 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
+import { prettyComplexity } from "@/lib/complexity";
 import type { CppExample } from "@/lib/cpp";
 
 /** $0 AI Gateway language model with structured-output support. */
@@ -398,7 +399,9 @@ function finalizeUsed(
 }
 
 function compareLabel(kind: "Interview" | "NeetCode", name: string, time: string, space: string) {
-  return `${kind}: ${name} · ${time.replace(/\s+average$/, "")}/${space}`;
+  const t = prettyComplexity(time.replace(/\s+average$/, ""));
+  const s = prettyComplexity(space);
+  return `${kind}: ${name} · ${t}/${s}`;
 }
 
 /** Offline comparative review used when AI_TUTOR_MOCK=1 or the live gateway is unavailable. */

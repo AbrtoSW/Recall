@@ -9,6 +9,8 @@ import {
   approachCompareNote, approachOptionLabel, approachTriggerLabel, buildApproachOptions, interviewWhy,
   type ApproachOption, type CppExample,
 } from "@/lib/cpp";
+import { ComplexityText } from "@/components/complexity-text";
+import { prettyComplexityInText } from "@/lib/complexity";
 import { Button } from "@/components/ui/button";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -61,11 +63,11 @@ function Complexity({ time, space }: { time: string; space: string }) {
     <dl className={styles.complexity}>
       <div>
         <dt>Time</dt>
-        <dd><code>{time}</code></dd>
+        <dd><ComplexityText value={time} className={styles.complexityValue} /></dd>
       </div>
       <div>
         <dt>Space</dt>
-        <dd><code>{space}</code></dd>
+        <dd><ComplexityText value={space} className={styles.complexityValue} /></dd>
       </div>
     </dl>
   );
@@ -135,8 +137,8 @@ function ApproachPicker({
                   )}
                 </span>
                 <span className={styles.approachOptionMeta}>
-                  <span>Time {row.time}</span>
-                  <span>Space {row.space}</span>
+                  <span>Time <ComplexityText value={row.time} /></span>
+                  <span>Space <ComplexityText value={row.space} /></span>
                 </span>
               </span>
             </SelectItem>
@@ -249,7 +251,7 @@ export function CppReference({
             <h3>{why.headline}</h3>
             <ul>
               {why.reasons.map(reason => (
-                <li key={reason}>{reason}</li>
+                <li key={reason} className="complexityText">{prettyComplexityInText(reason)}</li>
               ))}
             </ul>
           </div>
@@ -358,9 +360,11 @@ export function ApproachCompare({ example }: { example: CppExample }) {
       {note && (
         <div className={styles.compareNote} role="note">
           <h3>{note.headline}</h3>
-          <p>{note.detail}</p>
+          <p className="complexityText">{prettyComplexityInText(note.detail)}</p>
           {note.mechanics && (
-            <p className={styles.compareMechanics}>{note.mechanics}</p>
+            <p className={`${styles.compareMechanics} complexityText`}>
+              {prettyComplexityInText(note.mechanics)}
+            </p>
           )}
         </div>
       )}
