@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Sparkles } from "lucide-react";
 import Prism from "prismjs";
 import "prismjs/components/prism-c";
@@ -70,12 +70,90 @@ function Complexity({ time, space }: { time: string; space: string }) {
   );
 }
 
+function approachCodeLabel(row: ApproachOption) {
+  if (row.key === "interview") return `Interview pick · ${row.name}`;
+  if (row.best) return `Best · ${row.name}`;
+  return `${row.label} · ${row.name}`;
+}
+
+function ApproachPicker({
+  id,
+  label,
+  rows,
+  selected,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  rows: ApproachOption[];
+  selected: ApproachOption;
+  onChange: (key: string) => void;
+}) {
+  return (
+    <div className={styles.approachSelect}>
+      <label htmlFor={id}>{label}</label>
+      <Select
+        value={selected.key}
+        onValueChange={value => {
+          if (value != null) onChange(String(value));
+        }}
+      >
+        <SelectTrigger
+          id={id}
+          className={styles.approachTrigger}
+          aria-label={label}
+        >
+          <SelectValue placeholder={label}>
+            {(value: string | null) => {
+              const row = rows.find(item => item.key === value) ?? selected;
+              return (
+                <span className={styles.approachTriggerText}>
+                  <span className={styles.approachBadge}>
+                    {row.best ? `${row.label} · Best` : row.label}
+                  </span>
+                  <span className={styles.approachName}>{row.name}</span>
+                </span>
+              );
+            }}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent
+          align="start"
+          side="bottom"
+          sideOffset={6}
+          alignItemWithTrigger={false}
+          className={styles.approachMenu}
+        >
+          {rows.filter(row => row.key !== selected.key).map(row => (
+            <SelectItem key={row.key} value={row.key} className={styles.approachItem}>
+              <span className={styles.approachOption}>
+                <span className={styles.approachOptionHead}>
+                  <strong>{approachTriggerLabel(row)}</strong>
+                  {row.pattern && row.pattern !== row.name && (
+                    <span className={styles.pattern}>{row.pattern}</span>
+                  )}
+                </span>
+                <span className={styles.approachOptionMeta}>
+                  <span>Time {row.time}</span>
+                  <span>Space {row.space}</span>
+                </span>
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function ApproachDetail({
   selected,
   sources,
+  compact,
 }: {
   selected: ApproachOption;
   sources?: string[];
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(selected);
@@ -103,7 +181,7 @@ function ApproachDetail({
 
   return (
     <div
-      className={`${styles.approachSlide}${open ? ` ${styles.approachSlideOpen}` : ""}`}
+      className={`${styles.approachSlide}${open ? ` ${styles.approachSlideOpen}` : ""}${compact ? ` ${styles.approachSlideCompact}` : ""}`}
       aria-live="polite"
     >
       <div className={styles.approachSlideInner}>
@@ -116,7 +194,7 @@ function ApproachDetail({
           {shown.pattern && <span className={styles.pattern}>{shown.pattern}</span>}
           {shown.best && <span className={styles.bestPattern}><Sparkles size={12} /> Best</span>}
         </p>
-        {shown.key === "interview" && sources && sources.length > 0 && (
+        {!compact && shown.key === "interview" && sources && sources.length > 0 && (
           <p className={styles.sourceTags}>
             Sources: {sources.map(tag => tag.replace(/-/g, " ")).join(" · ")}
           </p>
@@ -155,59 +233,13 @@ export function CppReference({
   return (
     <div className={styles.exampleWorkspace}>
       <aside className={styles.exampleSidebar}>
-        <div className={styles.approachSelect}>
-          <label htmlFor="cpp-approach">Approach</label>
-          <Select
-            value={selected.key}
-            onValueChange={value => {
-              if (value != null) onApproachChange(String(value));
-            }}
-          >
-            <SelectTrigger
-              id="cpp-approach"
-              className={styles.approachTrigger}
-              aria-label="Approach"
-            >
-              <SelectValue placeholder="Approach">
-                {(value: string | null) => {
-                  const row = rows.find(item => item.key === value) ?? selected;
-                  return (
-                    <span className={styles.approachTriggerText}>
-                      <span className={styles.approachBadge}>
-                        {row.best ? `${row.label} · Best` : row.label}
-                      </span>
-                      <span className={styles.approachName}>{row.name}</span>
-                    </span>
-                  );
-                }}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent
-              align="start"
-              side="bottom"
-              sideOffset={6}
-              alignItemWithTrigger={false}
-              className={styles.approachMenu}
-            >
-              {rows.filter(row => row.key !== selected.key).map(row => (
-                <SelectItem key={row.key} value={row.key} className={styles.approachItem}>
-                  <span className={styles.approachOption}>
-                    <span className={styles.approachOptionHead}>
-                      <strong>{approachTriggerLabel(row)}</strong>
-                      {row.pattern && row.pattern !== row.name && (
-                        <span className={styles.pattern}>{row.pattern}</span>
-                      )}
-                    </span>
-                    <span className={styles.approachOptionMeta}>
-                      <span>Time {row.time}</span>
-                      <span>Space {row.space}</span>
-                    </span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <ApproachPicker
+          id="cpp-approach"
+          label="Approach"
+          rows={rows}
+          selected={selected}
+          onChange={onApproachChange}
+        />
 
         <ApproachDetail selected={selected} sources={example.sources} />
 
@@ -254,11 +286,98 @@ export function CppReference({
         <CodeBlock
           key={selected.key}
           code={selected.code}
-          label={selected.key === "interview"
-            ? `Interview pick · ${selected.name}`
-            : selected.best
-              ? `Best · ${selected.name}`
-              : `${selected.label} · ${selected.name}`}
+          label={approachCodeLabel(selected)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function defaultCompareKeys(rows: ApproachOption[]) {
+  const left = rows.find(row => row.key === "interview") ?? rows[0];
+  const right = rows.find(row => row.best && row.key !== left.key)
+    ?? rows.find(row => row.key !== left.key)
+    ?? rows[0];
+  return { left: left.key, right: right.key };
+}
+
+function CompareColumn({
+  id,
+  label,
+  rows,
+  selected,
+  onChange,
+  sources,
+}: {
+  id: string;
+  label: string;
+  rows: ApproachOption[];
+  selected: ApproachOption;
+  onChange: (key: string) => void;
+  sources?: string[];
+}) {
+  return (
+    <div className={styles.compareColumn}>
+      <ApproachPicker
+        id={id}
+        label={label}
+        rows={rows}
+        selected={selected}
+        onChange={onChange}
+      />
+      <ApproachDetail selected={selected} sources={sources} compact />
+      <div className={`${styles.exampleCodePane} ${styles.codePaneOpen}`}>
+        <CodeBlock
+          key={selected.key}
+          code={selected.code}
+          label={approachCodeLabel(selected)}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function ApproachCompare({ example }: { example: CppExample }) {
+  const rows = useMemo(() => buildApproachOptions(example), [example]);
+  const defaults = useMemo(() => defaultCompareKeys(rows), [rows]);
+  const [leftKey, setLeftKey] = useState(defaults.left);
+  const [rightKey, setRightKey] = useState(defaults.right);
+
+  useEffect(() => {
+    setLeftKey(prev => (rows.some(row => row.key === prev) ? prev : defaults.left));
+    setRightKey(prev => (rows.some(row => row.key === prev) ? prev : defaults.right));
+  }, [rows, defaults]);
+
+  const left = rows.find(row => row.key === leftKey) ?? rows[0];
+  const right = rows.find(row => row.key === rightKey) ?? rows[rows.length - 1];
+  const showComparison = (left.key === "interview" || right.key === "interview")
+    && (left.key !== "interview" || right.key !== "interview")
+    && !!example.neetcode.comparison?.trim();
+
+  return (
+    <div className={styles.compareWorkspace}>
+      {showComparison && (
+        <div className={styles.compareNote} role="note">
+          <h3>What’s different</h3>
+          <p>{example.neetcode.comparison}</p>
+        </div>
+      )}
+      <div className={styles.compareGrid}>
+        <CompareColumn
+          id="cpp-compare-left"
+          label="Left"
+          rows={rows}
+          selected={left}
+          onChange={setLeftKey}
+          sources={example.sources}
+        />
+        <CompareColumn
+          id="cpp-compare-right"
+          label="Right"
+          rows={rows}
+          selected={right}
+          onChange={setRightKey}
+          sources={example.sources}
         />
       </div>
     </div>

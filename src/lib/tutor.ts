@@ -128,7 +128,8 @@ Output contract (strict):
 Scoring rules:
 - solutionQuality: "good" if the attempt looks correct/clear; "okay" if partial or messy; "weak" if wrong/unclear. Independent of interview-pick match.
 - focusInterview: true when they should rehearse the interview pick next (mismatch or weak recall); false when they already match it.
-- Match interview pick (same approach family + complexity) → verdict "solid", improvements [], focusInterview false, solutionQuality usually "good".
+- Match interview pick (same approach family + complexity) → verdict "solid", score 9, improvements [], focusInterview false, solutionQuality usually "good". Renamed variables / wording / int types that keep the same algorithm still match.
+- Do NOT dock to 8 for missing Big-O in notes, style nits, or non-exact wording when the approach family matches — optional notesFeedback only.
 - Correct but different approach than interview pick → "minor_gaps", score 6–8, solutionQuality "good", focusInterview true. One improvement: rehearse the interview pick by name.
 - Matching NeetCode Best while missing the interview pick still counts as different unless Best and interview share the same pattern.
 - No micro-optimizations or style nits when the only gap is approach mismatch.
@@ -189,12 +190,26 @@ function hasBuySellPointers(code: string) {
     && (/\br\b/.test(code) || /\bright\b/.test(code));
 }
 
+/** Two-pointer rain-water / container style: L/R indices + running max + accumulated water. */
+function hasTwoPointerRunningMax(code: string) {
+  const hasEnds = (/\bl\b/.test(code) || /\bleft\b/.test(code) || /\bi\b/.test(code))
+    && (/\br\b/.test(code) || /\bright\b/.test(code) || /\bj\b/.test(code));
+  const hasMax = /\b(leftmax|rightmax|maxleft|maxright|maxl|maxr)\b/.test(code)
+    || (/\bmax\s*\(/.test(code) && /\bmax\b/.test(code));
+  const hasWater = /\b(water|result|ans|trapped|area)\b/.test(code);
+  return /\bwhile\b/.test(code) && hasEnds && hasMax && hasWater;
+}
+
 function sameApproach(learner: string, reference: string) {
   if (!learner || !reference) return false;
   if (hasMapLookup(learner) && hasMapLookup(reference)) return true;
   if (hasSetScan(learner) && hasSetScan(reference)) return true;
   if (hasRunningMinBuy(learner) && hasRunningMinBuy(reference)) return true;
-  if (hasBuySellPointers(learner) && hasBuySellPointers(reference)) return true;
+  if (hasBuySellPointers(learner) && hasBuySellPointers(reference)
+    && !hasTwoPointerRunningMax(learner) && !hasTwoPointerRunningMax(reference)) {
+    return true;
+  }
+  if (hasTwoPointerRunningMax(learner) && hasTwoPointerRunningMax(reference)) return true;
   const markers = [
     ["queue", "bfs"],
     ["stack"],
@@ -444,9 +459,10 @@ export function offlineTutorReview(input: {
   );
 
   // High score only when the learner matches the interview pick, not merely any correct approach.
+  // Matching approach family scores 9 even when notes omit Big-O (feedback only, no dock).
   if (matchesInterview) {
     return {
-      score: notesMentionComplexity || !notes ? 9 : 8,
+      score: 9,
       verdict: "solid",
       solutionQuality: "good",
       focusInterview: false,

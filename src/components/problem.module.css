@@ -253,6 +253,51 @@
   align-items: start;
   min-width: 0;
 }
+.compareWorkspace {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.compareNote {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f3faf6;
+  border: 1px solid #d7e8df;
+}
+.compareNote h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  color: #1f3a30;
+  text-transform: none;
+  line-height: 1.35;
+}
+.compareNote p {
+  margin: 0;
+  font-size: 13px;
+  color: #294138;
+  line-height: 1.5;
+}
+.compareGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.compareColumn {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  align-content: start;
+}
+.approachSlideCompact .howItWorks p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .exampleSidebar {
   display: grid;
   gap: 10px;
@@ -496,6 +541,7 @@
 @media (max-width: 900px) {
   .exampleWorkspace { grid-template-columns: minmax(0, 1fr); }
   .exampleSidebar { position: static; }
+  .compareGrid { grid-template-columns: minmax(0, 1fr); }
 }
 .compare { display: grid; gap: 3px; margin-bottom: 0; }
 .compare .columns {

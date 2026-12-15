@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CodeXml,
-  FileCode2, History, Pencil, Pin, Plus,
+  Columns2, FileCode2, History, Pencil, Pin, Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,10 +23,13 @@ import styles from "./problem.module.css";
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
   loading: () => <p className={styles.tabLoading} role="status">Loading C++23 solutions…</p>,
 });
+const ApproachCompare = dynamic(() => import("./cpp-reference").then(m => m.ApproachCompare), {
+  loading: () => <p className={styles.tabLoading} role="status">Loading approach compare…</p>,
+});
 
 type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample };
 type Draft = NonNullable<Update["solution"]>;
-type View = "example" | "mine";
+type View = "example" | "compare" | "mine";
 const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
 const grades = [
   { grade: 1, label: "Again", hint: "Forgot or needed help" },
@@ -338,7 +341,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           </div>
         </section>
       ) : (
-        <div className={`${styles.layout}${tutorOpen ? ` ${styles.tutorExpanded}` : ""}`}>
+        <div className={`${styles.layout}${tutorOpen || view === "example" || view === "compare" ? ` ${styles.tutorExpanded}` : ""}`}>
           <div className={styles.main}>
             <section className={styles.panel} ref={solutionPanel} tabIndex={-1} aria-label="Solution">
               <div className={styles.toolbar}>
@@ -346,6 +349,11 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   {example && (
                     <Button variant="ghost" aria-pressed={view === "example"} onClick={() => setView("example")}>
                       <CodeXml /> C++23 examples
+                    </Button>
+                  )}
+                  {example && approachOptions.length >= 2 && (
+                    <Button variant="ghost" aria-pressed={view === "compare"} onClick={() => setView("compare")}>
+                      <Columns2 /> Compare
                     </Button>
                   )}
                   <Button variant="ghost" aria-pressed={view === "mine"}
@@ -420,6 +428,8 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                       approachKey={approachKey}
                       onApproachChange={setApproachKey}
                     />
+                  ) : view === "compare" && example ? (
+                    <ApproachCompare example={example} />
                   ) : (
                     <>
                       <div className={styles.row}>
@@ -498,8 +508,8 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
               {!error?.rating && alert}
             </section>
           </div>
-          {!tutorOpen && (
-            <HistoryPanel problem={data} selected={view === "example" ? undefined : solution?.id} disabled={busy || !!draft} choose={id => {
+          {!tutorOpen && view === "mine" && (
+            <HistoryPanel problem={data} selected={solution?.id} disabled={busy || !!draft} choose={id => {
               setView("mine");
               setSelected(id);
               solutionPanel.current?.focus({ preventScroll: true });
