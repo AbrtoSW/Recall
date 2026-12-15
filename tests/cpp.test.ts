@@ -27,7 +27,14 @@ test("every roadmap problem compares an interview pick with its NeetCode C++ ref
     assert.ok(best.pattern, slug);
     assert.equal(example.neetcode.pattern, best.pattern, slug);
     assert.equal(example.neetcode.code, best.code, slug);
+    assert.equal(example.pattern, best.pattern, slug);
+    assert.match(example.neetcode.comparison, /./, slug);
   }
+  const stock = cppExample("best-time-to-buy-and-sell-stock")!;
+  assert.equal(stock.pattern, "Dynamic Programming");
+  assert.match(stock.name, /min-buy|DP|Dynamic/i);
+  assert.match(stock.code, /min_buy|minBuy|cheapest/);
+  assert.match(stock.neetcode.comparison, /Dynamic Programming/);
   assert.equal(sources.size, 150);
   assert.equal(cppExample("not-on-the-roadmap"), undefined);
   assert.equal(cppExample("constructor"), undefined);

@@ -19,6 +19,8 @@ export type NeetcodeApproach = Implementation & {
 
 export type CppExample = Implementation & {
   approach: string;
+  /** NeetCode Best pattern this interview pick is meant to rehearse. */
+  pattern?: string;
   neetcode: Implementation & {
     file: string;
     comparison: string;
@@ -86,6 +88,8 @@ const examples = new Map(
     const best = approaches.find(item => item.best) ?? approaches[approaches.length - 1];
     return [slug, {
       ...example,
+      // Interview pick rehearses the same pattern family as NeetCode Best.
+      pattern: example.pattern || best.pattern,
       neetcode: {
         ...example.neetcode,
         name: best.name,
@@ -94,6 +98,7 @@ const examples = new Map(
         space: best.space,
         url: site.url,
         code: bestCode,
+        comparison: alignComparison(example.neetcode.comparison, example.name, best),
         approaches,
       },
     }] as const;
@@ -181,4 +186,15 @@ function cleanComplexity(value?: string | null) {
   const text = value.trim();
   if (!text || text === "-" || !/[Oo]\(/.test(text) || /time complexity/i.test(text)) return null;
   return text.startsWith("O") || text.startsWith("o") ? text.replace(/^o/, "O") : `O(${text})`.replace(/^O\(O\(/, "O(");
+}
+
+/** Keep authored comparisons, but always name NeetCode Best when the text still describes an older approach. */
+function alignComparison(comparison: string, interviewName: string, best: NeetcodeApproach) {
+  const text = comparison.trim();
+  const needle = best.pattern.toLowerCase();
+  const alreadyNamesBest = text.toLowerCase().includes(needle)
+    || text.toLowerCase().includes(best.name.toLowerCase())
+    || /\bbest\b/i.test(text);
+  if (alreadyNamesBest) return text;
+  return `${text} NeetCode Best is ${best.pattern} (${best.name}); rehearse that pattern with the interview pick (${interviewName}).`;
 }

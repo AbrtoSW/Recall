@@ -71,11 +71,13 @@ function buildRows(example: CppExample): Row[] {
         code: example.neetcode.code,
         best: true,
       }];
+  const interviewPattern = example.pattern || bestPattern(approaches, example);
   return [
     {
       key: "interview",
       label: "Interview pick",
       name: example.name,
+      pattern: interviewPattern,
       time: example.time,
       space: example.space,
       code: example.code,
@@ -91,6 +93,15 @@ function buildRows(example: CppExample): Row[] {
       best: item.best,
     })),
   ];
+}
+
+function bestPattern(
+  approaches: NonNullable<CppExample["neetcode"]["approaches"]>,
+  example: CppExample,
+) {
+  return approaches.find(item => item.best)?.pattern
+    || example.neetcode.pattern
+    || undefined;
 }
 
 export function CppReference({ example, title }: { example: CppExample; title: string }) {
@@ -140,6 +151,9 @@ export function CppReference({ example, title }: { example: CppExample; title: s
       <p className={styles.bestLine} role="status">
         <strong>Best pattern for this problem:</strong> {best.pattern}
         <span> · {best.name}</span>
+        {example.pattern === best.pattern && (
+          <span> · Interview pick matches this pattern</span>
+        )}
       </p>
     )}
     <div className={`${styles.row} ${styles.compareTools}`}>

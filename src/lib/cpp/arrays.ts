@@ -776,37 +776,39 @@ public:
     },
   },
   "best-time-to-buy-and-sell-stock": {
-    name: "Running minimum price",
-    approach: "For each sale day, the best purchase price is the lowest price seen so far. Start the profit at zero to allow skipping the trade.",
+    name: "One-pass min-buy DP",
+    pattern: "Dynamic Programming",
+    approach: "Dynamic Programming: keep the cheapest buy so far and the best profit. On each day, sell against that min buy, then update the min. Same O(n)/O(1) idea as a sliding window, without needing two indices.",
     time: "O(n)",
     space: "O(1)",
     code: `class Solution {
 public:
     int maxProfit(vector<int>& prices) {
-        int cheapest = INT_MAX, best = 0;
-        for (int price : prices) {
-            cheapest = min(cheapest, price);
-            best = max(best, price - cheapest);
+        if (prices.empty()) return 0;
+        int best = 0;
+        int min_buy = prices.front();
+        for (int sell : prices) {
+            best = max(best, sell - min_buy);
+            min_buy = min(min_buy, sell);
         }
         return best;
     }
 };`,
     neetcode: {
       file: "0121-best-time-to-buy-and-sell-stock.cpp",
-      name: "Buy and sell pointers",
+      name: "Dynamic Programming",
       time: "O(n)",
       space: "O(1)",
-      comparison: "Both track the best purchase so far. NeetCode keeps the buy index, which is useful if asked for dates; the primary needs only the price.",
+      comparison: "Both use NeetCode Best’s Dynamic Programming pattern: one pass, running min buy, running max profit. NeetCode’s middle Two Pointers framing is the same asymptotics with buy/sell indices; the interview pick matches Best and stays idiomatic C++23.",
       code: `class Solution {
 public:
     int maxProfit(vector<int>& prices) {
-        int maxP = 0, l = 0, r = 0;
-        while (r < prices.size()) {
-            if (prices[r] > prices[l])
-                maxP = max(maxP, prices[r] - prices[l]);
-            else
-                l = r;
-            ++r;
+        int maxP = 0;
+        int minBuy = prices[0];
+
+        for (int& sell : prices) {
+            maxP = max(maxP, sell - minBuy);
+            minBuy = min(minBuy, sell);
         }
         return maxP;
     }
