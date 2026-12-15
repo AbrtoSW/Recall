@@ -104,7 +104,9 @@ function bestPattern(
     || undefined;
 }
 
-export function CppReference({ example, title }: { example: CppExample; title: string }) {
+export function CppReference({ example, title, topic }: {
+  example: CppExample; title: string; topic?: string | null;
+}) {
   const rows = buildRows(example);
   const bestIndex = Math.max(0, rows.findIndex(row => row.best));
   const [choice, setChoice] = useState(bestIndex);
@@ -147,12 +149,22 @@ export function CppReference({ example, title }: { example: CppExample; title: s
     </div>
     <p><strong>Interview pick:</strong> {example.approach}</p>
     <p><strong>Comparison:</strong> {example.neetcode.comparison}</p>
-    {best?.pattern && (
+    {(topic || best?.pattern) && (
       <p className={styles.bestLine} role="status">
-        <strong>Best pattern for this problem:</strong> {best.pattern}
-        <span> · {best.name}</span>
-        {example.pattern === best.pattern && (
-          <span> · Interview pick matches this pattern</span>
+        {topic && (
+          <>
+            <strong>Roadmap topic:</strong> {topic}
+            {best?.pattern && <span> · </span>}
+          </>
+        )}
+        {best?.pattern && (
+          <>
+            <strong>Best approach:</strong> {best.pattern}
+            {best.name && best.name !== best.pattern && <span> · {best.name}</span>}
+            {example.pattern === best.pattern && (
+              <span> · Interview pick matches Best</span>
+            )}
+          </>
         )}
       </p>
     )}

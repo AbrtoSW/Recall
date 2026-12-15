@@ -1,9 +1,9 @@
-import { xai } from "@ai-sdk/xai";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { CppExample } from "@/lib/cpp";
 
-export const TUTOR_MODEL = "grok-4-1-fast-non-reasoning";
+/** $0 AI Gateway language model with structured-output support. */
+export const TUTOR_MODEL = "nvidia/nemotron-3.5-lightning-free";
 const CODE_LIMIT = 6000;
 const NOTES_LIMIT = 4000;
 
@@ -155,7 +155,7 @@ function sameApproach(learner: string, reference: string) {
   );
 }
 
-/** Offline comparative review used when AI_TUTOR_MOCK=1 or xAI is unavailable. */
+/** Offline comparative review used when AI_TUTOR_MOCK=1 or the live gateway is unavailable. */
 export function offlineTutorReview(input: {
   code: string;
   notes: string;
@@ -264,13 +264,13 @@ function errorText(error: unknown) {
 
 export function tutorUnavailableMessage(error: unknown, mode: "demo" | "owner") {
   const message = errorText(error);
-  if (/api key|authentication|unauthorized|401|XAI_API_KEY/i.test(message)) {
+  if (/api key|authentication|unauthorized|401|403|oidc|AI_GATEWAY/i.test(message)) {
     return mode === "demo"
-      ? "Set XAI_API_KEY locally to use the live Grok tutor."
-      : "Set XAI_API_KEY in Vercel Production to use the live Grok tutor.";
+      ? "Set AI_GATEWAY_API_KEY locally to use the live free AI Gateway tutor."
+      : "AI Gateway auth failed on this deployment. Showing offline review when available.";
   }
   if (/credit|quota|billing|insufficient|rate limit|429/i.test(message)) {
-    return "xAI rate limit or quota reached. Try again shortly.";
+    return "AI Gateway rate limit reached. Try again shortly.";
   }
   return null;
 }
@@ -282,13 +282,17 @@ function offlineNotice(reason: "mock" | "missing_key" | "error"): TutorNotice {
   if (reason === "missing_key") {
     return {
       kind: "offline",
-      message: "Add XAI_API_KEY for live Grok reviews. Showing an offline review against your bundled references.",
+      message: "No AI Gateway credentials here. Showing an offline review against your bundled references. On Vercel, OIDC is used automatically; locally set AI_GATEWAY_API_KEY.",
     };
   }
   return {
     kind: "offline",
-    message: "Live Grok tutor was unavailable. Showing an offline review against your bundled references.",
+    message: "Live AI Gateway tutor was unavailable. Showing an offline review against your bundled references.",
   };
+}
+
+function hasGatewayAuth() {
+  return !!(process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim());
 }
 
 export async function reviewWithTutor(input: {
@@ -309,7 +313,7 @@ export async function reviewWithTutor(input: {
     };
   }
 
-  if (!process.env.XAI_API_KEY?.trim()) {
+  if (!hasGatewayAuth()) {
     return {
       review: offlineTutorReview(input),
       model: "offline-fallback" as const,
@@ -319,7 +323,8 @@ export async function reviewWithTutor(input: {
 
   try {
     const { output } = await generateText({
-      model: xai(TUTOR_MODEL),
+      // String model IDs route through Vercel AI Gateway by default.
+      model: TUTOR_MODEL,
       maxOutputTokens: 700,
       temperature: 0.2,
       instructions,
@@ -338,7 +343,7 @@ export async function reviewWithTutor(input: {
     return { review, model: TUTOR_MODEL };
   } catch (error) {
     if (process.env.AI_TUTOR_MOCK === "0") throw error;
-    console.error("tutor xai failed", error);
+    console.error("tutor gateway failed", error);
     return {
       review: offlineTutorReview(input),
       model: "offline-fallback" as const,

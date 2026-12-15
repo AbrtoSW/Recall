@@ -287,7 +287,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           <h1>{title}</h1>
           <div className={styles.meta}>
             <span className={styles.badge} data-difficulty={difficulty}>{difficulty}</span>
-            {revealed && topic && <span>{topic}</span>}
+            {revealed && topic && <span>Roadmap · {topic}</span>}
             {due && (
               <span>
                 <CalendarDays size={15} />
@@ -346,7 +346,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
               <div className={`${styles.solutionSplit}${tutorOpen ? ` ${styles.tutorOpen}` : ""}`}>
                 <div className={styles.solutionPane}>
                   {view === "example" && example ? (
-                    <CppReference example={example} title={title} />
+                    <CppReference example={example} title={title} topic={topic} />
                   ) : (
                     <>
                       <div className={styles.row}>

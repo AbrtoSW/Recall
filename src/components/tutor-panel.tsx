@@ -54,7 +54,7 @@ async function askTutor(slug: string, payload: Payload): Promise<TutorAskResult>
     if (!response.ok) return { error: "Couldn’t reach the tutor. Check your connection and try again." };
     return {
       review: result.review,
-      model: result.model ?? "grok-4-1-fast-non-reasoning",
+      model: result.model ?? "nvidia/nemotron-3.5-lightning-free",
       notice: result.notice ?? null,
     };
   } catch {
