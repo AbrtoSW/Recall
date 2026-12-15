@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Brackets, CalendarDays, Check, ChevronRight, Clock3, CodeXml, Compass, Flame, Hash, Layers, Network, PanelsTopLeft, ScanLine, SlidersHorizontal } from "lucide-react";
-import { catalog, dueQueue, exploreQueue } from "@/lib/catalog";
+import { catalog, dueQueue, exploreQueue, exploreTopic } from "@/lib/catalog";
 import type { Dashboard, Problem, Summary } from "@/lib/types";
 import { AddProblem } from "./workspace";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./ui/dropdown-menu";
@@ -84,7 +84,7 @@ function Queue({ queue, today }: { queue: Summary[]; today: string }) {
   </section>;
 }
 
-function Explore({ items }: { items: Problem[] }) {
+function Explore({ items, topic }: { items: Problem[]; topic: string | null }) {
   if (!items.length) {
     return <section className="panel card suggestion">
       <h2 className="section-title"><Compass size={20} />Explore</h2>
@@ -95,7 +95,11 @@ function Explore({ items }: { items: Problem[] }) {
     <div className="section-title">
       <h2>New to explore <span className="count">{items.length}</span></h2>
     </div>
-    <p className="explore-hint">Next untried problems from topics you’ve started, then the roadmap order.</p>
+    <p className="explore-hint">
+      {topic
+        ? `Up to 3 new problems in ${topic} — stay with the pattern you’re studying.`
+        : "Up to 3 new problems in your current NeetCode topic."}
+    </p>
     <div className="queue-row labels"><span>Problem</span><span>Difficulty</span><span>Topic</span></div>
     {items.map(p => {
       const Icon = tiles[p.topic as keyof typeof tiles] ?? CodeXml;
@@ -113,6 +117,7 @@ export function Today({ data }: { data: Dashboard }) {
   const { problems, today } = data;
   const queue = dueQueue(data);
   const explore = exploreQueue(data);
+  const studying = exploreTopic(data);
   const late = queue.filter(p => p.due! < today).length;
   const upcoming = problems.flatMap(p => p.due ? [p.due] : []).sort()[0];
   return <>
@@ -137,7 +142,7 @@ export function Today({ data }: { data: Dashboard }) {
           <h2 className="section-title"><Clock3 size={20} />Review queue</h2>
           <p className="empty">{upcoming ? `Nothing due today. Next review on ${dateLabel(upcoming)}.` : "No reviews scheduled yet."}</p>
         </section>}
-        <Explore items={explore} />
+        <Explore items={explore} topic={studying} />
       </div>
       <aside className="sidebar"><Progress problems={problems} /><Activity {...data} /></aside>
     </div>

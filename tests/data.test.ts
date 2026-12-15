@@ -61,21 +61,35 @@ test("FSRS intervals never exceed the interview-prep maximum", async () => {
   assert.equal(card.scheduledDays, MAX_INTERVAL_DAYS);
 });
 
-test("explore queue prefers open topics already started", () => {
-  const started = catalog.filter(p => p.topic === catalog[0].topic).slice(0, 2);
-  const problems = started.map((p, i) => ({
-    ...p,
-    solved: true,
-    due: null,
-    lastAttempt: "2026-11-01T12:00:00.000Z",
-    bestId: null,
-    versions: 1,
-    attempts: 1 + i,
-  }));
-  const picks = exploreQueue({ problems }, 3);
-  assert.ok(picks.length);
-  assert.equal(picks[0].topic, catalog[0].topic);
-  assert.ok(!problems.some(p => p.slug === picks[0].slug));
+test("explore queue stays in the active topic and caps at three", () => {
+  const firstTopic = catalog[0].topic;
+  const secondTopic = catalog.find(p => p.topic !== firstTopic)!.topic;
+  const inFirst = catalog.filter(p => p.topic === firstTopic);
+  const inSecond = catalog.filter(p => p.topic === secondTopic);
+  const problems = [
+    ...inFirst.slice(0, 2).map((p, i) => ({
+      ...p,
+      solved: true,
+      due: null,
+      lastAttempt: `2026-11-0${1 + i}T12:00:00.000Z`,
+      bestId: null,
+      versions: 1,
+      attempts: 1,
+    })),
+    ...inSecond.slice(0, 2).map((p, i) => ({
+      ...p,
+      solved: true,
+      due: null,
+      lastAttempt: `2026-10-0${1 + i}T12:00:00.000Z`,
+      bestId: null,
+      versions: 1,
+      attempts: 1,
+    })),
+  ];
+  const picks = exploreQueue({ problems });
+  assert.ok(picks.length && picks.length <= 3);
+  assert.ok(picks.every(p => p.topic === firstTopic));
+  assert.ok(picks.every(p => !problems.some(row => row.slug === p.slug)));
 });
 
 const problem = catalog[0];

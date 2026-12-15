@@ -77,40 +77,51 @@ function ApproachDetail({
   selected: ApproachOption;
   sources?: string[];
 }) {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    setVisible(false);
-    const id = requestAnimationFrame(() => {
-      requestAnimationFrame(() => setVisible(true));
-    });
-    return () => cancelAnimationFrame(id);
-  }, [selected.key]);
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(selected);
+  const first = useRef(true);
 
-  const summary = selected.summary?.trim()
-    || (selected.pattern
-      ? `${selected.pattern} approach — compare the code on the right with the interview pick.`
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      setShown(selected);
+      const id = requestAnimationFrame(() => setOpen(true));
+      return () => cancelAnimationFrame(id);
+    }
+    setOpen(false);
+    const timer = window.setTimeout(() => {
+      setShown(selected);
+      requestAnimationFrame(() => setOpen(true));
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [selected]);
+
+  const summary = shown.summary?.trim()
+    || (shown.pattern
+      ? `${shown.pattern} approach — compare the code on the right with the interview pick.`
       : "Compare this approach with the interview pick on the right.");
 
   return (
     <div
-      key={selected.key}
-      className={`${styles.approachDetail}${visible ? ` ${styles.approachDetailOpen}` : ""}`}
+      className={`${styles.approachSlide}${open ? ` ${styles.approachSlideOpen}` : ""}`}
       aria-live="polite"
     >
-      <div className={styles.howItWorks}>
-        <h3>How it works</h3>
-        <p>{summary}</p>
-      </div>
-      <Complexity time={selected.time} space={selected.space} />
-      <p className={styles.approachMeta} aria-label={approachOptionLabel(selected)}>
-        {selected.pattern && <span className={styles.pattern}>{selected.pattern}</span>}
-        {selected.best && <span className={styles.bestPattern}><Sparkles size={12} /> Best</span>}
-      </p>
-      {selected.key === "interview" && sources && sources.length > 0 && (
-        <p className={styles.sourceTags}>
-          Sources: {sources.map(tag => tag.replace(/-/g, " ")).join(" · ")}
+      <div className={styles.approachSlideInner}>
+        <div className={styles.howItWorks}>
+          <h3>How it works</h3>
+          <p>{summary}</p>
+        </div>
+        <Complexity time={shown.time} space={shown.space} />
+        <p className={styles.approachMeta} aria-label={approachOptionLabel(shown)}>
+          {shown.pattern && <span className={styles.pattern}>{shown.pattern}</span>}
+          {shown.best && <span className={styles.bestPattern}><Sparkles size={12} /> Best</span>}
         </p>
-      )}
+        {shown.key === "interview" && sources && sources.length > 0 && (
+          <p className={styles.sourceTags}>
+            Sources: {sources.map(tag => tag.replace(/-/g, " ")).join(" · ")}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
