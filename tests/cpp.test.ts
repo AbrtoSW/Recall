@@ -5,7 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { catalog } from "../src/lib/catalog";
-import { cppExample } from "../src/lib/cpp";
+import { cppExample, interviewWhy } from "../src/lib/cpp";
+
+test("interviewWhy names Best and other approaches for stock", () => {
+  const stock = cppExample("best-time-to-buy-and-sell-stock")!;
+  const why = interviewWhy(stock);
+  assert.match(why, /Dynamic Programming|C\+\+23/i);
+  assert.match(why, /Best|over|Two Pointers|interview/i);
+});
 
 test("every roadmap problem compares an interview pick with its NeetCode C++ reference", () => {
   const sources = new Set<string>();

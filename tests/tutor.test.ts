@@ -21,6 +21,8 @@ test("tutor review schema accepts a solid empty-improvements payload", () => {
   const review = tutorReview.parse({
     score: 9,
     verdict: "solid",
+    solutionQuality: "good",
+    focusInterview: false,
     summary: "Matches the interview hash-set approach.",
     used,
     strengths: ["Correct early return", "Clear notes"],
@@ -34,6 +36,8 @@ test("tutor review schema accepts a solid empty-improvements payload", () => {
   assert.equal(review.verdict, "solid");
   assert.deepEqual(review.improvements, []);
   assert.equal(review.used.pattern, "Hash Set");
+  assert.equal(review.solutionQuality, "good");
+  assert.equal(review.focusInterview, false);
 });
 
 test("prompt includes both interview and NeetCode references when available", () => {
@@ -137,6 +141,8 @@ public:
   assert.equal(review.used.time, "O(n)");
   assert.equal(review.used.space, "O(1)");
   assert.match(review.summary, /Two Pointers/);
+  assert.equal(review.solutionQuality, "good");
+  assert.equal(review.focusInterview, true);
 });
 
 test("detectUsed never returns Custom/unclear for nested loops", () => {

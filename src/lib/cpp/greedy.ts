@@ -426,7 +426,7 @@ public:
     vector<vector<int>> insert(vector<vector<int>>& intervals, vector<int>& newInterval) {
         vector<vector<int>> result;
         int left = newInterval[0], right = newInterval[1];
-        int i = 0, n = intervals.size();
+        int i = 0, n = ssize(intervals);
         while (i < n && intervals[i][1] < left) {
             result.push_back(intervals[i++]);
         }
@@ -754,7 +754,7 @@ public:
     code: `class Solution {
 public:
     void rotate(vector<vector<int>>& matrix) {
-        int n = matrix.size();
+        const int n = ssize(matrix);
         for (int row = 0; row < n; ++row) {
             for (int col = row + 1; col < n; ++col) {
                 swap(matrix[row][col], matrix[col][row]);
@@ -877,7 +877,7 @@ public:
 public:
     void setZeroes(vector<vector<int>>& matrix) {
         if (matrix.empty() || matrix[0].empty()) return;
-        int rows = matrix.size(), cols = matrix[0].size();
+        const int rows = ssize(matrix), cols = ssize(matrix[0]);
         bool clearRow = ranges::any_of(matrix[0], [](int x) { return x == 0; });
         bool clearCol = ranges::any_of(matrix, [](const auto& row) { return row[0] == 0; });
 

@@ -135,6 +135,14 @@ function TutorResult({ review, model }: { review: TutorReview; model: string | n
         <strong>{review.score}/10</strong>
         <span className={styles.tutorVerdict}>{label(review.verdict)}</span>
       </div>
+      <div className={styles.tutorFlags} aria-label="Solution assessment">
+        <span className={styles.tutorFlag} data-kind={review.solutionQuality}>
+          {qualityLabel(review.solutionQuality)}
+        </span>
+        <span className={styles.tutorFlag} data-focus={review.focusInterview ? "yes" : "no"}>
+          {review.focusInterview ? "Focus interview pick" : "Interview pick covered"}
+        </span>
+      </div>
 
       <div className={styles.tutorUsed} aria-label="Your attempt">
         <h3>Your attempt</h3>
@@ -193,4 +201,10 @@ function label(verdict: TutorReview["verdict"]) {
   if (verdict === "solid") return "Solid";
   if (verdict === "minor_gaps") return "Minor gaps";
   return "Needs work";
+}
+
+function qualityLabel(quality: TutorReview["solutionQuality"]) {
+  if (quality === "good") return "Good solution";
+  if (quality === "okay") return "Okay solution";
+  return "Weak solution";
 }

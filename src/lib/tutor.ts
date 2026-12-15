@@ -18,6 +18,10 @@ export const tutorRequest = z.object({
 export const tutorReview = z.object({
   score: z.number().int().min(1).max(10),
   verdict: z.enum(["solid", "minor_gaps", "needs_work"]),
+  /** Correctness / clarity of what they wrote, independent of interview-pick match. */
+  solutionQuality: z.enum(["good", "okay", "weak"]),
+  /** True when they should rehearse the interview pick next. */
+  focusInterview: z.boolean(),
   /** One short sentence. No filler. */
   summary: z.string().max(160),
   /** What the learner actually used. */
@@ -122,11 +126,13 @@ Output contract (strict):
 - comparedTo.interview / comparedTo.neetcode: short labels, not essays (e.g. "Interview: One-pass min-buy DP · O(n)/O(1)").
 
 Scoring rules:
-- Match interview pick (same approach family + complexity) → verdict "solid", improvements [].
-- Correct but different approach than interview pick → "minor_gaps", score 6–8. One improvement: rehearse the interview pick by name.
+- solutionQuality: "good" if the attempt looks correct/clear; "okay" if partial or messy; "weak" if wrong/unclear. Independent of interview-pick match.
+- focusInterview: true when they should rehearse the interview pick next (mismatch or weak recall); false when they already match it.
+- Match interview pick (same approach family + complexity) → verdict "solid", improvements [], focusInterview false, solutionQuality usually "good".
+- Correct but different approach than interview pick → "minor_gaps", score 6–8, solutionQuality "good", focusInterview true. One improvement: rehearse the interview pick by name.
 - Matching NeetCode Best while missing the interview pick still counts as different unless Best and interview share the same pattern.
 - No micro-optimizations or style nits when the only gap is approach mismatch.
-- score is interview-recall readiness for the interview pick, not raw LeetCode correctness.
+- score is interview-recall readiness for the interview pick, not raw LeetCode correctness alone.
 - No motivational filler. No hallucinated acceptance claims.`;
 
 const BOILERPLATE = new Set([
@@ -413,6 +419,8 @@ export function offlineTutorReview(input: {
     return {
       score: notesMentionComplexity ? 6 : 5,
       verdict: "minor_gaps",
+      solutionQuality: "okay",
+      focusInterview: true,
       summary: "Notes only — paste code to compare against the interview pick.",
       used,
       strengths: notesMentionComplexity ? ["Notes mention complexity."] : [],
@@ -440,6 +448,8 @@ export function offlineTutorReview(input: {
     return {
       score: notesMentionComplexity || !notes ? 9 : 8,
       verdict: "solid",
+      solutionQuality: "good",
+      focusInterview: false,
       summary: "Matches the interview pick — same approach family and complexity.",
       used,
       strengths: [
@@ -472,6 +482,8 @@ export function offlineTutorReview(input: {
       ? (notesMentionComplexity ? 7 : 6)
       : Math.max(3, Math.min(6, Math.round(3 + best * 4))),
     verdict: validAlternate || improvements.length <= 1 ? "minor_gaps" : "needs_work",
+    solutionQuality: validAlternate ? "good" : best >= 0.4 ? "okay" : "weak",
+    focusInterview: true,
     summary: validAlternate
       ? `Used ${used.pattern}; correct but not the interview pick.`
       : input.example

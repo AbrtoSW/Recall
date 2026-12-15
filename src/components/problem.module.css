@@ -205,35 +205,60 @@
 .tutor > p { font-size: 14px; color: #33493e; margin-top: 4px; }
 .example { min-width: 0; }
 .panel > .example { container-type: inline-size; }
-.example p { font-size: 14px; color: #33493e; margin-top: 10px; }
-.compareTools { margin-block: 14px; }
-.sourceLinks, .sourceLinks a { display: flex; align-items: center; gap: 3px; }
-.sourceLinks { flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #426756; }
-.sourceLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.comparisonDialog {
-  width: calc(100% - 32px);
-  max-width: 1440px;
-  max-height: 92dvh;
-  overflow: auto;
-  grid-template-columns: minmax(0, 1fr);
-  padding: clamp(16px, 2vw, 28px);
-}
-.sideBySide {
+.exampleWorkspace {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(240px, 0.95fr) minmax(0, 1.25fr);
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
 }
-.sideBySide .example {
-  display: flex;
-  flex-direction: column;
+.exampleSidebar {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  align-content: start;
+  position: sticky;
+  top: 12px;
 }
-.costs { flex: 1; font-size: 13px; color: #53675d; padding-block: 4px 12px; }
-.comparisonDialog .example pre { height: 56dvh; max-height: 680px; }
-@media (max-width: 860px) {
-  .sideBySide { grid-template-columns: minmax(0, 1fr); }
-  .comparisonDialog .example pre { height: 40dvh; }
+.exampleCodePane { min-width: 0; }
+.exampleCodePane pre.exampleCode,
+.exampleWorkspace pre.exampleCode {
+  max-height: min(68vh, 640px);
 }
-.compare { display: grid; gap: 4px; margin-bottom: 16px; }
+.whyPick {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f3faf6;
+  border: 1px solid #d7e8df;
+}
+.whyPick h3 {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.whyPick p {
+  margin: 0;
+  font-size: 13px;
+  color: #294138;
+  line-height: 1.45;
+}
+.approachLine {
+  margin: 0;
+  font-size: 13px;
+  color: #33493e;
+  line-height: 1.45;
+}
+.sourceLinks, .sourceLinks a { display: flex; align-items: center; gap: 3px; }
+.sourceLinks { flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: #426756; margin-top: 2px; }
+.sourceLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 900px) {
+  .exampleWorkspace { grid-template-columns: minmax(0, 1fr); }
+  .exampleSidebar { position: static; }
+}
+.compare { display: grid; gap: 3px; margin-bottom: 0; }
 .compare .columns {
   display: grid;
   grid-template-columns: 1.8fr 1fr 1fr;
@@ -292,9 +317,10 @@
   font-weight: 700;
 }
 .bestLine {
-  margin-top: 10px;
-  font-size: 14px;
+  margin: 0;
+  font-size: 12px;
   color: #294138;
+  line-height: 1.4;
 }
 .bestLine span { color: var(--muted); }
 .costLabel { position: absolute; clip-path: inset(50%); }
@@ -336,6 +362,44 @@
 .editor textarea { resize: vertical; }
 .editor .source { min-height: 144px; background: #fafcfb; }
 
+.mineSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(220px, 0.75fr);
+  gap: 18px;
+  align-items: start;
+}
+.mineMain { min-width: 0; }
+.ratePane {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fbfcfb;
+  position: sticky;
+  top: 12px;
+}
+.ratePane h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.ratePane > p {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.ratePane .ratings {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ratePane .ratings button {
+  padding: 10px;
+}
+.ratePane .finished h2 { font-size: 15px; }
+.ratePane .finished .actions { flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .mineSplit { grid-template-columns: minmax(0, 1fr); }
+  .ratePane { position: static; }
+}
 .ratings {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -464,6 +528,24 @@
   align-items: center;
   gap: 10px;
 }
+.tutorFlags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tutorFlag {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e8f1ec;
+  color: #2f4a3d;
+}
+.tutorFlag[data-kind="good"] { background: #dff3e9; color: #046b48; }
+.tutorFlag[data-kind="okay"] { background: #fff1d6; color: #8a5a08; }
+.tutorFlag[data-kind="weak"] { background: #fde6df; color: #a3442f; }
+.tutorFlag[data-focus="yes"] { background: #fff1d6; color: #8a5a08; }
+.tutorFlag[data-focus="no"] { background: #dff3e9; color: #046b48; }
 .tutorScore strong {
   font-size: 22px;
   letter-spacing: -.04em;

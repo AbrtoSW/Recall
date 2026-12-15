@@ -21,6 +21,8 @@ export type CppExample = Implementation & {
   approach: string;
   /** NeetCode Best pattern this interview pick is meant to rehearse. */
   pattern?: string;
+  /** Optional hand-authored rationale; otherwise interviewWhy() synthesizes one. */
+  why?: string;
   neetcode: Implementation & {
     file: string;
     comparison: string;
@@ -107,6 +109,28 @@ const examples = new Map(
 
 export function cppExample(slug: string) {
   return examples.get(slug);
+}
+
+/** Short rationale for why the interview pick beats the other listed approaches. */
+export function interviewWhy(example: CppExample) {
+  if (example.why?.trim()) return example.why.trim();
+
+  const pattern = example.pattern || example.neetcode.pattern || example.name;
+  const others = (example.neetcode.approaches ?? [])
+    .filter(item => !item.best)
+    .map(item => item.pattern || item.name)
+    .filter((label, index, list) => label && list.indexOf(label) === index);
+  const over = others.length
+    ? ` Chosen over ${others.slice(0, 3).join(" / ")}${others.length > 3 ? " / …" : ""}.`
+    : "";
+  const matchesBest = !example.pattern
+    || !example.neetcode.pattern
+    || example.pattern.toLowerCase() === example.neetcode.pattern.toLowerCase();
+  const bestLine = matchesBest
+    ? `Rehearses NeetCode Best (${pattern}) in idiomatic C++23 at ${example.time} / ${example.space}.`
+    : `Interview C++23 framing of ${pattern} (${example.time} / ${example.space}); Best is ${example.neetcode.pattern}.`;
+
+  return `${bestLine}${over} ${example.neetcode.comparison}`.replace(/\s+/g, " ").trim();
 }
 
 /** NeetCode.io sometimes uses its own problem API names; map back to LeetCode. */
