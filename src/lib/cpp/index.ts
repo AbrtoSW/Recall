@@ -182,6 +182,88 @@ export function approachTriggerLabel(row: ApproachOption) {
   return `${badge}: ${row.name}`;
 }
 
+function sameComplexity(a: string, b: string) {
+  return a.replace(/\s+/g, "").toLowerCase() === b.replace(/\s+/g, "").toLowerCase();
+}
+
+export type ApproachCompareNote = {
+  headline: string;
+  detail: string;
+  mechanics: string | null;
+};
+
+/** Verdict for Compare tab: prefer one side, or say the gap is mostly style. */
+export function approachCompareNote(
+  left: ApproachOption,
+  right: ApproachOption,
+  example: CppExample,
+): ApproachCompareNote | null {
+  if (left.key === right.key) return null;
+
+  const leftPat = left.pattern || left.name;
+  const rightPat = right.pattern || right.name;
+  const sameFamily = leftPat.toLowerCase() === rightPat.toLowerCase();
+  const sameBigO = sameComplexity(left.time, right.time) && sameComplexity(left.space, right.space);
+  const mechanics = (left.key === "interview" || right.key === "interview")
+    ? (example.neetcode.comparison?.trim() || null)
+    : null;
+
+  if (left.key === "interview" || right.key === "interview") {
+    const interview = left.key === "interview" ? left : right;
+    const other = left.key === "interview" ? right : left;
+    if (sameFamily && sameBigO) {
+      return {
+        headline: "Difference usually isn’t important",
+        detail: `Both are ${leftPat} at ${interview.time} / ${interview.space}. Either wording is fine in an interview — rehearse the Interview pick so you have one default.`,
+        mechanics,
+      };
+    }
+    if (sameFamily) {
+      return {
+        headline: "Prefer the interview pick’s Big-O",
+        detail: `Same ${leftPat} family, but Interview is ${interview.time}/${interview.space} vs ${other.label} ${other.time}/${other.space}. Lead with the interview pick.`,
+        mechanics,
+      };
+    }
+    return {
+      headline: `Why prefer “${interview.name}”`,
+      detail: `Interview pick (${interview.pattern || interview.name}, ${interview.time}/${interview.space}) is the strong default recruiters expect. ${other.label} “${other.name}” (${other.pattern || other.name}, ${other.time}/${other.space}) is useful contrast, not your first answer.`,
+      mechanics,
+    };
+  }
+
+  if (left.best !== right.best) {
+    const best = left.best ? left : right;
+    const other = left.best ? right : left;
+    if (sameFamily && sameBigO) {
+      return {
+        headline: "Difference usually isn’t important",
+        detail: `NeetCode Best and this variant share ${leftPat} at ${best.time}/${best.space}. The gap is mostly implementation detail.`,
+        mechanics: null,
+      };
+    }
+    return {
+      headline: `Prefer NeetCode Best (${best.pattern || best.name})`,
+      detail: `Best is ${best.time}/${best.space}. “${other.name}” (${other.pattern || other.name}, ${other.time}/${other.space}) is a secondary framing unless they ask for it.`,
+      mechanics: null,
+    };
+  }
+
+  if (sameFamily && sameBigO) {
+    return {
+      headline: "Difference usually isn’t important",
+      detail: `Same pattern and complexity (${left.time}/${left.space}). Treat them as interchangeable variants.`,
+      mechanics: null,
+    };
+  }
+
+  return {
+    headline: "What’s different",
+    detail: `${left.name} (${leftPat}, ${left.time}/${left.space}) vs ${right.name} (${rightPat}, ${right.time}/${right.space}).`,
+    mechanics: null,
+  };
+}
+
 export type InterviewWhy = {
   headline: string;
   reasons: string[];

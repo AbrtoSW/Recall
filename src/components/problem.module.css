@@ -273,6 +273,10 @@
   color: #294138;
   line-height: 1.5;
 }
+.compareNote p + p { margin-top: 8px; }
+.compareMechanics {
+  color: #426756 !important;
+}
 .compareGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

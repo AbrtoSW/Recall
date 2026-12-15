@@ -6,7 +6,8 @@ import Prism from "prismjs";
 import "prismjs/components/prism-c";
 import "prismjs/components/prism-cpp";
 import {
-  approachOptionLabel, approachTriggerLabel, buildApproachOptions, interviewWhy, type ApproachOption, type CppExample,
+  approachCompareNote, approachOptionLabel, approachTriggerLabel, buildApproachOptions, interviewWhy,
+  type ApproachOption, type CppExample,
 } from "@/lib/cpp";
 import { Button } from "@/components/ui/button";
 import {
@@ -350,16 +351,17 @@ export function ApproachCompare({ example }: { example: CppExample }) {
 
   const left = rows.find(row => row.key === leftKey) ?? rows[0];
   const right = rows.find(row => row.key === rightKey) ?? rows[rows.length - 1];
-  const showComparison = (left.key === "interview" || right.key === "interview")
-    && (left.key !== "interview" || right.key !== "interview")
-    && !!example.neetcode.comparison?.trim();
+  const note = approachCompareNote(left, right, example);
 
   return (
     <div className={styles.compareWorkspace}>
-      {showComparison && (
+      {note && (
         <div className={styles.compareNote} role="note">
-          <h3>What’s different</h3>
-          <p>{example.neetcode.comparison}</p>
+          <h3>{note.headline}</h3>
+          <p>{note.detail}</p>
+          {note.mechanics && (
+            <p className={styles.compareMechanics}>{note.mechanics}</p>
+          )}
         </div>
       )}
       <div className={styles.compareGrid}>
