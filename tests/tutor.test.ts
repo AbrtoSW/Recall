@@ -5,6 +5,13 @@ import {
   buildTutorPrompt, offlineTutorReview, tutorRequest, tutorReview,
 } from "../src/lib/tutor";
 
+const used = {
+  approach: "One-pass hash set",
+  pattern: "Hash Set",
+  time: "O(n)",
+  space: "O(n)",
+};
+
 test("tutor request requires code or notes", () => {
   assert.throws(() => tutorRequest.parse({ code: "  ", notes: "", language: "C++" }));
   assert.equal(tutorRequest.parse({ code: "int x;", notes: "", language: "C++" }).code, "int x;");
@@ -15,16 +22,18 @@ test("tutor review schema accepts a solid empty-improvements payload", () => {
     score: 9,
     verdict: "solid",
     summary: "Matches the interview hash-set approach.",
+    used,
     strengths: ["Correct early return", "Clear notes"],
     improvements: [],
     notesFeedback: null,
     comparedTo: {
-      interview: "Equivalent to the one-pass set.",
-      neetcode: "Same idea; insert-result check is a tiny style difference.",
+      interview: "Interview: Hash set · O(n)/O(n)",
+      neetcode: "NeetCode: Hash Set · O(n)/O(n)",
     },
   });
   assert.equal(review.verdict, "solid");
   assert.deepEqual(review.improvements, []);
+  assert.equal(review.used.pattern, "Hash Set");
 });
 
 test("prompt includes both interview and NeetCode references when available", () => {
@@ -56,6 +65,10 @@ test("offline tutor stays quiet when the learner matches a reference", () => {
   });
   assert.equal(review.verdict, "solid");
   assert.deepEqual(review.improvements, []);
+  assert.ok(review.used.approach);
+  assert.ok(review.used.pattern);
+  assert.match(review.used.time, /O\(/);
+  assert.match(review.used.space, /O\(/);
 });
 
 test("offline tutor treats equivalent two-sum hash maps as solid", () => {
@@ -90,6 +103,7 @@ public:
     });
     assert.equal(review.verdict, "solid");
     assert.deepEqual(review.improvements, []);
+    assert.match(review.used.pattern, /Hash Map/i);
   }
 });
 
@@ -115,7 +129,12 @@ public:
     notes: "O(n) time O(1) space two pointers",
     example,
   });
-  assert.notEqual(review.verdict, "solid");
-  assert.ok(review.score <= 8);
+  assert.equal(review.verdict, "minor_gaps");
+  assert.ok(review.score >= 6 && review.score <= 8);
   assert.ok(review.improvements.some(item => /interview pick/i.test(item)));
+  assert.equal(review.used.pattern, "Two Pointers");
+  assert.match(review.used.approach, /two pointers/i);
+  assert.equal(review.used.time, "O(n)");
+  assert.equal(review.used.space, "O(1)");
+  assert.match(review.summary, /Two Pointers/);
 });

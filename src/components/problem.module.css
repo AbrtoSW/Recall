@@ -435,10 +435,10 @@
 }
 .tutorNotice a:hover { color: #6b4f10; }
 .tutorResult {
-  margin-top: 16px;
+  margin-top: 12px;
   display: grid;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 12px 14px;
   border-radius: 12px;
   background: linear-gradient(180deg, #f4fbf7, #f8faf9);
   border: 1px solid #dceae3;
@@ -474,39 +474,83 @@
   color: #a3442f;
 }
 .tutorResult[data-verdict="needs_work"] .tutorVerdict { background: #fde6df; }
-.tutorSummary { font-size: 14px; color: #294138; line-height: 1.55; }
-.tutorResult h3 {
-  font-size: 12px;
+.tutorUsed {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #d7e6de;
+}
+.tutorMeta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+.tutorMeta div { min-width: 0; }
+.tutorMeta dt {
+  font-size: 11px;
   font-weight: 650;
-  letter-spacing: .02em;
+  letter-spacing: .03em;
   text-transform: uppercase;
   color: var(--muted);
-  margin-bottom: 6px;
+  margin-bottom: 2px;
+}
+.tutorMeta dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f3a30;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.tutorSummary {
+  font-size: 14px;
+  color: #294138;
+  line-height: 1.45;
+  margin: 0;
+}
+.tutorResult h3 {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 6px;
 }
 .tutorResult ul {
   display: grid;
-  gap: 6px;
-  padding-left: 18px;
+  gap: 4px;
+  padding-left: 16px;
+  margin: 0;
   color: #294138;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.4;
 }
 .tutorQuiet {
   font-size: 13px;
   color: #046b48;
   font-weight: 550;
+  margin: 0;
 }
-.tutorCompare p {
-  margin-top: 6px;
+.tutorNotesLine {
+  margin: 0;
   font-size: 13px;
   color: #33493e;
-  line-height: 1.5;
+  line-height: 1.4;
 }
-.tutorCompare span {
-  display: inline-block;
-  min-width: 92px;
-  font-weight: 600;
+.tutorNotesLine span {
+  font-weight: 650;
   color: var(--muted);
+  margin-right: 6px;
+  font-size: 11px;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.tutorCompare p {
+  margin: 4px 0 0;
   font-size: 12px;
+  color: #33493e;
+  line-height: 1.4;
 }
 .spin { animation: tutor-spin 0.9s linear infinite; }
 @keyframes tutor-spin { to { transform: rotate(360deg); } }

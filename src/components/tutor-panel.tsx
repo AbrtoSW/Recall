@@ -128,41 +128,61 @@ export function TutorPanel({
 }
 
 function TutorResult({ review, model }: { review: TutorReview; model: string | null }) {
+  const { used } = review;
   return (
     <div className={styles.tutorResult} data-verdict={review.verdict}>
       <div className={styles.tutorScore}>
         <strong>{review.score}/10</strong>
         <span className={styles.tutorVerdict}>{label(review.verdict)}</span>
       </div>
+
+      <div className={styles.tutorUsed} aria-label="Your attempt">
+        <h3>Your attempt</h3>
+        <dl className={styles.tutorMeta}>
+          <div>
+            <dt>Approach</dt>
+            <dd>{used.approach}</dd>
+          </div>
+          <div>
+            <dt>Pattern</dt>
+            <dd>{used.pattern}</dd>
+          </div>
+          <div>
+            <dt>Time</dt>
+            <dd>{used.time}</dd>
+          </div>
+          <div>
+            <dt>Space</dt>
+            <dd>{used.space}</dd>
+          </div>
+        </dl>
+      </div>
+
       <p className={styles.tutorSummary}>{review.summary}</p>
+
       {!!review.strengths.length && (
         <div>
-          <h3>What’s working</h3>
+          <h3>Working</h3>
           <ul>{review.strengths.map(item => <li key={item}>{item}</li>)}</ul>
         </div>
       )}
       {review.verdict === "solid" || !review.improvements.length ? (
-        <p className={styles.tutorQuiet}>No meaningful improvements versus the references.</p>
+        <p className={styles.tutorQuiet}>No gaps vs interview pick.</p>
       ) : (
         <div>
-          <h3>Where to improve</h3>
+          <h3>Improve</h3>
           <ul>{review.improvements.map(item => <li key={item}>{item}</li>)}</ul>
         </div>
       )}
       {review.notesFeedback && (
-        <div>
-          <h3>Notes</h3>
-          <p>{review.notesFeedback}</p>
-        </div>
+        <p className={styles.tutorNotesLine}><span>Notes</span> {review.notesFeedback}</p>
       )}
       <div className={styles.tutorCompare}>
-        <h3>Checked against</h3>
-        <p><span>Interview pick</span> {review.comparedTo.interview}</p>
-        {review.comparedTo.neetcode && (
-          <p><span>NeetCode</span> {review.comparedTo.neetcode}</p>
-        )}
+        <h3>Vs references</h3>
+        <p>{review.comparedTo.interview}</p>
+        {review.comparedTo.neetcode && <p>{review.comparedTo.neetcode}</p>}
         {model && model.startsWith("offline") && (
-          <p className={styles.tutorHint}>Offline comparative review ({model}).</p>
+          <p className={styles.tutorHint}>Offline review ({model}).</p>
         )}
       </div>
     </div>

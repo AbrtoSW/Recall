@@ -18,13 +18,21 @@ export const tutorRequest = z.object({
 export const tutorReview = z.object({
   score: z.number().int().min(1).max(10),
   verdict: z.enum(["solid", "minor_gaps", "needs_work"]),
-  summary: z.string().max(480),
-  strengths: z.array(z.string().max(240)).max(4),
-  improvements: z.array(z.string().max(280)).max(4),
-  notesFeedback: z.string().max(400).nullable(),
+  /** One short sentence. No filler. */
+  summary: z.string().max(160),
+  /** What the learner actually used. */
+  used: z.object({
+    approach: z.string().max(80),
+    pattern: z.string().max(64),
+    time: z.string().max(40),
+    space: z.string().max(40),
+  }),
+  strengths: z.array(z.string().max(120)).max(3),
+  improvements: z.array(z.string().max(140)).max(3),
+  notesFeedback: z.string().max(160).nullable(),
   comparedTo: z.object({
-    interview: z.string().max(320),
-    neetcode: z.string().max(320).nullable(),
+    interview: z.string().max(160),
+    neetcode: z.string().max(160).nullable(),
   }),
 });
 
@@ -99,20 +107,27 @@ export function buildTutorPrompt(input: {
   ].join("\n");
 }
 
-const instructions = `You are a concise interview tutor for a personal LeetCode tracker.
-Review the learner's solution and notes. Do not write replacement code or full rewrites.
-Compare against the interview pick first, then the NeetCode Best adaptation in the prompt.
-If those references are missing, stay conservative and do not invent an "optimal" solution.
+const instructions = `You are a terse interview tutor for a personal LeetCode tracker.
+Review the learner's code and notes. Never write replacement code or rewrites.
+Compare against the interview pick first, then NeetCode Best in the prompt.
+If references are missing, stay conservative — do not invent an "optimal" solution.
 
-Rules:
-- Prefer honesty over helpfulness. If the solution matches the interview pick (same approach family and complexity), set verdict to "solid", keep improvements as [], and say so clearly.
-- A correct answer that uses a different approach than the interview pick is NOT "solid". Use verdict "minor_gaps", score 6–8, acknowledge it can be correct/optimal, and list one improvement: rehearse the interview pick approach by name for interview recall.
-- Matching NeetCode Best while missing the interview pick still counts as a different approach unless Best and the interview pick are the same pattern.
-- Do not invent micro-optimizations or style nits when the only gap is approach mismatch.
-- improvements may only list real gaps versus the interview pick / clear correctness/complexity issues.
-- notesFeedback should coach the notes for interview recall; null if notes are absent or already good.
-- Keep every string short and concrete. No fluff, no motivational filler, no hallucinated LeetCode acceptance claims.
-- score is 1–10 for how ready this attempt is to explain the interview pick, not raw LeetCode correctness alone.`;
+Output contract (strict):
+- used.approach: short name for what THEY wrote (e.g. "Buy/sell two pointers", "One-pass min-buy DP").
+- used.pattern: pattern family THEY used (e.g. "Two Pointers", "Dynamic Programming", "Hash Map").
+- used.time / used.space: Big-O of THEIR solution as compact strings like "O(n)" or "O(n) average". Infer from the code; use "unclear" only if truly impossible.
+- summary: ONE sentence, ≤22 words. State match vs interview pick. No fluff.
+- strengths / improvements: ≤3 bullets each. Fragments OK. No restating the score.
+- notesFeedback: one short coaching line, or null if notes absent/already good.
+- comparedTo.interview / comparedTo.neetcode: short labels, not essays (e.g. "Interview: One-pass min-buy DP · O(n)/O(1)").
+
+Scoring rules:
+- Match interview pick (same approach family + complexity) → verdict "solid", improvements [].
+- Correct but different approach than interview pick → "minor_gaps", score 6–8. One improvement: rehearse the interview pick by name.
+- Matching NeetCode Best while missing the interview pick still counts as different unless Best and interview share the same pattern.
+- No micro-optimizations or style nits when the only gap is approach mismatch.
+- score is interview-recall readiness for the interview pick, not raw LeetCode correctness.
+- No motivational filler. No hallucinated acceptance claims.`;
 
 const BOILERPLATE = new Set([
   "class", "solution", "public", "private", "protected", "return", "vector", "string",
@@ -184,6 +199,114 @@ function sameApproach(learner: string, reference: string) {
   );
 }
 
+function complexityFromNotes(notes: string) {
+  const time = notes.match(/\bO\([^)]+\)\s*(?:time|avg(?:erage)?)?/i)?.[0]
+    ?? notes.match(/\btime\s*[:=]?\s*O\([^)]+\)/i)?.[0];
+  const space = notes.match(/\bO\([^)]+\)\s*space/i)?.[0]
+    ?? notes.match(/\bspace\s*[:=]?\s*O\([^)]+\)/i)?.[0];
+  const all = [...notes.matchAll(/\bO\([^)]+\)/gi)].map(m => m[0]);
+  return {
+    time: time ? (time.match(/O\([^)]+\)/i)?.[0] ?? "unclear") : (all[0] ?? "unclear"),
+    space: space ? (space.match(/O\([^)]+\)/i)?.[0] ?? "unclear") : (all[1] ?? all[0] ?? "unclear"),
+  };
+}
+
+/** Infer what the learner used from code fingerprints + optional reference match. */
+function detectUsed(learner: string, notes: string, example?: CppExample): TutorReview["used"] {
+  const fromNotes = complexityFromNotes(notes);
+  if (!learner) {
+    return {
+      approach: "Notes only",
+      pattern: "Unknown",
+      time: fromNotes.time,
+      space: fromNotes.space,
+    };
+  }
+
+  if (example) {
+    const interview = normalizeCode(example.code);
+    const neet = normalizeCode(example.neetcode.code);
+    if (sameApproach(learner, interview) || similarity(learner, interview) >= 0.62) {
+      return {
+        approach: example.name,
+        pattern: example.pattern || example.name,
+        time: example.time.replace(/\s+average$/, ""),
+        space: example.space,
+      };
+    }
+    // Two-pointer stock framing vs min-buy DP interview pick.
+    if (hasBuySellPointers(learner) && !hasRunningMinBuy(learner)) {
+      return {
+        approach: "Buy/sell two pointers",
+        pattern: "Two Pointers",
+        time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n)",
+        space: fromNotes.space !== "unclear" ? fromNotes.space : "O(1)",
+      };
+    }
+    if (sameApproach(learner, neet) || similarity(learner, neet) >= 0.62) {
+      return {
+        approach: example.neetcode.name,
+        pattern: example.neetcode.pattern || example.neetcode.name,
+        time: example.neetcode.time.replace(/\s+average$/, ""),
+        space: example.neetcode.space,
+      };
+    }
+  }
+
+  if (hasRunningMinBuy(learner)) {
+    return {
+      approach: "One-pass min-buy DP",
+      pattern: "Dynamic Programming",
+      time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n)",
+      space: fromNotes.space !== "unclear" ? fromNotes.space : "O(1)",
+    };
+  }
+  if (hasBuySellPointers(learner)) {
+    return {
+      approach: "Buy/sell two pointers",
+      pattern: "Two Pointers",
+      time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n)",
+      space: fromNotes.space !== "unclear" ? fromNotes.space : "O(1)",
+    };
+  }
+  if (hasMapLookup(learner)) {
+    return {
+      approach: "One-pass hash map",
+      pattern: "Hash Map",
+      time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n) average",
+      space: fromNotes.space !== "unclear" ? fromNotes.space : "O(n)",
+    };
+  }
+  if (hasSetScan(learner)) {
+    return {
+      approach: "Hash set scan",
+      pattern: "Hash Set",
+      time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n) average",
+      space: fromNotes.space !== "unclear" ? fromNotes.space : "O(n)",
+    };
+  }
+  if (/\bqueue\b/.test(learner) && /\bbfs\b/.test(learner)) {
+    return { approach: "BFS", pattern: "BFS", time: fromNotes.time, space: fromNotes.space };
+  }
+  if (/\bpriority_queue\b/.test(learner) || /\bheap\b/.test(learner)) {
+    return { approach: "Heap", pattern: "Heap", time: fromNotes.time, space: fromNotes.space };
+  }
+  if (/\bstack\b/.test(learner)) {
+    return { approach: "Stack", pattern: "Stack", time: fromNotes.time, space: fromNotes.space };
+  }
+
+  return {
+    approach: "Custom / unclear",
+    pattern: "Other",
+    time: fromNotes.time,
+    space: fromNotes.space,
+  };
+}
+
+function compareLabel(kind: "Interview" | "NeetCode", name: string, time: string, space: string) {
+  return `${kind}: ${name} · ${time.replace(/\s+average$/, "")}/${space}`;
+}
+
 /** Offline comparative review used when AI_TUTOR_MOCK=1 or the live gateway is unavailable. */
 export function offlineTutorReview(input: {
   code: string;
@@ -198,25 +321,33 @@ export function offlineTutorReview(input: {
   const best = Math.max(vsInterview, vsNeet);
   const notes = input.notes.trim();
   const notesMentionComplexity = /\b(o\(|time|space|complex)/i.test(notes);
+  const used = detectUsed(learner, notes, input.example);
+  const comparedTo = {
+    interview: input.example
+      ? compareLabel("Interview", input.example.name, input.example.time, input.example.space)
+      : "No interview reference",
+    neetcode: input.example
+      ? compareLabel(
+        "NeetCode",
+        input.example.neetcode.pattern || input.example.neetcode.name,
+        input.example.neetcode.time,
+        input.example.neetcode.space,
+      )
+      : null,
+  };
 
   if (!learner && notes) {
     return {
       score: notesMentionComplexity ? 6 : 5,
       verdict: "minor_gaps",
-      summary: "Notes only — no code to compare against the bundled references.",
+      summary: "Notes only — paste code to compare against the interview pick.",
+      used,
       strengths: notesMentionComplexity ? ["Notes mention complexity."] : [],
-      improvements: ["Add the code you submitted so the tutor can check it against the references."],
+      improvements: ["Paste the submitted code so the tutor can classify the approach."],
       notesFeedback: notesMentionComplexity
-        ? "Keep tying the complexity claim to the concrete data structure you used."
-        : "Add time/space complexity and the key invariant you relied on.",
-      comparedTo: {
-        interview: input.example
-          ? `Interview pick is “${input.example.name}”; no learner code to compare.`
-          : "No bundled reference for this problem.",
-        neetcode: input.example
-          ? `NeetCode file ${input.example.neetcode.file} was available but unused without code.`
-          : null,
-      },
+        ? "Tie complexity to the data structure you used."
+        : "Add time/space and the key invariant.",
+      comparedTo,
     };
   }
 
@@ -224,67 +355,64 @@ export function offlineTutorReview(input: {
     || !!(input.example && sameApproach(learner, interview));
   const matchesNeet = vsNeet >= 0.62
     || !!(input.example && sameApproach(learner, neet));
+  // Recognized optimal alternate (e.g. stock two-pointers vs min-buy DP) — correct, not interview pick.
+  const validAlternate = !matchesInterview && (
+    matchesNeet
+    || (hasBuySellPointers(learner) && hasRunningMinBuy(interview))
+    || (hasRunningMinBuy(learner) && hasBuySellPointers(interview))
+  );
 
   // High score only when the learner matches the interview pick, not merely any correct approach.
   if (matchesInterview) {
     return {
       score: notesMentionComplexity || !notes ? 9 : 8,
       verdict: "solid",
-      summary: "Your solution lines up with the interview pick. No meaningful gap to invent.",
+      summary: "Matches the interview pick — same approach family and complexity.",
+      used,
       strengths: [
-        "Core approach matches the interview pick.",
-        ...(notesMentionComplexity ? ["Notes already cover complexity."] : []),
-      ].slice(0, 4),
+        "Approach matches interview pick.",
+        ...(notesMentionComplexity ? ["Notes cover complexity."] : []),
+      ].slice(0, 3),
       improvements: [],
       notesFeedback: notes
-        ? (notesMentionComplexity ? null : "Optional: note the time/space tradeoff you chose.")
-        : "Worth jotting the approach name and complexity for interview recall.",
-      comparedTo: {
-        interview: input.example
-          ? `Matches “${input.example.name}” (${input.example.time} / ${input.example.space}).`
-          : "No interview reference bundled.",
-        neetcode: input.example
-          ? `${input.example.neetcode.comparison}`
-          : null,
-      },
+        ? (notesMentionComplexity ? null : "Optional: note the time/space tradeoff.")
+        : "Jot approach name + Big-O for recall.",
+      comparedTo,
     };
   }
 
   const improvements: string[] = [];
   if (input.example) {
+    const pick = `“${input.example.name}” (${input.example.pattern || input.example.name})`;
     improvements.push(
-      matchesNeet
-        ? `Correct idea, but rehearse the interview pick “${input.example.name}”: ${input.example.approach}`
-        : `Study the interview pick “${input.example.name}”: ${input.example.approach}`,
+      validAlternate
+        ? `Rehearse interview pick ${pick}.`
+        : `Study interview pick ${pick}.`,
     );
   }
   if (!notesMentionComplexity) {
-    improvements.push("Capture time and space complexity in your notes the way the references do.");
+    improvements.push("Record time and space in notes.");
   }
 
   return {
-    score: matchesNeet
+    score: validAlternate
       ? (notesMentionComplexity ? 7 : 6)
       : Math.max(3, Math.min(6, Math.round(3 + best * 4))),
-    verdict: matchesNeet || improvements.length <= 1 ? "minor_gaps" : "needs_work",
-    summary: matchesNeet
-      ? "Looks correct versus NeetCode Best, but it is not the interview pick you should rehearse."
+    verdict: validAlternate || improvements.length <= 1 ? "minor_gaps" : "needs_work",
+    summary: validAlternate
+      ? `Used ${used.pattern}; correct but not the interview pick.`
       : input.example
-        ? "Compared against the interview pick; focus on the gaps listed below."
-        : "No bundled references; feedback stays conservative.",
-    strengths: matchesNeet
-      ? ["Lines up with NeetCode Best / another valid optimal framing."]
-      : best >= 0.4 ? ["Partial overlap with a reference approach."] : [],
-    improvements: improvements.slice(0, 4),
+        ? `Diverges from interview pick (${input.example.pattern || input.example.name}).`
+        : "No bundled references; conservative feedback only.",
+    used,
+    strengths: validAlternate
+      ? [`Valid ${used.pattern} framing (${used.time}/${used.space}).`]
+      : best >= 0.4 ? ["Partial overlap with a reference."] : [],
+    improvements: improvements.slice(0, 3),
     notesFeedback: notes
-      ? (notesMentionComplexity ? null : "Expand notes with the invariant and complexity.")
+      ? (notesMentionComplexity ? null : "Add invariant + complexity to notes.")
       : "Add brief notes for the next review.",
-    comparedTo: {
-      interview: input.example
-        ? `Interview pick “${input.example.name}” (${input.example.time} / ${input.example.space}).`
-        : "No interview reference bundled.",
-      neetcode: input.example ? input.example.neetcode.comparison : null,
-    },
+    comparedTo,
   };
 }
 
@@ -360,7 +488,7 @@ export async function reviewWithTutor(input: {
     const { output } = await generateText({
       // String model IDs route through Vercel AI Gateway by default.
       model: TUTOR_MODEL,
-      maxOutputTokens: 700,
+      maxOutputTokens: 500,
       temperature: 0.2,
       instructions,
       prompt: buildTutorPrompt(input),
