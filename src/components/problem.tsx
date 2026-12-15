@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,11 +10,16 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TutorAskButton, TutorPanel, type TutorAskResult } from "@/components/tutor-panel";
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import type { Detail, Grade, Update } from "@/lib/types";
-import type { CppExample } from "@/lib/cpp";
+import {
+  approachOptionLabel, buildApproachOptions, type CppExample,
+} from "@/lib/cpp";
 import styles from "./problem.module.css";
 
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
@@ -166,6 +171,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const [tutorModel, setTutorModel] = useState<string | null>(null);
   const [tutorNotice, setTutorNotice] = useState<TutorNotice | null>(null);
   const [tutorError, setTutorError] = useState<string | null>(null);
+  const [approachKey, setApproachKey] = useState("interview");
   const [selected, setSelected] = useState<string | null>(problem.bestId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
@@ -189,6 +195,25 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
     language: solution.language,
     notes: solution.notes,
   } : null);
+
+  const approachOptions = useMemo(
+    () => (example ? buildApproachOptions(example) : []),
+    [example],
+  );
+
+  useEffect(() => {
+    if (!approachOptions.length) return;
+    if (!approachOptions.some(item => item.key === approachKey)) {
+      setApproachKey(approachOptions[0].key);
+    }
+  }, [approachOptions, approachKey]);
+
+  function submitGrade(grade: Grade) {
+    if (busy || (!!changed && !saveDraft)) return;
+    if (saveDraft) save({ grade, solution: saveDraft });
+    else if (solution) save({ grade, solutionId: solution.id });
+    else save({ grade });
+  }
 
   function openInput() {
     setRevealed(true);
@@ -333,121 +358,143 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                     <FileCode2 /> {draft ? "My draft" : solution ? "My solution" : "Add solution"}
                   </Button>
                 </div>
-                {!tutorOpen && (
-                  <TutorAskButton
-                    slug={slug}
-                    payload={tutorPayload}
-                    disabled={busy || tutorPending}
-                    onStarted={runTutor}
-                  />
-                )}
+                <div className={styles.toolbarActions}>
+                  {view === "example" && example && (
+                    <Select
+                      value={approachKey}
+                      onValueChange={value => {
+                        if (value != null) setApproachKey(String(value));
+                      }}
+                    >
+                      <SelectTrigger
+                        id="cpp-approach"
+                        size="sm"
+                        className={styles.toolbarSelect}
+                        aria-label="Approach"
+                      >
+                        <SelectValue placeholder="Approach">
+                          {(value: string | null) => {
+                            const row = approachOptions.find(item => item.key === value);
+                            return row ? approachOptionLabel(row) : "Approach";
+                          }}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent align="end" className={styles.approachMenu}>
+                        {approachOptions.map(row => (
+                          <SelectItem key={row.key} value={row.key}>
+                            {approachOptionLabel(row)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {view === "mine" && !tutorOpen && (
+                    <>
+                      <TutorAskButton
+                        slug={slug}
+                        payload={tutorPayload}
+                        disabled={busy || tutorPending}
+                        onStarted={runTutor}
+                      />
+                      {showRatings ? (
+                        <Select
+                          onValueChange={value => {
+                            if (value == null) return;
+                            submitGrade(Number(value) as Grade);
+                          }}
+                        >
+                          <SelectTrigger
+                            size="sm"
+                            className={styles.toolbarSelect}
+                            aria-label="Rate attempt"
+                            disabled={busy || !!(changed && !saveDraft)}
+                          >
+                            <SelectValue placeholder={editingRating ? "Change rating" : "Rate"}>
+                              {() => (editingRating ? "Change rating" : "Rate")}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent align="end" className={styles.rateMenu}>
+                            {grades.map(({ grade, label, hint }) => (
+                              <SelectItem key={grade} value={String(grade)}>
+                                <span className={styles.rateOption}>
+                                  <strong className={styles.grade} data-grade={grade}>{label}</strong>
+                                  <span>{hint}</span>
+                                  <span className={styles.rateNext}>Next · {dueDate(previews[grade])}</span>
+                                </span>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : shownGrade ? (
+                        <div className={styles.ratedChip} role="status">
+                          <span>
+                            <CheckCircle2 size={14} /> Rated {grades[shownGrade - 1].label}
+                            {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
+                          </span>
+                          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditingRating(true)}>
+                            Change
+                          </Button>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                </div>
               </div>
 
               <div className={`${styles.solutionSplit}${tutorOpen ? ` ${styles.tutorOpen}` : ""}`}>
                 <div className={styles.solutionPane}>
                   {view === "example" && example ? (
-                    <CppReference example={example} title={title} topic={topic} />
+                    <CppReference example={example} title={title} topic={topic} approachKey={approachKey} />
                   ) : (
-                    <div className={styles.mineSplit}>
-                      <div className={styles.mineMain}>
-                        <div className={styles.row}>
-                          <h2><FileCode2 /> {draft ? (editing ? "Edit solution" : "New solution") : "Solution"}</h2>
-                          {!draft && (
-                            <div className={styles.actions}>
-                              {solution && (
-                                <Button variant="ghost" disabled={busy} onClick={() => {
-                                  setEditing(true);
-                                  setDraft({ code: solution.code, language: solution.language, notes: solution.notes });
-                                }}><Pencil /> Edit</Button>
-                              )}
-                              <Button variant="outline" disabled={busy} onClick={openInput}>
-                                <Plus /> {solution ? "New" : "Add solution"}
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                        {draft ? (
-                          <>
-                            <Editor draft={draft} change={setDraft} disabled={busy} />
-                            <div className={styles.row}>
-                              <p>Saving a version won’t change your schedule.</p>
-                              <div className={styles.actions}>
-                                <Button variant="ghost" disabled={busy} onClick={() => {
-                                  setDraft(null);
-                                }}>Cancel</Button>
-                                <Button disabled={busy || !saveDraft} onClick={() => save({ solution: saveDraft })}>
-                                  {pending === "save" ? "Saving…" : "Save version"}
-                                </Button>
-                              </div>
-                            </div>
-                          </>
-                        ) : solution ? (
-                          <>
-                            <div className={`${styles.row} ${styles.detail}`}>
-                              <span>Version {solutions.length - solutions.indexOf(solution)} {solution.language && `· ${solution.language}`}</span>
-                              <Button variant="ghost" size="sm" disabled={busy} aria-pressed={pinned}
-                                className={pinned ? styles.best : undefined}
-                                onClick={() => save({ bestId: pinned ? null : solution.id })}>
-                                <Pin /> {pending === "pin" ? "Saving…" : pinned ? "Unpin best" : "Pin as best"}
-                              </Button>
-                            </div>
-                            {solution.code && <pre tabIndex={0}><code>{solution.code}</code></pre>}
-                            {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
-                          </>
-                        ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
+                    <>
+                      <div className={styles.row}>
+                        <h2><FileCode2 /> {draft ? (editing ? "Edit solution" : "New solution") : "Solution"}</h2>
+                        {!draft && (
+                          <div className={styles.actions}>
+                            {solution && (
+                              <Button variant="ghost" disabled={busy} onClick={() => {
+                                setEditing(true);
+                                setDraft({ code: solution.code, language: solution.language, notes: solution.notes });
+                              }}><Pencil /> Edit</Button>
+                            )}
+                            <Button variant="outline" disabled={busy} onClick={openInput}>
+                              <Plus /> {solution ? "New" : "Add solution"}
+                            </Button>
+                          </div>
+                        )}
                       </div>
-
-                      <aside className={styles.ratePane} aria-label="Rate attempt">
-                        {!showRatings && shownGrade && due ? (
-                          <div className={styles.finished} role="status">
-                            <h2><CheckCircle2 /> Rated {grades[shownGrade - 1].label}</h2>
-                            <p>Next · {dueDate(due)}</p>
+                      {draft ? (
+                        <>
+                          <Editor draft={draft} change={setDraft} disabled={busy} />
+                          <div className={styles.row}>
+                            <p>Saving a version won’t change your schedule.</p>
                             <div className={styles.actions}>
-                              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditingRating(true)}>
-                                Change
+                              <Button variant="ghost" disabled={busy} onClick={() => {
+                                setDraft(null);
+                              }}>Cancel</Button>
+                              <Button disabled={busy || !saveDraft} onClick={() => save({ solution: saveDraft })}>
+                                {pending === "save" ? "Saving…" : "Save version"}
                               </Button>
-                              <Button nativeButton={false} size="sm" variant={review && nextSlug ? "outline" : "default"} render={<Link href="/" />}>Today</Button>
-                              {review && nextSlug && (
-                                <Button nativeButton={false} size="sm" render={<Link href={`/problems/${nextSlug}?review=1`} />}>
-                                  Next <ArrowRight />
-                                </Button>
-                              )}
                             </div>
                           </div>
-                        ) : (
-                          <>
-                            <h2>{editingRating ? "Change rating" : "Rate"}</h2>
-                            <p>{saveDraft ? "Also saves this version." : editingRating
-                              ? "Updates today’s attempt."
-                              : "Schedules the next review."}</p>
-                            <div className={styles.ratings}>
-                              {grades.map(({ grade, label, hint }) => (
-                                <Button variant="outline" key={grade} disabled={busy || !!(changed && !saveDraft)}
-                                  onClick={() => {
-                                    if (saveDraft) save({ grade, solution: saveDraft });
-                                    else if (solution) save({ grade, solutionId: solution.id });
-                                    else save({ grade });
-                                  }}>
-                                  <strong className={styles.grade} data-grade={grade}>{label}</strong>
-                                  <span>{hint}</span>
-                                  <time dateTime={previews[grade]}>
-                                    <span>Next review</span>
-                                    {pending === grade ? "Saving…" : dueDate(previews[grade])}
-                                  </time>
-                                </Button>
-                              ))}
-                            </div>
-                            {editingRating && (
-                              <Button variant="ghost" disabled={busy} onClick={() => setEditingRating(false)}>
-                                Cancel
-                              </Button>
-                            )}
-                            {changed && !saveDraft && <p>Add code or notes, or cancel your edit to rate without saving.</p>}
-                            {error?.rating && alert}
-                          </>
-                        )}
-                      </aside>
-                    </div>
+                        </>
+                      ) : solution ? (
+                        <>
+                          <div className={`${styles.row} ${styles.detail}`}>
+                            <span>Version {solutions.length - solutions.indexOf(solution)} {solution.language && `· ${solution.language}`}</span>
+                            <Button variant="ghost" size="sm" disabled={busy} aria-pressed={pinned}
+                              className={pinned ? styles.best : undefined}
+                              onClick={() => save({ bestId: pinned ? null : solution.id })}>
+                              <Pin /> {pending === "pin" ? "Saving…" : pinned ? "Unpin best" : "Pin as best"}
+                            </Button>
+                          </div>
+                          {solution.code && <pre tabIndex={0}><code>{solution.code}</code></pre>}
+                          {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
+                        </>
+                      ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
+                      {changed && !saveDraft && <p>Add code or notes, or cancel your edit to rate without saving.</p>}
+                      {error?.rating && alert}
+                    </>
                   )}
                 </div>
                 <aside

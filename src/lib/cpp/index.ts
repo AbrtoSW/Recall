@@ -111,6 +111,64 @@ export function cppExample(slug: string) {
   return examples.get(slug);
 }
 
+export type ApproachOption = {
+  key: string;
+  label: string;
+  name: string;
+  pattern?: string;
+  time: string;
+  space: string;
+  code: string;
+  best?: boolean;
+};
+
+export function buildApproachOptions(example: CppExample): ApproachOption[] {
+  const approaches = example.neetcode.approaches?.length
+    ? example.neetcode.approaches
+    : [{
+        name: example.neetcode.name,
+        pattern: example.neetcode.pattern || example.neetcode.name,
+        time: example.neetcode.time,
+        space: example.neetcode.space,
+        code: example.neetcode.code,
+        best: true,
+      }];
+  const interviewPattern = example.pattern
+    || approaches.find(item => item.best)?.pattern
+    || example.neetcode.pattern
+    || undefined;
+  return [
+    {
+      key: "interview",
+      label: "Interview pick",
+      name: example.name,
+      pattern: interviewPattern,
+      time: example.time,
+      space: example.space,
+      code: example.code,
+    },
+    ...approaches.map((item, index) => ({
+      key: `neet-${index}`,
+      label: "NeetCode",
+      name: item.name,
+      pattern: item.pattern,
+      time: item.time,
+      space: item.space,
+      code: item.code,
+      best: item.best,
+    })),
+  ];
+}
+
+export function approachOptionLabel(row: ApproachOption) {
+  const badges = [
+    row.label,
+    row.pattern && row.pattern !== row.name ? row.pattern : null,
+    row.best ? "Best" : null,
+  ].filter(Boolean).join(" · ");
+  return `${badges}: ${row.name} (${row.time} / ${row.space})`;
+}
+
 export type InterviewWhy = {
   headline: string;
   reasons: string[];
