@@ -1,10 +1,10 @@
 # Recall
 
-A private, single-owner LeetCode tracker built with Next.js, TypeScript and Postgres. Search the NeetCode 150 or paste a LeetCode problem URL, save solution versions and rate each attempt. FSRS schedules reviews by New York calendar day, never earlier than tomorrow.
+A private, single-owner LeetCode tracker built with Next.js, TypeScript and Postgres. Search the NeetCode 150 or paste a LeetCode problem URL, save solution versions and rate each attempt. FSRS schedules reviews by New York calendar day, never earlier than tomorrow. Re-rating on the same New York day updates that day’s attempt instead of adding a duplicate.
 
 ## Practice for an interview
 
-Solve on LeetCode, then choose **Reveal solution**. Each roadmap problem compares two C++23 implementations, targeting [LeetCode’s C++ standard](https://support.leetcode.com/hc/en-us/articles/360011833974-What-are-the-environments-for-the-programming-languages). Select a row to read or copy that version, or choose **Compare code** to see both together.
+Solve on LeetCode, then choose **Input solution** (or **Open on LeetCode**, which opens the problem and the paste editor). C++23 examples stay on a separate tab until you want them. Each roadmap problem compares two C++23 implementations, targeting [LeetCode’s C++ standard](https://support.leetcode.com/hc/en-us/articles/360011833974-What-are-the-environments-for-the-programming-languages). Select a row to read or copy that version, or choose **Compare code** to see both together.
 
 - **Interview pick** is a suggested starting point based on clarity, constraints and efficiency, not a measured acceptance rate.
 - **NeetCode 150** is adapted from a linked solution in [NeetCode’s C++ repository](https://github.com/neetcode-gh/leetcode/tree/92556571dc26bfd5dc3b3d6fbda45a8edf117f27/cpp) under the [MIT license](public/neetcode-license.txt). Examples are bundled locally, with edits for readability, correctness and C++23 compatibility. Complexity estimates describe the displayed code; space generally excludes the returned result and includes recursion.
@@ -13,7 +13,7 @@ References are read-only and separate from your own saved versions. New drafts d
 
 ## Tutor
 
-On a problem page, **Ask tutor** sends your current code and notes to xAI Grok (`grok-4-1-fast-non-reasoning`) through the AI SDK. The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
+On a problem page, open the **Tutor** tab next to My solution. **Ask tutor** sends your current code and notes to xAI Grok (`grok-4-1-fast-non-reasoning`) through the AI SDK. The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
 
 Set `XAI_API_KEY` for live reviews: in `.env.local` for local demo (gitignored), and in Vercel **Production** environment variables for the deployed app. Without the key, Ask tutor still works with an offline comparative review against the same bundled references. Set `AI_TUTOR_MOCK=1` to force that offline path.
 

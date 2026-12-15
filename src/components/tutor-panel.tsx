@@ -52,7 +52,7 @@ export function TutorPanel({ slug, payload, disabled }: {
   }
 
   return (
-    <section className={styles.panel} aria-label="Tutor">
+    <div className={styles.tutor} aria-label="Tutor">
       <div className={styles.row}>
         <h2><GraduationCap /> Tutor</h2>
         <Button variant="outline" size="sm" disabled={disabled || pending || !ready} onClick={ask}>
@@ -72,7 +72,7 @@ export function TutorPanel({ slug, payload, disabled }: {
         </div>
       )}
       {review && <TutorResult review={review} model={model} />}
-    </section>
+    </div>
   );
 }
 

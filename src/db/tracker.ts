@@ -1,4 +1,4 @@
-import { dayKey, schedule, type StoredCard } from "../lib/scheduler";
+import { dayKey, rebuildCard, schedule, type StoredCard } from "../lib/scheduler";
 import type { Dashboard, Detail, Grade, Problem, Solution, Summary, Update } from "../lib/types";
 import type { Client } from "./connection";
 
@@ -67,8 +67,18 @@ export async function readDetail(tx: Client, problem: Problem, now = new Date())
      FROM tracker_solutions WHERE slug = $1 ORDER BY revision DESC`, args,
   );
   const { card, revision, ...fields } = row;
+  const today = dayKey(now);
+  // Previews for Change rating must ignore today's attempt so Easy/Hard aren't
+  // scheduled from an already-applied same-day card.
+  const prior = attempts.rows
+    .filter((item) => dayKey(item.createdAt) !== today)
+    .reverse()
+    .map((item) => ({ grade: item.grade, day: dayKey(item.createdAt) }));
+  const previewCard = attempts.rows.some((item) => dayKey(item.createdAt) === today)
+    ? await rebuildCard(prior)
+    : card;
   return {
-    ...summary(fields), revision, previews: (await schedule(card, dayKey(now))).previews(),
+    ...summary(fields), revision, previews: (await schedule(previewCard, today)).previews(),
     history: attempts.rows.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
     solutions: solutions.rows.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
   };
@@ -111,13 +121,50 @@ export async function save(tx: Client, problem: Problem, change: Update, now = n
 
   let nextDue;
   if (grade !== undefined) {
-    const { card, revlog, due } = (await schedule(state.card, dayKey(now))).rate(grade);
-    nextDue = due;
-    await tx.query(
-      `INSERT INTO tracker_attempts (slug, revision, created_at, grade, solution_id, revlog)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [slug, state.revision, now, grade, solutionId, JSON.stringify(revlog)],
+    const today = dayKey(now);
+    const existing = await tx.query<{ revision: number; createdAt: Date; grade: Grade }>(
+      `SELECT revision, created_at AS "createdAt", grade FROM tracker_attempts
+       WHERE slug = $1 ORDER BY revision ASC`, [slug],
     );
+    const sameDay = existing.rows.filter((item) => dayKey(item.createdAt) === today);
+    const prior = existing.rows
+      .filter((item) => dayKey(item.createdAt) !== today)
+      .map((item) => ({ grade: item.grade, day: dayKey(item.createdAt) }));
+    const base = sameDay.length ? await rebuildCard(prior) : state.card;
+    const { card, revlog, due } = (await schedule(base, today)).rate(grade);
+    nextDue = due;
+    const touchSolution = !!(solution || change.solutionId !== undefined);
+    if (sameDay.length) {
+      const keep = sameDay[sameDay.length - 1];
+      const drop = sameDay.slice(0, -1).map((item) => item.revision);
+      if (drop.length) {
+        await tx.query(
+          "DELETE FROM tracker_attempts WHERE slug = $1 AND revision = ANY($2::int[])",
+          [slug, drop],
+        );
+      }
+      if (touchSolution) {
+        await tx.query(
+          `UPDATE tracker_attempts
+           SET created_at = $3, grade = $4, solution_id = $5, revlog = $6
+           WHERE slug = $1 AND revision = $2`,
+          [slug, keep.revision, now, grade, solutionId, JSON.stringify(revlog)],
+        );
+      } else {
+        await tx.query(
+          `UPDATE tracker_attempts
+           SET created_at = $3, grade = $4, revlog = $5
+           WHERE slug = $1 AND revision = $2`,
+          [slug, keep.revision, now, grade, JSON.stringify(revlog)],
+        );
+      }
+    } else {
+      await tx.query(
+        `INSERT INTO tracker_attempts (slug, revision, created_at, grade, solution_id, revlog)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [slug, state.revision, now, grade, solutionId, JSON.stringify(revlog)],
+      );
+    }
     await tx.query("UPDATE tracker_problems SET card = $2, due = $3 WHERE slug = $1",
       [slug, JSON.stringify(card), due]);
   }

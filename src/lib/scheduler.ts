@@ -71,3 +71,14 @@ export async function schedule(stored: StoredCard | null, today: string) {
     }),
   };
 }
+
+/** Replay grades oldest-first so a same-day edit can reschedule from pre-today state. */
+export async function rebuildCard(
+  attempts: { grade: Grade; day: string }[],
+): Promise<StoredCard | null> {
+  let card: StoredCard | null = null;
+  for (const { grade, day } of attempts) {
+    card = (await schedule(card, day)).rate(grade).card;
+  }
+  return card;
+}

@@ -138,6 +138,17 @@
   color: #04704d;
   font-weight: 600;
 }
+.tabLoading {
+  margin: 0;
+  padding: 28px 8px;
+  color: var(--muted);
+  font-size: 14px;
+  background: #f6f9f7;
+  border: 1px solid #e9eeeb;
+  border-radius: 10px;
+}
+.tutor { min-width: 0; }
+.tutor > p { font-size: 14px; color: #33493e; margin-top: 4px; }
 .example { min-width: 0; }
 .panel > .example { container-type: inline-size; }
 .example p { font-size: 14px; color: #33493e; margin-top: 10px; }

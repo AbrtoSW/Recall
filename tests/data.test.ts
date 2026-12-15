@@ -69,8 +69,10 @@ test("first and later duplicate ratings conflict; invalid pin rolls the entire r
     assert.ok(rejected?.reason instanceof ConflictError);
     const detail = await read();
     assert.equal(detail.solved, revision === 1);
-    assert.equal(detail.attempts, revision + 1);
+    // Same NY day re-rates update the one attempt; each save still adds a version.
+    assert.equal(detail.attempts, 1);
     assert.equal(detail.versions, revision + 1);
+    assert.equal(detail.history[0].grade, revision === 0 ? 1 : 3);
     assert.equal(detail.history[0].solutionId, detail.solutions[0].id);
   }
   const before = await db.transaction(exportData);
@@ -85,14 +87,44 @@ test("first and later duplicate ratings conflict; invalid pin rolls the entire r
   const lapsed = await db.transaction((tx) => readDetail(tx, problem, later));
   assert.equal(lapsed.due, preview.previews[1]);
   assert.equal(lapsed.solved, true);
-  assert.equal(lapsed.attempts, 3);
+  assert.equal(lapsed.attempts, 2);
   const dashboard = await db.transaction(readDashboard);
-  assert.deepEqual(dashboard.activity, { "2026-11-01": 2, "2026-11-04": 1 });
+  assert.deepEqual(dashboard.activity, { "2026-11-01": 1, "2026-11-04": 1 });
   const backup = await db.transaction(exportData);
-  assert.equal(backup.attempts.length, 3);
+  assert.equal(backup.attempts.length, 2);
   assert.equal(backup.solutions.length, 2);
-  assert.ok(backup.attempts[2].revlog);
+  assert.ok(backup.attempts[1].revlog);
   assert.ok(backup.problems[0].card);
+});
+
+test("same-day re-rate updates one attempt and rebuilds due from pre-today card", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const read = (when = now) => db.transaction((tx) => readDetail(tx, problem, when));
+  await db.transaction((tx) => save(tx, problem, { revision: 0, grade: 2, solution }, now));
+  const first = await read();
+  assert.equal(first.attempts, 1);
+  assert.equal(first.history[0].grade, 2);
+  assert.equal(first.due, first.previews[2]);
+
+  const expectedEasy = first.previews[4];
+  await db.transaction((tx) => save(tx, problem, { revision: 1, grade: 4 }, now));
+  const edited = await read();
+  assert.equal(edited.attempts, 1);
+  assert.equal(edited.history.length, 1);
+  assert.equal(edited.history[0].grade, 4);
+  assert.equal(edited.due, expectedEasy);
+  // Previews stay anchored to the pre-today card while today's attempt exists.
+  assert.deepEqual(edited.previews, first.previews);
+
+  const later = new Date("2026-11-04T05:00:00Z");
+  const nextDay = await read(later);
+  assert.notDeepEqual(nextDay.previews, edited.previews);
+  await db.transaction((tx) => save(tx, problem, { revision: 2, grade: 3 }, later));
+  const secondDay = await read(later);
+  assert.equal(secondDay.attempts, 2);
+  assert.equal(secondDay.history[0].grade, 3);
 });
 
 test("ratings can reference a prior version only on the same problem", async (t) => {

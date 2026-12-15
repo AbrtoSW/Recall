@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CodeXml,
-  Eye, FileCode2, History, Layers, Pencil, Pin, Plus,
+  FileCode2, GraduationCap, History, Layers, Pencil, Pin, Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,11 +17,12 @@ import type { CppExample } from "@/lib/cpp";
 import styles from "./problem.module.css";
 
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
-  loading: () => <p role="status">Loading C++23 solutions…</p>,
+  loading: () => <p className={styles.tabLoading} role="status">Loading C++23 solutions…</p>,
 });
 
 type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample };
 type Draft = NonNullable<Update["solution"]>;
+type View = "example" | "mine" | "tutor";
 const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
 const grades = [
   { grade: 1, label: "Again", hint: "Forgot or needed help" },
@@ -35,6 +36,9 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 });
 const timeFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+});
+const nyDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
 function dueDate(day: string) {
@@ -127,27 +131,43 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const router = useRouter();
   const solutionPanel = useRef<HTMLElement>(null);
   const [data, setData] = useState(problem);
-  const [revealed, setRevealed] = useState(!review && problem.solutions.length > 0);
-  const [showExample, setShowExample] = useState(review || !problem.solutions.length);
+  const hasSolutions = problem.solutions.length > 0;
+  const [revealed, setRevealed] = useState(!review && hasSolutions);
+  const [view, setView] = useState<View>("mine");
   const [selected, setSelected] = useState<string | null>(problem.bestId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
   const [rated, setRated] = useState<Grade | null>(null);
+  const [editingRating, setEditingRating] = useState(false);
   const [pending, setPending] = useState<Grade | "save" | "pin" | null>(null);
   const [error, setError] = useState<{ rating: boolean; message: string; stale?: boolean } | null>(null);
-  const { slug, title, difficulty, topic, due, solutions, previews, bestId, revision } = data;
+  const { slug, title, difficulty, topic, due, solutions, history, previews, bestId, revision } = data;
   const solution = solutions.find(s => s.id === selected) ?? solutions[0];
-  const reference = showExample ? example : undefined;
   const pinned = solution && solution.id === bestId;
   const base = editing ? solution : emptyDraft;
   const changed = draft && (draft.code !== base.code || draft.language !== base.language || draft.notes !== base.notes);
   const saveDraft = changed && (draft.code.trim() || draft.notes.trim()) ? draft : undefined;
   const busy = pending !== null;
+  const todayAttempt = history.find(item => nyDay.format(new Date(item.createdAt)) === today);
+  const ratedToday = !!todayAttempt || rated !== null;
+  const shownGrade = rated ?? todayAttempt?.grade ?? null;
+  const showRatings = !ratedToday || editingRating;
+  const tutorPayload = draft ?? (solution ? {
+    code: solution.code,
+    language: solution.language,
+    notes: solution.notes,
+  } : null);
 
-  function newSolution() {
-    setShowExample(false);
+  function openInput() {
+    setRevealed(true);
+    setView("mine");
     setEditing(false);
     setDraft(emptyDraft);
+  }
+
+  function openLeetCode() {
+    openInput();
+    window.open(`https://leetcode.com/problems/${slug}/`, "_blank", "noopener,noreferrer");
   }
 
   async function save(update: Omit<Update, "revision">) {
@@ -170,9 +190,12 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
       setData(result);
       if (update.solution) {
         setSelected(result.solutions[0].id);
-        setShowExample(false);
+        setView("mine");
       }
-      if (update.grade) setRated(update.grade);
+      if (update.grade) {
+        setRated(update.grade);
+        setEditingRating(false);
+      }
       setDraft(null);
       router.refresh();
     } catch {
@@ -189,8 +212,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
     </div>
   );
   const openProblem = (
-    <Button className={styles.action} variant={revealed ? "outline" : "default"} nativeButton={false}
-      render={<a href={`https://leetcode.com/problems/${slug}/`} target="_blank" rel="noopener noreferrer" />}>
+    <Button className={styles.action} variant={revealed ? "outline" : "default"} onClick={openLeetCode}>
       Open on LeetCode <ArrowUpRight />
     </Button>
   );
@@ -221,11 +243,14 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
         <section className={`${styles.panel} ${styles.intro}`}>
           <div className={styles.symbol}><CodeXml size={31} strokeWidth={1.8} /></div>
           <h2>Solve from memory</h2>
-          <p>Try the problem on LeetCode, then come back to {example ? "compare C++23 solutions" : solutions.length ? "compare solutions" : "save your solution"} and rate your attempt.</p>
+          <p>
+            Try the problem on LeetCode, then come back to paste your solution and rate the attempt.
+            C++23 examples stay optional until you open them.
+          </p>
           <div className={styles.actions}>
             {openProblem}
-            <Button variant="outline" className={styles.action} onClick={() => setRevealed(true)}>
-              <Eye /> {example || solutions.length ? "Reveal solution" : "Reveal & rate"}
+            <Button variant="outline" className={styles.action} onClick={openInput}>
+              <FileCode2 /> Input solution
             </Button>
           </div>
         </section>
@@ -233,82 +258,89 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
         <div className={styles.layout}>
           <div className={styles.main}>
             <section className={styles.panel} ref={solutionPanel} tabIndex={-1} aria-label="Solution">
-              {example && <div className={styles.switcher} role="group" aria-label="Solution view">
-                <Button variant="ghost" aria-pressed={!!reference} onClick={() => setShowExample(true)}>
-                  <CodeXml /> C++23 examples
-                </Button>
-                <Button variant="ghost" aria-pressed={!reference}
-                  onClick={() => !solution && !draft ? newSolution() : setShowExample(false)}>
+              <div className={styles.switcher} role="group" aria-label="Solution view">
+                {example && (
+                  <Button variant="ghost" aria-pressed={view === "example"} onClick={() => setView("example")}>
+                    <CodeXml /> C++23 examples
+                  </Button>
+                )}
+                <Button variant="ghost" aria-pressed={view === "mine"}
+                  onClick={() => {
+                    if (!solution && !draft) openInput();
+                    else setView("mine");
+                  }}>
                   <FileCode2 /> {draft ? "My draft" : solution ? "My solution" : "Add solution"}
                 </Button>
-              </div>}
-              {reference ? <CppReference example={reference} title={title} /> : <>
-              <div className={styles.row}>
-                <h2><FileCode2 /> {draft ? (editing ? "Edit solution" : "New solution") : "Solution"}</h2>
-                {!draft && (
-                  <div className={styles.actions}>
-                    {solution && (
-                      <Button variant="ghost" disabled={busy} onClick={() => {
-                        setEditing(true);
-                        setDraft({ code: solution.code, language: solution.language, notes: solution.notes });
-                      }}><Pencil /> Edit</Button>
-                    )}
-                    <Button variant="outline" disabled={busy} onClick={newSolution}>
-                      <Plus /> {solution ? "New" : "Add solution"}
-                    </Button>
-                  </div>
-                )}
+                <Button variant="ghost" aria-pressed={view === "tutor"} onClick={() => setView("tutor")}>
+                  <GraduationCap /> Tutor
+                </Button>
               </div>
-              {draft ? (
+
+              {view === "example" && example ? (
+                <CppReference example={example} title={title} />
+              ) : view === "tutor" ? (
+                <TutorPanel slug={slug} disabled={busy} payload={tutorPayload} />
+              ) : (
                 <>
-                  <Editor draft={draft} change={setDraft} disabled={busy} />
                   <div className={styles.row}>
-                    <p>Saving a version won’t change your schedule.</p>
-                    <div className={styles.actions}>
-                      <Button variant="ghost" disabled={busy} onClick={() => {
-                        setDraft(null);
-                        if (!solution) setShowExample(true);
-                      }}>Cancel</Button>
-                      <Button disabled={busy || !saveDraft} onClick={() => save({ solution: saveDraft })}>
-                        {pending === "save" ? "Saving…" : "Save version"}
-                      </Button>
-                    </div>
+                    <h2><FileCode2 /> {draft ? (editing ? "Edit solution" : "New solution") : "Solution"}</h2>
+                    {!draft && (
+                      <div className={styles.actions}>
+                        {solution && (
+                          <Button variant="ghost" disabled={busy} onClick={() => {
+                            setEditing(true);
+                            setDraft({ code: solution.code, language: solution.language, notes: solution.notes });
+                          }}><Pencil /> Edit</Button>
+                        )}
+                        <Button variant="outline" disabled={busy} onClick={openInput}>
+                          <Plus /> {solution ? "New" : "Add solution"}
+                        </Button>
+                      </div>
+                    )}
                   </div>
+                  {draft ? (
+                    <>
+                      <Editor draft={draft} change={setDraft} disabled={busy} />
+                      <div className={styles.row}>
+                        <p>Saving a version won’t change your schedule.</p>
+                        <div className={styles.actions}>
+                          <Button variant="ghost" disabled={busy} onClick={() => {
+                            setDraft(null);
+                          }}>Cancel</Button>
+                          <Button disabled={busy || !saveDraft} onClick={() => save({ solution: saveDraft })}>
+                            {pending === "save" ? "Saving…" : "Save version"}
+                          </Button>
+                        </div>
+                      </div>
+                    </>
+                  ) : solution ? (
+                    <>
+                      <div className={`${styles.row} ${styles.detail}`}>
+                        <span>Version {solutions.length - solutions.indexOf(solution)} {solution.language && `· ${solution.language}`}</span>
+                        <Button variant="ghost" size="sm" disabled={busy} aria-pressed={pinned}
+                          className={pinned ? styles.best : undefined}
+                          onClick={() => save({ bestId: pinned ? null : solution.id })}>
+                          <Pin /> {pending === "pin" ? "Saving…" : pinned ? "Unpin best" : "Pin as best"}
+                        </Button>
+                      </div>
+                      {solution.code && <pre tabIndex={0}><code>{solution.code}</code></pre>}
+                      {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
+                    </>
+                  ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
                 </>
-              ) : solution ? (
-                <>
-                  <div className={`${styles.row} ${styles.detail}`}>
-                    <span>Version {solutions.length - solutions.indexOf(solution)} {solution.language && `· ${solution.language}`}</span>
-                    <Button variant="ghost" size="sm" disabled={busy} aria-pressed={pinned}
-                      className={pinned ? styles.best : undefined}
-                      onClick={() => save({ bestId: pinned ? null : solution.id })}>
-                      <Pin /> {pending === "pin" ? "Saving…" : pinned ? "Unpin best" : "Pin as best"}
-                    </Button>
-                  </div>
-                  {solution.code && <pre tabIndex={0}><code>{solution.code}</code></pre>}
-                  {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
-                </>
-              ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
-              </>}
+              )}
               {!error?.rating && alert}
             </section>
 
-            <TutorPanel
-              slug={slug}
-              disabled={busy}
-              payload={draft ?? (solution ? {
-                code: solution.code,
-                language: solution.language,
-                notes: solution.notes,
-              } : null)}
-            />
-
             <section className={styles.panel}>
-              {rated && due ? (
+              {!showRatings && shownGrade && due ? (
                 <div className={styles.finished} role="status">
-                  <h2><CheckCircle2 /> Rated {grades[rated - 1].label}</h2>
+                  <h2><CheckCircle2 /> Rated {grades[shownGrade - 1].label}</h2>
                   <p>Next review: {dueDate(due)}</p>
                   <div className={styles.actions}>
+                    <Button variant="outline" disabled={busy} onClick={() => setEditingRating(true)}>
+                      Change rating
+                    </Button>
                     <Button nativeButton={false} variant={review && nextSlug ? "outline" : "default"} render={<Link href="/" />}>Back to Today</Button>
                     {review && nextSlug && (
                       <Button nativeButton={false} render={<Link href={`/problems/${nextSlug}?review=1`} />}>
@@ -319,12 +351,18 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                 </div>
               ) : (
                 <>
-                  <h2>Rate your attempt</h2>
-                  <p>{saveDraft ? "Rating will also save your new version." : "Choose a rating to schedule your next review."}</p>
+                  <h2>{editingRating ? "Change today’s rating" : "Rate your attempt"}</h2>
+                  <p>{saveDraft ? "Rating will also save your new version." : editingRating
+                    ? "Updates today’s attempt instead of adding another."
+                    : "Choose a rating to schedule your next review."}</p>
                   <div className={styles.ratings}>
                     {grades.map(({ grade, label, hint }) => (
                       <Button variant="outline" key={grade} disabled={busy || !!(changed && !saveDraft)}
-                        onClick={() => save(saveDraft ? { grade, solution: saveDraft } : { grade, solutionId: reference ? undefined : solution?.id })}>
+                        onClick={() => {
+                          if (saveDraft) save({ grade, solution: saveDraft });
+                          else if (view !== "example" && solution) save({ grade, solutionId: solution.id });
+                          else save({ grade });
+                        }}>
                         <strong className={styles.grade} data-grade={grade}>{label}</strong>
                         <span>{hint}</span>
                         <time dateTime={previews[grade]}>
@@ -334,14 +372,19 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                       </Button>
                     ))}
                   </div>
+                  {editingRating && (
+                    <Button variant="ghost" disabled={busy} onClick={() => setEditingRating(false)}>
+                      Cancel
+                    </Button>
+                  )}
                   {changed && !saveDraft && <p>Add code or notes, or cancel your edit to rate without saving.</p>}
                   {error?.rating && alert}
                 </>
               )}
             </section>
           </div>
-          <HistoryPanel problem={data} selected={reference ? undefined : solution?.id} disabled={busy || !!draft} choose={id => {
-            setShowExample(false);
+          <HistoryPanel problem={data} selected={view === "example" ? undefined : solution?.id} disabled={busy || !!draft} choose={id => {
+            setView("mine");
             setSelected(id);
             solutionPanel.current?.focus({ preventScroll: true });
             solutionPanel.current?.scrollIntoView({ block: "nearest" });
