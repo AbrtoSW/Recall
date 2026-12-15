@@ -7,6 +7,10 @@
   color: #16241f;
   font-size: 14px;
   overflow-wrap: anywhere;
+  transition: max-width 280ms ease;
+}
+.page:has(.tutorExpanded) {
+  max-width: min(1280px, 100%);
 }
 
 .back, .meta, .meta span, .row, .actions, .panel h2, .grade, .best, .version > span {
@@ -43,6 +47,9 @@
   gap: 18px;
 }
 .layout { grid-template-columns: minmax(0, 1fr) 220px; align-items: start; }
+.layout.tutorExpanded {
+  grid-template-columns: minmax(0, 1fr);
+}
 .panel {
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -111,6 +118,11 @@
   tab-size: 4;
   max-height: 360px;
 }
+.tutorExpanded .panel pre,
+.tutorExpanded .editor .source,
+.tutorExpanded .example pre {
+  max-height: min(72vh, 720px);
+}
 .panel pre, .example pre {
   background: #f6f9f7;
   color: #1d3931;
@@ -168,8 +180,8 @@
   transition: grid-template-columns 280ms ease, gap 280ms ease;
 }
 .solutionSplit.tutorOpen {
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
 }
 .solutionPane { min-width: 0; }
 .tutorPane {
@@ -184,10 +196,10 @@
   opacity: 1;
   transform: none;
   pointer-events: auto;
-  max-height: min(70vh, 720px);
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
   border-left: 1px solid var(--line);
-  padding-left: 18px;
+  padding-left: 20px;
 }
 .tutor { min-width: 0; }
 .tutor > p { font-size: 14px; color: #33493e; margin-top: 4px; }
@@ -560,6 +572,9 @@
 }
 
 @media (max-width: 900px) {
+  .page:has(.tutorExpanded) {
+    max-width: 1000px;
+  }
   .solutionSplit,
   .solutionSplit.tutorOpen {
     grid-template-columns: minmax(0, 1fr);

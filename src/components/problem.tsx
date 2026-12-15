@@ -315,7 +315,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           </div>
         </section>
       ) : (
-        <div className={styles.layout}>
+        <div className={`${styles.layout}${tutorOpen ? ` ${styles.tutorExpanded}` : ""}`}>
           <div className={styles.main}>
             <section className={styles.panel} ref={solutionPanel} tabIndex={-1} aria-label="Solution">
               <div className={styles.toolbar}>
@@ -474,12 +474,14 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
               )}
             </section>
           </div>
-          <HistoryPanel problem={data} selected={view === "example" ? undefined : solution?.id} disabled={busy || !!draft} choose={id => {
-            setView("mine");
-            setSelected(id);
-            solutionPanel.current?.focus({ preventScroll: true });
-            solutionPanel.current?.scrollIntoView({ block: "nearest" });
-          }} />
+          {!tutorOpen && (
+            <HistoryPanel problem={data} selected={view === "example" ? undefined : solution?.id} disabled={busy || !!draft} choose={id => {
+              setView("mine");
+              setSelected(id);
+              solutionPanel.current?.focus({ preventScroll: true });
+              solutionPanel.current?.scrollIntoView({ block: "nearest" });
+            }} />
+          )}
         </div>
       )}
     </div>

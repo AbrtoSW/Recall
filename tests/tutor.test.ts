@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cppExample } from "../src/lib/cpp";
 import {
-  buildTutorPrompt, offlineTutorReview, tutorRequest, tutorReview,
+  buildTutorPrompt, detectUsed, offlineTutorReview, tutorRequest, tutorReview,
 } from "../src/lib/tutor";
 
 const used = {
@@ -138,3 +138,28 @@ public:
   assert.equal(review.used.space, "O(1)");
   assert.match(review.summary, /Two Pointers/);
 });
+
+test("detectUsed never returns Custom/unclear for nested loops", () => {
+  const used = detectUsed(
+    normalizeForDetect(`class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int best = 0;
+        for (int i = 0; i < prices.size(); ++i)
+            for (int j = i + 1; j < prices.size(); ++j)
+                best = max(best, prices[j] - prices[i]);
+        return best;
+    }
+};`),
+    "tried nested loops",
+    cppExample("best-time-to-buy-and-sell-stock") ?? undefined,
+  );
+  assert.doesNotMatch(used.approach, /custom|unclear/i);
+  assert.doesNotMatch(used.pattern, /other|unknown/i);
+  assert.equal(used.pattern, "Brute Force");
+});
+
+function normalizeForDetect(code: string) {
+  return code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s+/g, " ").trim().toLowerCase();
+}

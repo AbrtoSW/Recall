@@ -113,9 +113,9 @@ Compare against the interview pick first, then NeetCode Best in the prompt.
 If references are missing, stay conservative — do not invent an "optimal" solution.
 
 Output contract (strict):
-- used.approach: short name for what THEY wrote (e.g. "Buy/sell two pointers", "One-pass min-buy DP").
-- used.pattern: pattern family THEY used (e.g. "Two Pointers", "Dynamic Programming", "Hash Map").
-- used.time / used.space: Big-O of THEIR solution as compact strings like "O(n)" or "O(n) average". Infer from the code; use "unclear" only if truly impossible.
+- used.approach: short name for what THEY wrote (e.g. "Buy/sell two pointers", "One-pass min-buy DP", "Nested brute force"). NEVER "Custom", "unclear", "unknown", or "Other".
+- used.pattern: pattern family THEY used (e.g. "Two Pointers", "Dynamic Programming", "Hash Map", "Brute Force"). NEVER "Other" or "Unknown".
+- used.time / used.space: Big-O of THEIR solution as compact strings like "O(n)" or "O(n) average". Infer from loops/structures; prefer a best-effort guess over "unclear".
 - summary: ONE sentence, ≤22 words. State match vs interview pick. No fluff.
 - strengths / improvements: ≤3 bullets each. Fragments OK. No restating the score.
 - notesFeedback: one short coaching line, or null if notes absent/already good.
@@ -200,24 +200,90 @@ function sameApproach(learner: string, reference: string) {
 }
 
 function complexityFromNotes(notes: string) {
-  const time = notes.match(/\bO\([^)]+\)\s*(?:time|avg(?:erage)?)?/i)?.[0]
+  const timeHit = notes.match(/\bO\([^)]+\)\s*(?:time|avg(?:erage)?)?/i)?.[0]
     ?? notes.match(/\btime\s*[:=]?\s*O\([^)]+\)/i)?.[0];
-  const space = notes.match(/\bO\([^)]+\)\s*space/i)?.[0]
+  const spaceHit = notes.match(/\bO\([^)]+\)\s*space/i)?.[0]
     ?? notes.match(/\bspace\s*[:=]?\s*O\([^)]+\)/i)?.[0];
   const all = [...notes.matchAll(/\bO\([^)]+\)/gi)].map(m => m[0]);
+  const time = timeHit?.match(/O\([^)]+\)/i)?.[0]
+    ?? (all.length ? all[0] : "unclear");
+  // Only reuse a lone Big-O for space when notes also mention space.
+  const space = spaceHit?.match(/O\([^)]+\)/i)?.[0]
+    ?? (all.length >= 2 ? all[1] : "unclear");
+  return { time, space };
+}
+
+function pickComplexity(fromNotes: { time: string; space: string }, time: string, space: string) {
   return {
-    time: time ? (time.match(/O\([^)]+\)/i)?.[0] ?? "unclear") : (all[0] ?? "unclear"),
-    space: space ? (space.match(/O\([^)]+\)/i)?.[0] ?? "unclear") : (all[1] ?? all[0] ?? "unclear"),
+    time: fromNotes.time !== "unclear" ? fromNotes.time : time,
+    space: fromNotes.space !== "unclear" ? fromNotes.space : space,
   };
 }
 
+function patternFromNotes(notes: string) {
+  const lower = notes.toLowerCase();
+  const hits: [RegExp, string, string][] = [
+    [/\bbrute\b|\bnested\b|\bo\(n\^2\)|\bo\(n2\)/, "Nested loops", "Brute Force"],
+    [/\btwo\s*ptr|\btwo\s*pointer/, "Two pointers", "Two Pointers"],
+    [/\bsliding\s*window/, "Sliding window", "Sliding Window"],
+    [/\bdynamic|\bdp\b|\bmemo/, "Dynamic programming", "Dynamic Programming"],
+    [/\bhash\s*map|\bunordered_map|\bdict\b/, "Hash map", "Hash Map"],
+    [/\bhash\s*set|\bunordered_set/, "Hash set", "Hash Set"],
+    [/\bbinary\s*search/, "Binary search", "Binary Search"],
+    [/\bbfs\b/, "BFS", "BFS"],
+    [/\bdfs\b|\brecursion/, "DFS / recursion", "DFS"],
+    [/\bheap\b|\bpriority/, "Heap", "Heap"],
+    [/\bstack\b|\bmonotonic/, "Stack", "Stack"],
+    [/\bgreedy\b/, "Greedy", "Greedy"],
+    [/\bsort/, "Sort then scan", "Sorting"],
+  ];
+  for (const [re, approach, pattern] of hits) {
+    if (re.test(lower)) return { approach, pattern };
+  }
+  return null;
+}
+
+function structuralGuess(learner: string, fromNotes: { time: string; space: string }): TutorReview["used"] {
+  const forCount = (learner.match(/\bfor\b/g) || []).length;
+  const whileCount = (learner.match(/\bwhile\b/g) || []).length;
+  const nestedish = forCount + whileCount >= 2
+    && /for[\s\S]{0,120}for|for[\s\S]{0,120}while|while[\s\S]{0,120}for/.test(learner);
+  const hasSort = /\bsort\b|\bsorted\b/.test(learner);
+  const hasRecursion = /\bdfs\b|\brecurse\b|\brecursive\b/.test(learner)
+    || (/\bvoid\s+\w+\s*\(/.test(learner) && /\breturn\s+\w+\s*\(/.test(learner));
+  const hasWindow = (/\bl\b|\bleft\b/.test(learner) && /\br\b|\bright\b/.test(learner))
+    && (forCount + whileCount >= 1);
+  const hasDpTable = /\bvector\s*<[^>]+>\s*\w+\s*\(\s*n|\bdp\s*\[|\bmemo\b/.test(learner);
+
+  if (nestedish && !hasMapLookup(learner) && !hasSetScan(learner)) {
+    return { approach: "Nested loops", pattern: "Brute Force", ...pickComplexity(fromNotes, "O(n²)", "O(1)") };
+  }
+  if (hasDpTable) {
+    return { approach: "DP table / memo", pattern: "Dynamic Programming", ...pickComplexity(fromNotes, "O(n)", "O(n)") };
+  }
+  if (hasWindow) {
+    return { approach: "Left/right window", pattern: "Sliding Window", ...pickComplexity(fromNotes, "O(n)", "O(1)") };
+  }
+  if (hasSort) {
+    return { approach: "Sort then scan", pattern: "Sorting", ...pickComplexity(fromNotes, "O(n log n)", "O(1)") };
+  }
+  if (hasRecursion) {
+    return { approach: "DFS / recursion", pattern: "DFS", ...pickComplexity(fromNotes, "O(n)", "O(n)") };
+  }
+  if (forCount + whileCount >= 1) {
+    return { approach: "Single-pass scan", pattern: "Linear Scan", ...pickComplexity(fromNotes, "O(n)", "O(1)") };
+  }
+  return { approach: "Direct implementation", pattern: "Linear Scan", ...pickComplexity(fromNotes, "O(n)", "O(1)") };
+}
+
 /** Infer what the learner used from code fingerprints + optional reference match. */
-function detectUsed(learner: string, notes: string, example?: CppExample): TutorReview["used"] {
+export function detectUsed(learner: string, notes: string, example?: CppExample): TutorReview["used"] {
   const fromNotes = complexityFromNotes(notes);
   if (!learner) {
+    const hinted = patternFromNotes(notes);
     return {
-      approach: "Notes only",
-      pattern: "Unknown",
+      approach: hinted?.approach ?? "Notes only",
+      pattern: hinted?.pattern ?? "Notes",
       time: fromNotes.time,
       space: fromNotes.space,
     };
@@ -239,8 +305,7 @@ function detectUsed(learner: string, notes: string, example?: CppExample): Tutor
       return {
         approach: "Buy/sell two pointers",
         pattern: "Two Pointers",
-        time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n)",
-        space: fromNotes.space !== "unclear" ? fromNotes.space : "O(1)",
+        ...pickComplexity(fromNotes, "O(n)", "O(1)"),
       };
     }
     if (sameApproach(learner, neet) || similarity(learner, neet) >= 0.62) {
@@ -257,50 +322,58 @@ function detectUsed(learner: string, notes: string, example?: CppExample): Tutor
     return {
       approach: "One-pass min-buy DP",
       pattern: "Dynamic Programming",
-      time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n)",
-      space: fromNotes.space !== "unclear" ? fromNotes.space : "O(1)",
+      ...pickComplexity(fromNotes, "O(n)", "O(1)"),
     };
   }
   if (hasBuySellPointers(learner)) {
     return {
       approach: "Buy/sell two pointers",
       pattern: "Two Pointers",
-      time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n)",
-      space: fromNotes.space !== "unclear" ? fromNotes.space : "O(1)",
+      ...pickComplexity(fromNotes, "O(n)", "O(1)"),
     };
   }
   if (hasMapLookup(learner)) {
     return {
       approach: "One-pass hash map",
       pattern: "Hash Map",
-      time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n) average",
-      space: fromNotes.space !== "unclear" ? fromNotes.space : "O(n)",
+      ...pickComplexity(fromNotes, "O(n) average", "O(n)"),
     };
   }
   if (hasSetScan(learner)) {
     return {
       approach: "Hash set scan",
       pattern: "Hash Set",
-      time: fromNotes.time !== "unclear" ? fromNotes.time : "O(n) average",
-      space: fromNotes.space !== "unclear" ? fromNotes.space : "O(n)",
+      ...pickComplexity(fromNotes, "O(n) average", "O(n)"),
     };
   }
   if (/\bqueue\b/.test(learner) && /\bbfs\b/.test(learner)) {
-    return { approach: "BFS", pattern: "BFS", time: fromNotes.time, space: fromNotes.space };
+    return { approach: "BFS", pattern: "BFS", ...pickComplexity(fromNotes, "O(n)", "O(n)") };
   }
   if (/\bpriority_queue\b/.test(learner) || /\bheap\b/.test(learner)) {
-    return { approach: "Heap", pattern: "Heap", time: fromNotes.time, space: fromNotes.space };
+    return { approach: "Heap", pattern: "Heap", ...pickComplexity(fromNotes, "O(n log n)", "O(n)") };
   }
   if (/\bstack\b/.test(learner)) {
-    return { approach: "Stack", pattern: "Stack", time: fromNotes.time, space: fromNotes.space };
+    return { approach: "Stack", pattern: "Stack", ...pickComplexity(fromNotes, "O(n)", "O(n)") };
   }
 
-  return {
-    approach: "Custom / unclear",
-    pattern: "Other",
-    time: fromNotes.time,
-    space: fromNotes.space,
-  };
+  const hinted = patternFromNotes(notes);
+  if (hinted) {
+    return { ...hinted, ...pickComplexity(fromNotes, "O(n)", "O(1)") };
+  }
+  return structuralGuess(learner, fromNotes);
+}
+
+const VAGUE_USED = /\b(custom|unclear|unknown|other|n\/a|none)\b/i;
+
+function finalizeUsed(
+  used: TutorReview["used"],
+  fallback: TutorReview["used"],
+): TutorReview["used"] {
+  const approach = VAGUE_USED.test(used.approach) ? fallback.approach : used.approach;
+  const pattern = VAGUE_USED.test(used.pattern) ? fallback.pattern : used.pattern;
+  const time = VAGUE_USED.test(used.time) || used.time === "unclear" ? fallback.time : used.time;
+  const space = VAGUE_USED.test(used.space) || used.space === "unclear" ? fallback.space : used.space;
+  return { approach, pattern, time, space };
 }
 
 function compareLabel(kind: "Interview" | "NeetCode", name: string, time: string, space: string) {
@@ -454,8 +527,20 @@ function offlineNotice(reason: "mock" | "missing_key" | "error"): TutorNotice {
   };
 }
 
-function hasGatewayAuth() {
-  return !!(process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim());
+/** Live gateway: API key locally; on Vercel, OIDC is automatic (no env key required). */
+function canAttemptLiveGateway() {
+  if (process.env.AI_GATEWAY_API_KEY?.trim()) return true;
+  if (process.env.VERCEL_OIDC_TOKEN?.trim()) return true;
+  // Deployed on Vercel — AI SDK authenticates via platform OIDC.
+  return process.env.VERCEL === "1";
+}
+
+function withDetectedUsed(
+  review: TutorReview,
+  input: { code: string; notes: string; example?: CppExample },
+): TutorReview {
+  const fallback = detectUsed(normalizeCode(input.code), input.notes, input.example);
+  return { ...review, used: finalizeUsed(review.used, fallback) };
 }
 
 export async function reviewWithTutor(input: {
@@ -476,7 +561,7 @@ export async function reviewWithTutor(input: {
     };
   }
 
-  if (!hasGatewayAuth()) {
+  if (!canAttemptLiveGateway()) {
     return {
       review: offlineTutorReview(input),
       model: "offline-fallback" as const,
@@ -500,10 +585,10 @@ export async function reviewWithTutor(input: {
     });
 
     // Enforce the no-hallucinated-improvements contract even if the model slips.
-    const review = output.verdict === "solid"
+    const base = output.verdict === "solid"
       ? { ...output, improvements: [] as string[] }
       : output;
-    return { review, model: TUTOR_MODEL };
+    return { review: withDetectedUsed(base, input), model: TUTOR_MODEL };
   } catch (error) {
     if (process.env.AI_TUTOR_MOCK === "0") throw error;
     console.error("tutor gateway failed", error);
