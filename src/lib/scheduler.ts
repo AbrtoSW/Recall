@@ -42,9 +42,17 @@ export async function schedule(stored: StoredCard | null, today: string) {
     : fsrs.newCard({ now });
 
   // Use the very same FSRS result for a preview and a committed rating.
+  // Reviews are New York calendar days and never earlier than tomorrow. When
+  // FSRS-7 returns a sub-day Learning interval (common after Again), a plain
+  // Math.max(1, round) collapses every grade to tomorrow — apply grade floors.
+  const subDayFloor: Record<Grade, number> = { 1: 1, 2: 2, 3: 4, 4: 7 };
+
   function rate(grade: Grade) {
     const { card: next, revlog } = fsrs.review({ card, grade, now });
-    const scheduledDays = Math.max(1, Math.round(next.scheduledDays));
+    const raw = next.scheduledDays;
+    const scheduledDays = raw < 1
+      ? subDayFloor[grade]
+      : Math.max(1, Math.round(raw));
     const dueAt = studyDate(today, scheduledDays);
     return {
       due: dayKey(dueAt),

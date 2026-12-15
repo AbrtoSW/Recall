@@ -93,7 +93,8 @@ class Solution:
   },
   {
     slug: "merge-intervals",
-    reviews: [[1, 2]],
+    // Hard is a 2-day floor when FSRS returns a sub-day interval.
+    reviews: [[2, 2]],
     notes: "Sort by start. Only the last merged interval can overlap the next one. Touching endpoints count as an overlap.",
     code: `class Solution:
     def merge(self, intervals):

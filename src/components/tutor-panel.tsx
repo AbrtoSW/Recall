@@ -42,7 +42,7 @@ export function TutorPanel({ slug, payload, disabled }: {
       }
       if (!response.ok) throw new Error();
       setReview(result.review);
-      setModel(result.model ?? "vmc/recall-tutor");
+      setModel(result.model ?? "grok-4-1-fast-non-reasoning");
       setNotice(result.notice ?? null);
     } catch {
       setError("Couldn’t reach the tutor. Check your connection and try again.");
@@ -69,11 +69,6 @@ export function TutorPanel({ slug, payload, disabled }: {
       {notice && (
         <div className={styles.tutorNotice} role="status">
           <p>{notice.message}</p>
-          {notice.href && (
-            <a href={notice.href} target="_blank" rel="noopener noreferrer">
-              Open AI Gateway dashboard
-            </a>
-          )}
         </div>
       )}
       {review && <TutorResult review={review} model={model} />}
@@ -115,7 +110,7 @@ function TutorResult({ review, model }: { review: TutorReview; model: string | n
         {review.comparedTo.neetcode && (
           <p><span>NeetCode</span> {review.comparedTo.neetcode}</p>
         )}
-        {model && model !== "vmc/recall-tutor" && (
+        {model && model.startsWith("offline") && (
           <p className={styles.tutorHint}>Offline comparative review ({model}).</p>
         )}
       </div>

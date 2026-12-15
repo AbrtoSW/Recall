@@ -13,9 +13,9 @@ References are read-only and separate from your own saved versions. New drafts d
 
 ## Tutor
 
-On a problem page, **Ask tutor** sends your current code and notes through [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) via `vmc/recall-tutor`. That virtual model auto-routes to a strong, low-cost coding-explanation stack: Claude Haiku 5.5 first, then Qwen3 Coder Next, then Qwen 3.7 Flash. The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
+On a problem page, **Ask tutor** sends your current code and notes to xAI Grok (`grok-4-1-fast-non-reasoning`) through the AI SDK. The tutor rates the attempt, comments on notes, and compares against the bundled interview pick and NeetCode adaptation. It is instructed not to invent improvements when the solution is already solid, and never writes replacement code.
 
-Production authenticates with the project’s Vercel OIDC token (no AI Gateway key in env). Local demo can use `AI_GATEWAY_API_KEY` in `.env.local` (gitignored). Vercel requires a one-time card on file before Hobby free AI Gateway credits unlock: [AI Gateway dashboard](https://vercel.com/acme-9d1f/~/ai-gateway?modal=add-credit-card). Until then, Ask tutor still works with an offline comparative review against the same bundled references, and shows a link to finish verification for live AI. Set `AI_TUTOR_MOCK=1` to force the offline path.
+Set `XAI_API_KEY` for live reviews: in `.env.local` for local demo (gitignored), and in Vercel **Production** environment variables for the deployed app. Without the key, Ask tutor still works with an offline comparative review against the same bundled references. Set `AI_TUTOR_MOCK=1` to force that offline path.
 
 ## Run locally
 
@@ -56,6 +56,7 @@ Use **Vercel Hobby and Neon Free only**. Stop if either dashboard requires a pai
 | `GITHUB_CLIENT_ID` | GitHub OAuth app client ID |
 | `GITHUB_CLIENT_SECRET` | GitHub OAuth app client secret |
 | `GITHUB_OWNER_ID` | The owner’s numeric `id` from `https://api.github.com/users/<username>`, not the username or `node_id` |
+| `XAI_API_KEY` | xAI API key for the live Grok tutor (optional; offline comparative review runs without it) |
 
 Run `npm run migrate` with `DATABASE_URL` available in a trusted environment before using the app. It runs `tsx scripts/auth-migrate.ts && tsx src/db/migrate.ts` to create the Better Auth tables first, then the tracker tables. Alternatively, set this Vercel **Build Command** to migrate only on production builds:
 

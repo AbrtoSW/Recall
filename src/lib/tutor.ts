@@ -1,8 +1,9 @@
+import { xai } from "@ai-sdk/xai";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { CppExample } from "@/lib/cpp";
 
-export const TUTOR_MODEL = "vmc/recall-tutor";
+export const TUTOR_MODEL = "grok-4-1-fast-non-reasoning";
 const CODE_LIMIT = 6000;
 const NOTES_LIMIT = 4000;
 
@@ -154,7 +155,7 @@ function sameApproach(learner: string, reference: string) {
   );
 }
 
-/** Offline comparative review used when AI_TUTOR_MOCK=1 or Gateway is unavailable in demo. */
+/** Offline comparative review used when AI_TUTOR_MOCK=1 or xAI is unavailable. */
 export function offlineTutorReview(input: {
   code: string;
   notes: string;
@@ -252,37 +253,42 @@ export function offlineTutorReview(input: {
   };
 }
 
-export const GATEWAY_VERIFY_URL =
-  "https://vercel.com/acme-9d1f/~/ai-gateway?modal=add-credit-card";
-
 export type TutorNotice = {
-  kind: "gateway_verify" | "offline";
+  kind: "offline";
   message: string;
-  href?: string;
 };
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error ?? "");
 }
 
-export function needsGatewayVerification(error: unknown) {
-  return /credit card|customer_verification/i.test(errorText(error));
-}
-
 export function tutorUnavailableMessage(error: unknown, mode: "demo" | "owner") {
   const message = errorText(error);
-  if (needsGatewayVerification(error)) {
-    return `Vercel needs a one-time card on file to unlock Hobby free AI Gateway credits. Open the AI Gateway dashboard, add a card once, then try Ask tutor again. ${GATEWAY_VERIFY_URL}`;
-  }
-  if (/api key|oidc|authentication|unauthorized|401/i.test(message)) {
+  if (/api key|authentication|unauthorized|401|XAI_API_KEY/i.test(message)) {
     return mode === "demo"
-      ? "Set AI_GATEWAY_API_KEY locally to use the live AI tutor. Production uses Vercel OIDC."
-      : "Tutor authentication failed. Check project OIDC / AI Gateway access.";
+      ? "Set XAI_API_KEY locally to use the live Grok tutor."
+      : "Set XAI_API_KEY in Vercel Production to use the live Grok tutor.";
   }
-  if (/credit|quota|billing|insufficient/i.test(message)) {
-    return "AI Gateway credits are exhausted for this team.";
+  if (/credit|quota|billing|insufficient|rate limit|429/i.test(message)) {
+    return "xAI rate limit or quota reached. Try again shortly.";
   }
   return null;
+}
+
+function offlineNotice(reason: "mock" | "missing_key" | "error"): TutorNotice {
+  if (reason === "mock") {
+    return { kind: "offline", message: "Using the offline comparative tutor (AI_TUTOR_MOCK=1)." };
+  }
+  if (reason === "missing_key") {
+    return {
+      kind: "offline",
+      message: "Add XAI_API_KEY for live Grok reviews. Showing an offline review against your bundled references.",
+    };
+  }
+  return {
+    kind: "offline",
+    message: "Live Grok tutor was unavailable. Showing an offline review against your bundled references.",
+  };
 }
 
 export async function reviewWithTutor(input: {
@@ -299,16 +305,21 @@ export async function reviewWithTutor(input: {
     return {
       review: offlineTutorReview(input),
       model: "offline-mock" as const,
-      notice: {
-        kind: "offline" as const,
-        message: "Using the offline comparative tutor (AI_TUTOR_MOCK=1).",
-      } satisfies TutorNotice,
+      notice: offlineNotice("mock"),
+    };
+  }
+
+  if (!process.env.XAI_API_KEY?.trim()) {
+    return {
+      review: offlineTutorReview(input),
+      model: "offline-fallback" as const,
+      notice: offlineNotice("missing_key"),
     };
   }
 
   try {
     const { output } = await generateText({
-      model: TUTOR_MODEL,
+      model: xai(TUTOR_MODEL),
       maxOutputTokens: 700,
       temperature: 0.2,
       instructions,
@@ -326,22 +337,12 @@ export async function reviewWithTutor(input: {
       : output;
     return { review, model: TUTOR_MODEL };
   } catch (error) {
-    // Keep reviews usable when Gateway free credit is not unlocked yet.
     if (process.env.AI_TUTOR_MOCK === "0") throw error;
-    const notice: TutorNotice = needsGatewayVerification(error)
-      ? {
-          kind: "gateway_verify",
-          message: "Live AI needs a one-time Vercel card verification for free Gateway credits. Showing an offline review against your bundled references for now.",
-          href: GATEWAY_VERIFY_URL,
-        }
-      : {
-          kind: "offline",
-          message: "Live AI tutor was unavailable. Showing an offline review against your bundled references.",
-        };
+    console.error("tutor xai failed", error);
     return {
       review: offlineTutorReview(input),
       model: "offline-fallback" as const,
-      notice,
+      notice: offlineNotice("error"),
     };
   }
 }

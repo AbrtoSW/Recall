@@ -23,14 +23,28 @@ test("FSRS uses New York calendar days across DST and clamps fractional interval
     const review = await schedule(null, today);
     const previews = review.previews();
     assert.equal(previews[1], tomorrow);
-    assert.equal(previews[2], tomorrow);
-    assert.ok(previews[4] > previews[3] && previews[3] > tomorrow);
+    assert.ok(previews[2] > previews[1]);
+    assert.ok(previews[4] > previews[3] && previews[3] > previews[2]);
     for (const grade of [1, 2, 3, 4] as const) {
       const result = review.rate(grade);
       assert.equal(result.due, previews[grade]);
       assert.equal(dayKey(new Date(result.card.dueAt)), result.due);
       assert.equal(result.revlog.rating, grade);
     }
+  }
+});
+
+test("after Again, Hard Good and Easy no longer collapse to the same day", async () => {
+  const today = "2026-11-01";
+  const nextDay = "2026-11-02";
+  const again = (await schedule(null, today)).rate(1);
+  assert.equal(again.due, nextDay);
+  const previews = (await schedule(again.card, nextDay)).previews();
+  assert.equal(previews[1], "2026-11-03");
+  assert.ok(previews[1] < previews[2] && previews[2] < previews[3] && previews[3] < previews[4]);
+  for (const grade of [1, 2, 3, 4] as const) {
+    const result = (await schedule(again.card, nextDay)).rate(grade);
+    assert.equal(result.due, previews[grade]);
   }
 });
 
@@ -160,8 +174,8 @@ test("demo seeds only once with six due reviews and a four-day streak", async (t
     ["valid-parentheses", "2026-11-02"],
     ["longest-substring-without-repeating-characters", "2026-11-03"],
     ["binary-tree-level-order-traversal", "2026-11-04"],
-    ["product-of-array-except-self", "2026-11-04"],
     ["merge-intervals", "2026-11-04"],
+    ["product-of-array-except-self", "2026-11-04"],
   ]);
   assert.ok(due.every((p) => p.versions > 0));
   for (const day of ["2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03"]) {
