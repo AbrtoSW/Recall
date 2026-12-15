@@ -6,12 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CodeXml,
-  FileCode2, GraduationCap, History, Pencil, Pin, Plus,
+  FileCode2, History, Pencil, Pin, Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { TutorPanel } from "@/components/tutor-panel";
+import { TutorAskButton, TutorPanel, type TutorAskResult } from "@/components/tutor-panel";
+import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import type { Detail, Grade, Update } from "@/lib/types";
 import type { CppExample } from "@/lib/cpp";
 import styles from "./problem.module.css";
@@ -160,6 +161,11 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const [revealed, setRevealed] = useState(!review && hasSolutions);
   const [view, setView] = useState<View>("mine");
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [tutorPending, setTutorPending] = useState(false);
+  const [tutorReview, setTutorReview] = useState<TutorReview | null>(null);
+  const [tutorModel, setTutorModel] = useState<string | null>(null);
+  const [tutorNotice, setTutorNotice] = useState<TutorNotice | null>(null);
+  const [tutorError, setTutorError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(problem.bestId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
@@ -194,6 +200,34 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   function openLeetCode() {
     openInput();
     window.open(`https://leetcode.com/problems/${slug}/`, "_blank", "noopener,noreferrer");
+  }
+
+  function closeTutor() {
+    setTutorOpen(false);
+    setTutorPending(false);
+    setTutorError(null);
+  }
+
+  function runTutor(run: Promise<TutorAskResult>) {
+    setView("mine");
+    if (!solution && !draft) {
+      setEditing(false);
+      setDraft(emptyDraft);
+    }
+    setTutorOpen(true);
+    setTutorPending(true);
+    setTutorError(null);
+    setTutorNotice(null);
+    run.then(result => {
+      setTutorPending(false);
+      if (result.error) {
+        setTutorError(result.error);
+        return;
+      }
+      setTutorReview(result.review ?? null);
+      setTutorModel(result.model ?? null);
+      setTutorNotice(result.notice ?? null);
+    });
   }
 
   async function save(update: Omit<Update, "revision">) {
@@ -299,26 +333,14 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                     <FileCode2 /> {draft ? "My draft" : solution ? "My solution" : "Add solution"}
                   </Button>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={styles.tutorToggle}
-                  aria-expanded={tutorOpen}
-                  aria-controls="tutor-panel"
-                  onClick={() => {
-                    const next = !tutorOpen;
-                    setTutorOpen(next);
-                    if (next) {
-                      setView("mine");
-                      if (!solution && !draft) {
-                        setEditing(false);
-                        setDraft(emptyDraft);
-                      }
-                    }
-                  }}
-                >
-                  <GraduationCap /> {tutorOpen ? "Close tutor" : "Tutor"}
-                </Button>
+                {!tutorOpen && (
+                  <TutorAskButton
+                    slug={slug}
+                    payload={tutorPayload}
+                    disabled={busy || tutorPending}
+                    onStarted={runTutor}
+                  />
+                )}
               </div>
 
               <div className={`${styles.solutionSplit}${tutorOpen ? ` ${styles.tutorOpen}` : ""}`}>
@@ -383,7 +405,18 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   inert={!tutorOpen || undefined}
                 >
                   {tutorOpen && (
-                    <TutorPanel slug={slug} disabled={busy} payload={tutorPayload} />
+                    <TutorPanel
+                      slug={slug}
+                      payload={tutorPayload}
+                      disabled={busy || tutorPending}
+                      pending={tutorPending}
+                      review={tutorReview}
+                      model={tutorModel}
+                      notice={tutorNotice}
+                      error={tutorError}
+                      onClose={closeTutor}
+                      onAskAgain={runTutor}
+                    />
                   )}
                 </aside>
               </div>

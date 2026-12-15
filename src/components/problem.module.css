@@ -409,7 +409,12 @@
 }
 .language { text-overflow: ellipsis; overflow: hidden; }
 
-.tutorHint { margin-top: 10px; }
+.tutorHint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
 .tutorNotice {
   margin-top: 14px;
   padding: 12px 14px;
