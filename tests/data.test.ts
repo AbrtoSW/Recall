@@ -487,7 +487,7 @@ test("demo seeds only once with six due reviews and a four-day streak", async (t
   assert.equal(data.activity["2026-10-30"], undefined);
 });
 
-test("an unrated save completes the problem and an Again rating alone does not", async (t) => {
+test("a saved solution or a recorded rating completes the problem", async (t) => {
   const db = await embedded();
   t.after(() => db.close());
   await migrate(db);
@@ -495,16 +495,19 @@ test("an unrated save completes the problem and an Again rating alone does not",
   const again = catalog.find(p => p.slug === "longest-repeating-character-replacement")!;
   await db.transaction((tx) => save(tx, saved, { revision: 0, solution }, now));
   await db.transaction((tx) => save(tx, again, { revision: 0, grade: 1 }, now));
-  const dashboard = await db.transaction(readDashboard);
+  const dashboard = await db.transaction((tx) => readDashboard(tx, now));
   const savedRow = dashboard.problems.find(p => p.slug === saved.slug);
   const againRow = dashboard.problems.find(p => p.slug === again.slug);
   assert.equal(savedRow?.solved, true);
   assert.equal(savedRow?.due, null);
-  assert.equal(againRow?.solved, false);
+  assert.equal(againRow?.solved, true);
   assert.equal(againRow?.attempts, 1);
+  const plan = dailyPlan({ ...dashboard, today: dayKey(now) });
+  assert.deepEqual(plan.newCompleted.map(p => p.slug).sort(), [again.slug, saved.slug].sort());
+  assert.equal(dashboard.problems.filter(p => p.solved).length, 2);
   const known = await db.transaction((tx) => markKnown(tx, [saved, again], now));
-  assert.deepEqual(known.skipped, [saved.slug]);
-  assert.deepEqual(known.marked, [again.slug]);
+  assert.deepEqual(known.skipped, [saved.slug, again.slug]);
+  assert.deepEqual(known.marked, []);
 });
 
 test("markKnown rates unsolved problems Easy and skips already solved", async (t) => {
