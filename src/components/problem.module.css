@@ -107,6 +107,38 @@
 .intro h2 { font-family: var(--font-heading); font-size: 23px; letter-spacing: 0.01em; line-height: 1.4; }
 .intro p { font-size: 15px; max-width: 400px; text-wrap: balance; line-height: 1.7; }
 .intro .actions { justify-content: center; margin-top: 26px; gap: 12px; }
+.studyReminder {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #e4ebe7;
+  border-radius: 12px;
+  background: #f7fbf8;
+  text-align: left;
+}
+.intro .studyReminder {
+  width: min(100%, 460px);
+  margin: 18px 0 0;
+}
+.studyReminder .studyAim {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  max-width: none;
+  color: #0d5c40;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-wrap: wrap;
+}
+.studyReminder ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.studyReminder li + li { margin-top: 3px; }
 
 .detail {
   color: var(--muted);

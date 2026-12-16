@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { catalog, problemSlug, search, titleFromSlug } from "../src/lib/catalog";
 import { metadata, readUpdate } from "../src/lib/request";
+import { aimMinutes } from "../src/lib/study";
 
 test("150 unique roadmap entries resolve by title and canonical link", () => {
   assert.equal(new Set(catalog.map(p => p.slug)).size, 150);
@@ -16,6 +17,19 @@ test("150 unique roadmap entries resolve by title and canonical link", () => {
   assert.equal(problemSlug("leetcode.com/problems/Two-Sum"), "two-sum");
   assert.equal(problemSlug("https://example.org/problems/two-sum/"), undefined);
   assert.equal(titleFromSlug("word-ladder-ii"), "Word Ladder II");
+});
+
+test("aim minutes use Grind 75 targets when listed and difficulty defaults otherwise", () => {
+  assert.equal(aimMinutes("two-sum", "Easy"), 15);
+  assert.equal(aimMinutes("minimum-window-substring", "Hard"), 30);
+  assert.equal(aimMinutes("word-ladder", "Hard"), 45);
+  const unlistedEasy = catalog.find(p => p.difficulty === "Easy" && aimMinutes(p.slug, p.difficulty) === 20);
+  const unlistedMedium = catalog.find(p => p.difficulty === "Medium" && aimMinutes(p.slug, p.difficulty) === 30);
+  const unlistedHard = catalog.find(p => p.difficulty === "Hard" && aimMinutes(p.slug, p.difficulty) === 40);
+  assert.ok(unlistedEasy && unlistedMedium && unlistedHard);
+  assert.equal(aimMinutes("custom-problem", "Easy"), 20);
+  assert.equal(aimMinutes("custom-problem", "Medium"), 30);
+  assert.equal(aimMinutes("custom-problem", "Hard"), 40);
 });
 
 test("writes require bounded JSON, a single valid action, and same-site protections", async () => {

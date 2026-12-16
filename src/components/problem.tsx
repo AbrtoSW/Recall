@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, CodeXml,
-  Columns2, FileCode2, History, Pencil, Pin, Plus, Trash2,
+  Clock3, Columns2, FileCode2, History, Pencil, Pin, Plus, Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import { TutorAskButton, TutorPanel, type TutorAskResult } from "@/components/tu
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import type { Detail, Grade, Update } from "@/lib/types";
 import { buildApproachOptions, type CppExample } from "@/lib/cpp";
+import { aimMinutes, studyPractices } from "@/lib/study";
 import styles from "./problem.module.css";
 
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
@@ -56,6 +57,23 @@ function dueDate(day: string) {
 function Timestamp({ value }: { value: string }) {
   const date = new Date(value);
   return <time dateTime={value}>{dateFormat.format(date)} · {timeFormat.format(date)}</time>;
+}
+
+function StudyReminder({ slug, difficulty, review }: {
+  slug: string; difficulty: Detail["difficulty"]; review: boolean;
+}) {
+  const minutes = aimMinutes(slug, difficulty);
+  return (
+    <aside className={styles.studyReminder} aria-label="Study reminder">
+      <p className={styles.studyAim}>
+        <Clock3 size={15} aria-hidden />
+        Aim for {minutes} minutes of solo effort{review ? " on this review" : ""}.
+      </p>
+      <ul>
+        {studyPractices.map(item => <li key={item}>{item}</li>)}
+      </ul>
+    </aside>
+  );
 }
 
 function Editor({ draft, change, disabled }: {
@@ -365,6 +383,8 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
         {revealed && openProblem}
       </header>
 
+      {revealed && <StudyReminder slug={slug} difficulty={difficulty} review={review} />}
+
       {!revealed ? (
         <section className={`${styles.panel} ${styles.intro}`}>
           <div className={styles.symbol}><CodeXml size={31} strokeWidth={1.8} /></div>
@@ -373,6 +393,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
             Try the problem on LeetCode, then come back to paste your solution and rate the attempt.
             C++23 examples stay optional until you open them.
           </p>
+          <StudyReminder slug={slug} difficulty={difficulty} review={review} />
           <div className={styles.actions}>
             {openProblem}
             <Button variant="outline" className={styles.action} onClick={openInput}>
