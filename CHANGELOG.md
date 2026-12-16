@@ -5,6 +5,13 @@ All notable changes to Recall are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.6] - 2026-12-16
+
+### Changed
+
+- Merge pull request #10 from AbrtoSW/cursor/new-draft-not-old-2c33 Co-authored-by: AC <AbrtoSW@users.noreply.github.com>
+- Open a blank draft instead of the previous solution
+
 ## [0.14.5] - 2026-12-16
 
 ### Changed
@@ -167,3 +174,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.14.3]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.3
 [0.14.4]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.4
 [0.14.5]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.5
+[0.14.6]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.6
