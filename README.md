@@ -3,7 +3,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/AbrtoSW/Recall)](https://github.com/AbrtoSW/Recall/releases)
 [![Production](https://img.shields.io/badge/prod-recall--leetcode.vercel.app-black)](https://recall-leetcode.vercel.app)
 
-A private, single-owner LeetCode tracker built with Next.js, TypeScript and Postgres. Search the NeetCode 150 or paste a LeetCode problem URL, save solution versions and rate each attempt. A saved solution marks the problem complete on Today and the roadmap. Rating still sets the FSRS review schedule. FSRS schedules reviews by New York calendar day, never earlier than tomorrow. Re-rating on the same New York day updates that day’s attempt instead of adding a duplicate.
+A private, single-owner LeetCode tracker built with Next.js, TypeScript and Postgres. Search the NeetCode 150 or paste a LeetCode problem URL, save solution versions and rate each attempt. A saved solution or a recorded rating marks the problem complete on Today and the roadmap. Rating still sets the FSRS review schedule. FSRS schedules reviews by New York calendar day, never earlier than tomorrow. Re-rating on the same New York day updates that day’s attempt instead of adding a duplicate.
 
 Source: [github.com/AbrtoSW/Recall](https://github.com/AbrtoSW/Recall). Releases follow semver on the [Releases](https://github.com/AbrtoSW/Recall/releases) page.
 

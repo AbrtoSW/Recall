@@ -20,7 +20,7 @@ type State = { card: StoredCard | null; revision: number };
 const summaryFields = `
   p.slug, p.title, p.topic, p.difficulty, p.due::text AS due,
   b.solution_id AS "bestId", a.attempts, a.last_attempt AS "lastAttempt",
-  (COALESCE(a.solved, FALSE) OR EXISTS (
+  (a.attempts > 0 OR EXISTS (
     SELECT 1 FROM tracker_solutions s WHERE s.slug = p.slug
   )) AS solved,
   (SELECT count(*)::integer FROM tracker_solutions WHERE slug = p.slug) AS versions,
@@ -30,8 +30,7 @@ const summaryTables = `
   FROM tracker_problems p
   LEFT JOIN tracker_best b ON b.slug = p.slug
   CROSS JOIN LATERAL (
-    SELECT count(*)::integer AS attempts, max(created_at) AS last_attempt,
-           bool_or(grade > 1) AS solved
+    SELECT count(*)::integer AS attempts, max(created_at) AS last_attempt
     FROM tracker_attempts WHERE slug = p.slug
   ) a`;
 
@@ -278,13 +277,10 @@ export async function markKnown(
   for (const problem of sorted) {
     const state = await tx.query<{ revision: number; solved: boolean }>(
       `SELECT p.revision,
-              (COALESCE(a.solved, FALSE) OR EXISTS (
+              ((SELECT count(*) FROM tracker_attempts WHERE slug = p.slug) > 0 OR EXISTS (
                 SELECT 1 FROM tracker_solutions s WHERE s.slug = p.slug
               )) AS solved
        FROM tracker_problems p
-       CROSS JOIN LATERAL (
-         SELECT bool_or(grade > 1) AS solved FROM tracker_attempts WHERE slug = p.slug
-       ) a
        WHERE p.slug = $1`,
       [problem.slug],
     );
