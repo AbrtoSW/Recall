@@ -32,10 +32,10 @@ type Draft = NonNullable<Update["solution"]>;
 type View = "example" | "compare" | "mine";
 const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
 const grades = [
-  { grade: 1, label: "Again", hint: "Forgot or needed help" },
-  { grade: 2, label: "Hard", hint: "Solved alone with effort" },
-  { grade: 3, label: "Good", hint: "Solved on my own" },
-  { grade: 4, label: "Easy", hint: "Immediate recall" },
+  { grade: 1, label: "Again", hint: "Forgot it or needed a peek/help. Review tomorrow." },
+  { grade: 2, label: "Hard", hint: "Recalled it, but it was slow or shaky." },
+  { grade: 3, label: "Good", hint: "Recalled it on your own, with normal effort." },
+  { grade: 4, label: "Easy", hint: "Recalled it immediately, no struggle." },
 ] as const;
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -418,6 +418,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                       <div className={styles.ratingSlot}>
                         {showRatings ? (
                           <Select
+                            value={shownGrade != null ? String(shownGrade) : null}
                             onValueChange={value => {
                               if (value == null) return;
                               submitGrade(Number(value) as Grade);
