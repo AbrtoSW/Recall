@@ -207,8 +207,9 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const solutionPanel = useRef<HTMLElement>(null);
   const [data, setData] = useState(problem);
   const hasSolutions = problem.solutions.length > 0;
-  const [revealed, setRevealed] = useState(!review && hasSolutions);
-  const [view, setView] = useState<View>("mine");
+  const startNewAttempt = hasSolutions;
+  const [revealed, setRevealed] = useState(hasSolutions);
+  const [view, setView] = useState<View>(startNewAttempt && example ? "example" : "mine");
   const [tutorOpen, setTutorOpen] = useState(false);
   const [tutorPending, setTutorPending] = useState(false);
   const [tutorReview, setTutorReview] = useState<TutorReview | null>(null);
@@ -217,7 +218,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const [tutorError, setTutorError] = useState<string | null>(null);
   const [approachKey, setApproachKey] = useState("interview");
   const [selected, setSelected] = useState<string | null>(problem.bestId);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(startNewAttempt ? emptyDraft : null);
   const [editing, setEditing] = useState(false);
   const [rated, setRated] = useState<Grade | null>(null);
   const [editingRating, setEditingRating] = useState(false);
