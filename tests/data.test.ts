@@ -135,7 +135,7 @@ test("daily plan asks for two new problems and every due review", () => {
 test("first solution today counts as a new problem before a rating", () => {
   const saved = {
     ...catalog[2],
-    solved: false,
+    solved: true,
     due: null,
     lastAttempt: null,
     firstSavedAt: "2026-11-04T16:00:00.000Z",
@@ -236,7 +236,7 @@ test("first and later duplicate ratings conflict; invalid pin rolls the entire r
     const rejected = results.find((item) => item.status === "rejected");
     assert.ok(rejected?.reason instanceof ConflictError);
     const detail = await read();
-    assert.equal(detail.solved, revision === 1);
+    assert.equal(detail.solved, true);
     // Same NY day re-rates update the one attempt; each save still adds a version.
     assert.equal(detail.attempts, 1);
     assert.equal(detail.versions, revision + 1);
@@ -381,7 +381,7 @@ test("deleting an attempt rebuilds FSRS from remaining history", async (t) => {
   // Previews match a fresh schedule from the remaining card (no same-day attempt).
   assert.deepEqual(priorOnly.previews, (await schedule(priorCard, dayKey(day3))).previews());
 
-  // Delete the last attempt → clear card/due and mark unsolved.
+  // Delete the last attempt → clear card/due. A saved version still counts as complete.
   await db.transaction((tx) => save(tx, problem, {
     revision: priorOnly.revision, deleteAttemptRevision: priorOnly.history[0].revision,
   }, day3));
@@ -389,7 +389,7 @@ test("deleting an attempt rebuilds FSRS from remaining history", async (t) => {
   assert.equal(empty.attempts, 0);
   assert.deepEqual(empty.history, []);
   assert.equal(empty.due, null);
-  assert.equal(empty.solved, false);
+  assert.equal(empty.solved, true);
   assert.ok(empty.versions >= 1); // linked solution remains as a saved version
   const backup = await db.transaction(exportData);
   assert.equal(backup.attempts.length, 0);
@@ -440,6 +440,7 @@ test("migration and disk reopen preserve immutable solutions, pins and FSRS stat
   const first = await read();
   assert.equal(first.due, null);
   assert.equal(first.attempts, 0);
+  assert.equal(first.solved, true);
   const bestId = first.solutions[0].id;
   await db.transaction((tx) => save(tx, problem, { revision: 1, grade: 2 }, now));
   const rated = await read();
@@ -484,6 +485,26 @@ test("demo seeds only once with six due reviews and a four-day streak", async (t
     assert.ok(data.activity[day] > 0);
   }
   assert.equal(data.activity["2026-10-30"], undefined);
+});
+
+test("an unrated save completes the problem and an Again rating alone does not", async (t) => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const saved = catalog.find(p => p.slug === "longest-substring-without-repeating-characters")!;
+  const again = catalog.find(p => p.slug === "longest-repeating-character-replacement")!;
+  await db.transaction((tx) => save(tx, saved, { revision: 0, solution }, now));
+  await db.transaction((tx) => save(tx, again, { revision: 0, grade: 1 }, now));
+  const dashboard = await db.transaction(readDashboard);
+  const savedRow = dashboard.problems.find(p => p.slug === saved.slug);
+  const againRow = dashboard.problems.find(p => p.slug === again.slug);
+  assert.equal(savedRow?.solved, true);
+  assert.equal(savedRow?.due, null);
+  assert.equal(againRow?.solved, false);
+  assert.equal(againRow?.attempts, 1);
+  const known = await db.transaction((tx) => markKnown(tx, [saved, again], now));
+  assert.deepEqual(known.skipped, [saved.slug]);
+  assert.deepEqual(known.marked, [again.slug]);
 });
 
 test("markKnown rates unsolved problems Easy and skips already solved", async (t) => {

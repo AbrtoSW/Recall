@@ -437,70 +437,69 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   </Button>
                 </div>
                 <div className={styles.toolbarActions}>
-                  {!tutorOpen && (
-                    <>
-                      {view === "mine" && (
-                        <TutorAskButton
-                          slug={slug}
-                          payload={tutorPayload}
-                          disabled={busy || tutorPending}
-                          onStarted={runTutor}
-                        />
-                      )}
-                      <div className={styles.ratingSlot}>
-                        {showRatings ? (
-                          <Select
-                            value={shownGrade != null ? String(shownGrade) : null}
-                            onValueChange={value => {
-                              if (value == null) return;
-                              submitGrade(Number(value) as Grade);
-                            }}
-                          >
-                            <SelectTrigger
-                              size="sm"
-                              className={styles.toolbarSelect}
-                              aria-label={editingRating ? "Change rating" : "Rate attempt"}
-                              disabled={busy || !!(changed && !saveDraft)}
-                            >
-                              <SelectValue placeholder={editingRating ? "Change rating" : "Rate"}>
-                                {() => (editingRating ? "Change rating" : "Rate")}
-                              </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent
-                              align="end"
-                              side="bottom"
-                              sideOffset={6}
-                              alignItemWithTrigger={false}
-                              className={styles.rateMenu}
-                            >
-                              {grades.map(({ grade, label, hint }) => (
-                                <SelectItem key={grade} value={String(grade)}>
-                                  <span className={styles.rateOption}>
-                                    <strong className={styles.grade} data-grade={grade}>{label}</strong>
-                                    <span>{hint}</span>
-                                    <span className={styles.rateNext}>Next · {dueDate(previews[grade])}</span>
-                                  </span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        ) : shownGrade ? (
-                          <div className={styles.ratedChip} role="status">
-                            <span className={styles.rateTriggerText}>
-                              <CheckCircle2 size={14} aria-hidden /> Rated {grades[shownGrade - 1].label}
-                              {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
-                            </span>
-                            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditingRating(true)}>
-                              Change
-                            </Button>
-                          </div>
-                        ) : null}
-                      </div>
-                    </>
+                  {!tutorOpen && view === "mine" && (
+                    <TutorAskButton
+                      slug={slug}
+                      payload={tutorPayload}
+                      disabled={busy || tutorPending}
+                      onStarted={runTutor}
+                    />
                   )}
+                  <div className={styles.ratingSlot}>
+                    {showRatings ? (
+                      <Select
+                        value={shownGrade != null ? String(shownGrade) : null}
+                        onValueChange={value => {
+                          if (value == null) return;
+                          submitGrade(Number(value) as Grade);
+                        }}
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          className={styles.toolbarSelect}
+                          aria-label={editingRating ? "Change rating" : "Rate attempt"}
+                          disabled={busy || !!(changed && !saveDraft)}
+                        >
+                          <SelectValue placeholder={editingRating ? "Change rating" : "Rate"}>
+                            {() => (editingRating ? "Change rating" : "Rate")}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent
+                          align="end"
+                          side="bottom"
+                          sideOffset={6}
+                          alignItemWithTrigger={false}
+                          className={styles.rateMenu}
+                        >
+                          {grades.map(({ grade, label, hint }) => (
+                            <SelectItem key={grade} value={String(grade)}>
+                              <span className={styles.rateOption}>
+                                <strong className={styles.grade} data-grade={grade}>{label}</strong>
+                                <span>{hint}</span>
+                                <span className={styles.rateNext}>Next · {dueDate(previews[grade])}</span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : shownGrade ? (
+                      <div className={styles.ratedChip} role="status">
+                        <span className={styles.rateTriggerText}>
+                          <CheckCircle2 size={14} aria-hidden /> Rated {grades[shownGrade - 1].label}
+                          {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
+                        </span>
+                        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditingRating(true)}>
+                          Change
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               </div>
 
+              {changed && !saveDraft && (
+                <p>Add code or notes, or cancel your edit to rate without saving.</p>
+              )}
               <div className={`${styles.solutionSplit}${tutorOpen ? ` ${styles.tutorOpen}` : ""}`}>
                 <div className={styles.solutionPane}>
                   {view === "example" && example ? (
@@ -545,7 +544,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                         <>
                           <Editor draft={draft} change={setDraft} disabled={busy} />
                           <div className={styles.row}>
-                            <p>Saving a version won’t change your schedule.</p>
+                            <p>Saving a version marks the problem complete. Rating sets the next review.</p>
                             <div className={styles.actions}>
                               <Button variant="ghost" disabled={busy} onClick={() => {
                                 setDraft(null);
@@ -570,8 +569,6 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                           {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
                         </>
                       ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
-                      {changed && !saveDraft && <p>Add code or notes, or cancel your edit to rate without saving.</p>}
-                      {error?.rating && alert}
                     </>
                   )}
                 </div>
@@ -598,7 +595,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   )}
                 </aside>
               </div>
-              {!error?.rating && alert}
+              {alert}
             </section>
           </div>
           {!tutorOpen && view === "mine" && (

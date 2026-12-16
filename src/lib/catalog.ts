@@ -23,13 +23,51 @@ export function problemSlug(input: string) {
   }
 }
 
+const searchAliases: Record<string, string[]> = {
+  char: ["char", "chars", "character", "characters"],
+  chars: ["char", "chars", "character", "characters"],
+  character: ["char", "chars", "character", "characters"],
+  characters: ["char", "chars", "character", "characters"],
+};
+
+function searchTokens(query: string) {
+  return query.toLowerCase().trim().split(/[\s-]+/).filter(Boolean);
+}
+
+function tokenForms(token: string) {
+  return searchAliases[token] ?? [token];
+}
+
+function matchesToken(problem: Problem, token: string) {
+  const title = problem.title.toLowerCase();
+  return tokenForms(token).some(form => problem.slug.includes(form) || title.includes(form));
+}
+
+function searchRank(problem: Problem, query: string, tokens: string[]) {
+  const title = problem.title.toLowerCase();
+  const phrase = tokens.join(" ");
+  const slugPhrase = tokens.join("-");
+  let score = 0;
+  if (problem.slug === slugPhrase) score += 1000;
+  if (title === query || title === phrase) score += 800;
+  if (title.startsWith(phrase) || problem.slug.startsWith(slugPhrase)) score += 400;
+  if (title.includes(phrase) || problem.slug.includes(slugPhrase)) score += 200;
+  const titleTokens = title.split(/[\s-]+/);
+  if (tokens.every((token, index) => tokenForms(token).some(form => titleTokens[index]?.startsWith(form)))) {
+    score += 80;
+  }
+  score += tokens.filter(token => titleTokens.some(word => tokenForms(token).some(form => word.startsWith(form)))).length;
+  return score;
+}
+
 export function search(query: string, problems: Problem[]) {
   const slug = problemSlug(query);
   if (slug) return problems.filter(p => p.slug === slug);
-  const tokens = query.toLowerCase().trim().split(/[\s-]+/);
-  const exact = (p: Problem) => Number(p.slug === tokens.join("-"));
-  return problems.filter(p => tokens.every(t => p.slug.includes(t) || p.title.toLowerCase().includes(t)))
-    .sort((a,b) => exact(b) - exact(a));
+  const normalized = query.toLowerCase().trim();
+  const tokens = searchTokens(query);
+  if (!tokens.length) return problems.slice();
+  return problems.filter(p => tokens.every(token => matchesToken(p, token)))
+    .sort((a, b) => searchRank(b, normalized, tokens) - searchRank(a, normalized, tokens));
 }
 
 export function titleFromSlug(slug: string) {
