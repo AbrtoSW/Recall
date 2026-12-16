@@ -119,9 +119,21 @@ a.section-title:hover, .library-row:hover, .queue-row[href]:hover { color: var(-
 .tag.Easy { background: #e3f7ee; color: #008558; }
 .tag.Medium { background: #fff3da; color: #a46402; }
 .tag.Hard { background: #ffece9; color: #ca4339; }
-.late, .due { font-size: 13px; white-space: nowrap; }
+.late, .due, .done { font-size: 13px; white-space: nowrap; }
 .late { color: #d45643; }
 .due { color: #606e67; }
+.done { display: inline-flex; align-items: center; gap: 4px; color: #0d7a55; font-weight: 600; }
+.queue-label {
+  margin: 0;
+  padding: 8px 24px 4px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6a7871;
+}
+.queue-row.done { background: #f7fbf8; }
+.empty.compact { padding: 16px 24px; text-align: left; }
 .progress-body { margin-block: 22px 4px; justify-content: space-between; gap: 12%; }
 .donut { display: grid; width: 38%; max-width: 118px; aspect-ratio: 1; border-radius: 100%; align-content: center; justify-items: center; position: relative; isolation: isolate; }
 .donut::before { content:""; position:absolute; inset: 9px; background: white; border-radius: 100%; z-index: -1; }

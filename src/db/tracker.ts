@@ -11,14 +11,18 @@ export class ConflictError extends Error {
   }
 }
 
-type SummaryRow = Omit<Summary, "lastAttempt"> & { lastAttempt: Date | null };
+type SummaryRow = Omit<Summary, "lastAttempt" | "firstSavedAt"> & {
+  lastAttempt: Date | null;
+  firstSavedAt: Date | null;
+};
 type State = { card: StoredCard | null; revision: number };
 
 const summaryFields = `
   p.slug, p.title, p.topic, p.difficulty, p.due::text AS due,
   b.solution_id AS "bestId", a.attempts, a.last_attempt AS "lastAttempt",
   COALESCE(a.solved, FALSE) AS solved,
-  (SELECT count(*)::integer FROM tracker_solutions WHERE slug = p.slug) AS versions`;
+  (SELECT count(*)::integer FROM tracker_solutions WHERE slug = p.slug) AS versions,
+  (SELECT min(created_at) FROM tracker_solutions WHERE slug = p.slug) AS "firstSavedAt"`;
 
 const summaryTables = `
   FROM tracker_problems p
@@ -30,7 +34,11 @@ const summaryTables = `
   ) a`;
 
 function summary(row: SummaryRow): Summary {
-  return { ...row, lastAttempt: row.lastAttempt?.toISOString() ?? null };
+  return {
+    ...row,
+    lastAttempt: row.lastAttempt?.toISOString() ?? null,
+    firstSavedAt: row.firstSavedAt?.toISOString() ?? null,
+  };
 }
 
 /** Keep one attempt per New York calendar day (latest revision). Rebuild FSRS after deletes. */
@@ -108,7 +116,7 @@ export async function readDetail(tx: Client, problem: Problem, now = new Date())
   );
   if (!row) {
     return {
-      ...problem, solved: false, due: null, lastAttempt: null, bestId: null,
+      ...problem, solved: false, due: null, lastAttempt: null, firstSavedAt: null, bestId: null,
       versions: 0, attempts: 0, history: [], solutions: [], revision: 0,
       previews: (await schedule(null, dayKey(now))).previews(),
     };

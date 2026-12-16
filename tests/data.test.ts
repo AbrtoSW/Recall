@@ -72,6 +72,7 @@ test("explore queue stays in the active topic and caps at the daily new limit", 
       solved: true,
       due: null,
       lastAttempt: `2026-11-0${1 + i}T12:00:00.000Z`,
+      firstSavedAt: `2026-11-0${1 + i}T12:00:00.000Z`,
       bestId: null,
       versions: 1,
       attempts: 1,
@@ -81,6 +82,7 @@ test("explore queue stays in the active topic and caps at the daily new limit", 
       solved: true,
       due: null,
       lastAttempt: `2026-10-0${1 + i}T12:00:00.000Z`,
+      firstSavedAt: `2026-10-0${1 + i}T12:00:00.000Z`,
       bestId: null,
       versions: 1,
       attempts: 1,
@@ -98,6 +100,7 @@ test("daily plan asks for two new problems and every due review", () => {
     solved: true,
     due: "2026-11-04",
     lastAttempt: "2026-11-01T12:00:00.000Z",
+    firstSavedAt: "2026-11-01T12:00:00.000Z",
     bestId: null,
     versions: 1,
     attempts: 2,
@@ -107,8 +110,9 @@ test("daily plan asks for two new problems and every due review", () => {
     solved: true,
     due: "2026-11-10",
     lastAttempt: "2026-11-04T15:00:00.000Z",
+    firstSavedAt: null,
     bestId: null,
-    versions: 1,
+    versions: 0,
     attempts: 1,
   };
   const plan = dailyPlan({
@@ -123,7 +127,93 @@ test("daily plan asks for two new problems and every due review", () => {
   assert.equal(plan.reviewsDone, 0);
   assert.equal(plan.reviewTarget, 1);
   assert.equal(plan.explore.length, 1);
+  assert.deepEqual(plan.newCompleted.map(p => p.slug), [fresh.slug]);
+  assert.deepEqual(plan.reviewsPending.map(p => p.slug), [due.slug]);
   assert.equal(plan.complete, false);
+});
+
+test("first solution today counts as a new problem before a rating", () => {
+  const saved = {
+    ...catalog[2],
+    solved: false,
+    due: null,
+    lastAttempt: null,
+    firstSavedAt: "2026-11-04T16:00:00.000Z",
+    bestId: null,
+    versions: 1,
+    attempts: 0,
+  };
+  const plan = dailyPlan({
+    today: "2026-11-04",
+    activity: {},
+    problems: [saved],
+  });
+  assert.equal(plan.newDone, 1);
+  assert.equal(plan.newRemaining, 1);
+  assert.deepEqual(plan.newCompleted.map(p => p.slug), [saved.slug]);
+  assert.equal(plan.explore.length, 1);
+  assert.ok(!plan.explore.some(p => p.slug === saved.slug));
+  assert.ok(plan.explore.every(p => p.topic === saved.topic));
+});
+
+test("a later save on an old problem does not count as a new problem", () => {
+  const reviewed = {
+    ...catalog[3],
+    solved: true,
+    due: "2026-11-20",
+    lastAttempt: "2026-11-04T16:00:00.000Z",
+    firstSavedAt: "2026-10-01T12:00:00.000Z",
+    bestId: null,
+    versions: 2,
+    attempts: 3,
+  };
+  const plan = dailyPlan({
+    today: "2026-11-04",
+    activity: { "2026-11-04": 1 },
+    problems: [reviewed],
+  });
+  assert.equal(plan.newDone, 0);
+  assert.equal(plan.reviewsDone, 1);
+  assert.deepEqual(plan.reviewsCompleted.map(p => p.slug), [reviewed.slug]);
+  assert.equal(plan.reviewsDue, 0);
+});
+
+test("day is complete only after two new problems and no pending reviews", () => {
+  const first = {
+    ...catalog[4],
+    solved: true,
+    due: "2026-11-12",
+    lastAttempt: "2026-11-04T14:00:00.000Z",
+    firstSavedAt: "2026-11-04T13:00:00.000Z",
+    bestId: null,
+    versions: 1,
+    attempts: 1,
+  };
+  const second = {
+    ...catalog[5],
+    solved: false,
+    due: null,
+    lastAttempt: null,
+    firstSavedAt: "2026-11-04T15:00:00.000Z",
+    bestId: null,
+    versions: 1,
+    attempts: 0,
+  };
+  const pending = dailyPlan({
+    today: "2026-11-04",
+    activity: {},
+    problems: [first, { ...catalog[6], solved: true, due: "2026-11-04", lastAttempt: "2026-11-01T12:00:00.000Z", firstSavedAt: "2026-11-01T12:00:00.000Z", bestId: null, versions: 1, attempts: 2 }],
+  });
+  assert.equal(pending.complete, false);
+  const done = dailyPlan({
+    today: "2026-11-04",
+    activity: { "2026-11-04": 1 },
+    problems: [first, second],
+  });
+  assert.equal(done.newDone, 2);
+  assert.equal(done.newRemaining, 0);
+  assert.equal(done.explore.length, 0);
+  assert.equal(done.complete, true);
 });
 
 const problem = catalog[0];
