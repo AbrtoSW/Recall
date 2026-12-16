@@ -5,6 +5,13 @@ All notable changes to Recall are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.3] - 2026-12-16
+
+### Changed
+
+- Merge pull request #7 from AbrtoSW/cursor/track-daily-progress-2c33 Co-authored-by: AC <AbrtoSW@users.noreply.github.com>
+- Track today’s new solutions and show done or pending work
+
 ## [0.14.2] - 2026-12-16
 
 ### Changed
@@ -143,3 +150,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.14.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.0
 [0.14.1]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.1
 [0.14.2]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.2
+[0.14.3]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.3
