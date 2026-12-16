@@ -14,6 +14,16 @@ test("150 unique roadmap entries resolve by title and canonical link", () => {
     assert.deepEqual(search(url, catalog), [p]);
   }
   assert.equal(search("two SUM", catalog)[0].slug, "two-sum");
+  assert.equal(search("longest substring without repeating chars", catalog)[0]?.slug,
+    "longest-substring-without-repeating-characters");
+  assert.equal(search("longest repeating", catalog)[0]?.slug,
+    "longest-repeating-character-replacement");
+  assert.ok(search("longest repeating", catalog).some(p =>
+    p.slug === "longest-substring-without-repeating-characters"));
+  assert.deepEqual(
+    search("longest substring without repeating characters", catalog).map(p => p.slug),
+    ["longest-substring-without-repeating-characters"],
+  );
   assert.equal(problemSlug("leetcode.com/problems/Two-Sum"), "two-sum");
   assert.equal(problemSlug("https://example.org/problems/two-sum/"), undefined);
   assert.equal(titleFromSlug("word-ladder-ii"), "Word Ladder II");
