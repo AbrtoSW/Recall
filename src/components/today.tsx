@@ -55,9 +55,21 @@ const tiles = { "Arrays & Hashing": Hash, "Stack": Brackets, "Sliding Window": P
   "Trees": Network, "Intervals": ScanLine, "Linked List": Layers };
 const reviewUrl = (p: Summary) => `/problems/${p.slug}?review=1`;
 
-function Queue({ queue, today }: { queue: Summary[]; today: string }) {
+function ProblemRow({ problem, href, status, statusClass, done }: {
+  problem: Problem; href: string; status: string; statusClass: string; done?: boolean;
+}) {
+  const Icon = tiles[problem.topic as keyof typeof tiles] ?? CodeXml;
+  return <Link key={problem.slug} className={`queue-row${done ? " done" : ""}`} href={href}>
+    <span className="problem-name"><span className="tile"><Icon /></span>{problem.title}</span>
+    <span className={`tag ${problem.difficulty}`}>{problem.difficulty}</span>
+    <span className={statusClass}>{done ? <><Check size={14} /> {status}</> : status}</span>
+    <ChevronRight size={17} color="#8b9692" />
+  </Link>;
+}
+
+function Queue({ pending, completed, today }: { pending: Summary[]; completed: Summary[]; today: string }) {
   const [filter, setFilter] = useState("All");
-  const visible = queue.filter(p => filter === "All" || (filter === "Today" ? p.due === today : p.due! < today));
+  const visible = pending.filter(p => filter === "All" || (filter === "Today" ? p.due === today : p.due! < today));
   return <section className="panel queue">
     <div className="section-title">
       <h2>Review queue <span className="count">{visible.length}</span></h2>
@@ -69,28 +81,39 @@ function Queue({ queue, today }: { queue: Summary[]; today: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+    {visible.length ? <p className="queue-label">Pending</p> : null}
     {visible.map(p => {
-      const Icon = tiles[p.topic as keyof typeof tiles] ?? CodeXml;
       const days = (Date.parse(today) - Date.parse(p.due!)) / 86400000;
-      return <Link key={p.slug} className="queue-row" href={reviewUrl(p)}>
-        <span className="problem-name"><span className="tile"><Icon /></span>{p.title}</span>
-        <span className={`tag ${p.difficulty}`}>{p.difficulty}</span>
-        <span className={days ? "late" : "due"}>{days ? `${days}d overdue` : "Today"}</span>
-        <ChevronRight size={17} color="#8b9692" />
-      </Link>;
+      return <ProblemRow
+        key={p.slug}
+        problem={p}
+        href={reviewUrl(p)}
+        status={days ? `${days}d overdue` : "Today"}
+        statusClass={days ? "late" : "due"}
+      />;
     })}
-    {!visible.length && <p className="empty">No reviews match this filter.</p>}
+    {!visible.length && !completed.length && <p className="empty">No reviews match this filter.</p>}
+    {!visible.length && completed.length ? <p className="empty compact">No pending reviews.</p> : null}
+    {completed.length ? <>
+      <p className="queue-label">Done today</p>
+      {completed.map(p => (
+        <ProblemRow
+          key={p.slug}
+          problem={p}
+          href={reviewUrl(p)}
+          status="Done"
+          statusClass="done"
+          done
+        />
+      ))}
+    </> : null}
   </section>;
 }
 
-function Explore({ items, topic, remaining }: { items: Problem[]; topic: string | null; remaining: number }) {
-  if (!remaining) {
-    return <section className="panel card suggestion">
-      <h2 className="section-title"><Compass size={20} />Explore</h2>
-      <p className="empty">Today’s {DAILY_NEW} new problems are done. Reviews come first tomorrow.</p>
-    </section>;
-  }
-  if (!items.length) {
+function Explore({ items, completed, topic, remaining }: {
+  items: Problem[]; completed: Summary[]; topic: string | null; remaining: number;
+}) {
+  if (!remaining && !completed.length) {
     return <section className="panel card suggestion">
       <h2 className="section-title"><Compass size={20} />Explore</h2>
       <p className="empty">Every NeetCode problem is on your schedule. Keep reviewing.</p>
@@ -98,31 +121,50 @@ function Explore({ items, topic, remaining }: { items: Problem[]; topic: string 
   }
   return <section className="panel queue explore">
     <div className="section-title">
-      <h2>New to explore <span className="count">{items.length}</span></h2>
+      <h2>New to explore <span className="count">{remaining ? items.length : 0}</span></h2>
     </div>
     <p className="explore-hint">
-      {topic
-        ? `${remaining} new ${remaining === 1 ? "problem" : "problems"} left today in ${topic} — stay with the pattern you’re studying.`
-        : `${remaining} new ${remaining === 1 ? "problem" : "problems"} left today in your current NeetCode topic.`}
+      {!remaining
+        ? `Today’s ${DAILY_NEW} new problems are done.`
+        : topic
+          ? `${remaining} new ${remaining === 1 ? "problem" : "problems"} left today in ${topic} — stay with the pattern you’re studying.`
+          : `${remaining} new ${remaining === 1 ? "problem" : "problems"} left today in your current NeetCode topic.`}
     </p>
-    {items.map(p => {
-      const Icon = tiles[p.topic as keyof typeof tiles] ?? CodeXml;
-      return <Link key={p.slug} className="queue-row" href={`/problems/${p.slug}`}>
-        <span className="problem-name"><span className="tile"><Icon /></span>{p.title}</span>
-        <span className={`tag ${p.difficulty}`}>{p.difficulty}</span>
-        <span className="due explore-topic">{p.topic}</span>
-        <ChevronRight size={17} color="#8b9692" />
-      </Link>;
-    })}
+    {completed.length ? <>
+      <p className="queue-label">Done today</p>
+      {completed.map(p => (
+        <ProblemRow
+          key={p.slug}
+          problem={p}
+          href={`/problems/${p.slug}`}
+          status="Done"
+          statusClass="done"
+          done
+        />
+      ))}
+    </> : null}
+    {remaining && items.length ? <>
+      <p className="queue-label">Still to do</p>
+      {items.map(p => (
+        <ProblemRow
+          key={p.slug}
+          problem={p}
+          href={`/problems/${p.slug}`}
+          status={p.topic}
+          statusClass="due explore-topic"
+        />
+      ))}
+    </> : null}
+    {remaining && !items.length && <p className="empty compact">No more untried problems in this topic.</p>}
   </section>;
 }
 
 export function Today({ data }: { data: Dashboard }) {
   const { problems, today } = data;
-  const queue = dueQueue(data);
   const plan = dailyPlan(data);
+  const queue = plan.reviewsPending;
   const explore = plan.explore;
-  const studying = exploreTopic(data);
+  const studying = plan.newCompleted[0]?.topic ?? explore[0]?.topic ?? exploreTopic(data);
   const late = queue.filter(p => p.due! < today).length;
   const upcoming = problems.flatMap(p => p.due ? [p.due] : []).sort()[0];
   const newLabel = `${plan.newTarget} new`;
@@ -134,9 +176,9 @@ export function Today({ data }: { data: Dashboard }) {
       <AddProblem />
     </div>
     <section className="hero">
-      <h2>{plan.complete ? "Today’s plan is done" : `${newLabel} · ${reviewLabel}`}</h2>
+      <h2>{plan.complete ? "Done for today" : `${newLabel} · ${reviewLabel}`}</h2>
       <p>{plan.complete
-        ? "Reviews first, then new problems. Come back tomorrow for the next set."
+        ? "Today’s new problems and reviews are finished. Come back tomorrow for the next set."
         : queue.length
           ? <>Do due reviews first, then new problems. {late} overdue <span>·</span> {queue.length - late} due today</>
           : upcoming
@@ -148,16 +190,16 @@ export function Today({ data }: { data: Dashboard }) {
         <span><b>{plan.newDone}</b> / {plan.newTarget} new</span>
         <span><b>{plan.reviewsDone}</b> / {plan.reviewTarget} reviews</span>
       </div>
-      <Link className="start" href={queue.length ? reviewUrl(queue[0]) : explore[0] ? `/problems/${explore[0].slug}` : "/roadmap"}>
-        {queue.length ? "Start review" : explore[0] ? "Start today’s new" : "Explore roadmap"} <ArrowRight size={18} /></Link>
+      <Link className="start" href={plan.complete ? "/roadmap" : queue.length ? reviewUrl(queue[0]) : explore[0] ? `/problems/${explore[0].slug}` : "/roadmap"}>
+        {plan.complete ? "See roadmap" : queue.length ? "Start review" : explore[0] ? "Start today’s new" : "Explore roadmap"} <ArrowRight size={18} /></Link>
     </section>
     <div className="columns">
       <div className="today-main">
-        {queue.length ? <Queue queue={queue} today={today} /> : <section className="panel card suggestion">
+        {queue.length || plan.reviewsCompleted.length ? <Queue pending={queue} completed={plan.reviewsCompleted} today={today} /> : <section className="panel card suggestion">
           <h2 className="section-title"><Clock3 size={20} />Review queue</h2>
           <p className="empty">{upcoming ? `Nothing due today. Next review on ${dateLabel(upcoming)}.` : "No reviews scheduled yet."}</p>
         </section>}
-        <Explore items={explore} topic={studying} remaining={plan.newRemaining} />
+        <Explore items={explore} completed={plan.newCompleted} topic={studying} remaining={plan.newRemaining} />
       </div>
       <aside className="sidebar"><Progress problems={problems} /><Activity {...data} /></aside>
     </div>

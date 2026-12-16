@@ -51,7 +51,10 @@ export function exploreQueue({ problems }: Pick<Dashboard, "problems">, limit = 
   const cap = Math.min(Math.max(limit, 0), DAILY_NEW);
   if (cap === 0) return [];
   const tracked = new Map(problems.map(p => [p.slug, p] as const));
-  const tried = (slug: string) => (tracked.get(slug)?.attempts ?? 0) > 0;
+  const tried = (slug: string) => {
+    const row = tracked.get(slug);
+    return !!row && (row.attempts > 0 || row.versions > 0 || !!row.firstSavedAt);
+  };
   const untried = catalog.filter(p => !tried(p.slug));
   if (!untried.length) return [];
 
@@ -59,9 +62,10 @@ export function exploreQueue({ problems }: Pick<Dashboard, "problems">, limit = 
   let activeTopic: string | undefined;
   let latest = "";
   for (const row of problems) {
-    if (!row.lastAttempt || !topicsWithWork.has(row.topic)) continue;
-    if (row.lastAttempt > latest) {
-      latest = row.lastAttempt;
+    const stamp = row.lastAttempt ?? row.firstSavedAt;
+    if (!stamp || !topicsWithWork.has(row.topic)) continue;
+    if (stamp > latest) {
+      latest = stamp;
       activeTopic = row.topic;
     }
   }
@@ -75,27 +79,48 @@ export function exploreTopic({ problems }: Pick<Dashboard, "problems">): string 
   return exploreQueue({ problems }, 1)[0]?.topic ?? null;
 }
 
+function onDay(stamp: string | null, today: string) {
+  return !!stamp && dayKey(new Date(stamp)) === today;
+}
+
 function ratedOn(problem: Summary, today: string) {
-  return !!problem.lastAttempt && dayKey(new Date(problem.lastAttempt)) === today;
+  return onDay(problem.lastAttempt, today);
+}
+
+function startedToday(problem: Summary, today: string) {
+  if (onDay(problem.firstSavedAt, today)) return true;
+  return ratedOn(problem, today) && problem.attempts === 1 && !problem.firstSavedAt;
 }
 
 /** Today's quota: 2 new solves, plus every FSRS review that is due or overdue. */
 export function dailyPlan(data: Dashboard) {
-  const ratedToday = data.problems.filter(problem => ratedOn(problem, data.today));
-  const newDone = ratedToday.filter(problem => problem.attempts === 1).length;
-  const reviewsDone = ratedToday.filter(problem => problem.attempts > 1).length;
-  const reviewsDue = dueQueue(data);
+  const newCompleted = data.problems.filter(problem => startedToday(problem, data.today));
+  const reviewsCompleted = data.problems.filter(problem =>
+    ratedOn(problem, data.today) && problem.attempts > 1);
+  const reviewsPending = dueQueue(data);
+  const newDone = newCompleted.length;
+  const reviewsDone = reviewsCompleted.length;
   const newRemaining = Math.max(0, DAILY_NEW - newDone);
-  const explore = newRemaining ? exploreQueue(data, newRemaining) : [];
-  const reviewTarget = reviewsDone + reviewsDue.length;
+  const dayTopic = newCompleted[0]?.topic;
+  const topicLeft = dayTopic
+    ? catalog.filter(problem => problem.topic === dayTopic && !data.problems.some(row =>
+      row.slug === problem.slug && (row.attempts > 0 || row.versions > 0 || !!row.firstSavedAt)))
+    : [];
+  const explore = !newRemaining ? []
+    : topicLeft.length ? topicLeft.slice(0, newRemaining)
+    : exploreQueue(data, newRemaining);
+  const reviewTarget = reviewsDone + reviewsPending.length;
   return {
     newTarget: DAILY_NEW,
     newDone: Math.min(newDone, DAILY_NEW),
     newRemaining,
     reviewTarget,
     reviewsDone,
-    reviewsDue: reviewsDue.length,
+    reviewsDue: reviewsPending.length,
+    newCompleted,
+    reviewsCompleted,
+    reviewsPending,
     explore,
-    complete: newDone >= DAILY_NEW && reviewsDue.length === 0,
+    complete: newDone >= DAILY_NEW && reviewsPending.length === 0,
   };
 }
