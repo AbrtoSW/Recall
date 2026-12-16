@@ -73,7 +73,7 @@ export function aimMinutes(slug: string, difficulty: Difficulty) {
 }
 
 export const studyPractices = [
-  "Try it on LeetCode before opening C++23 examples.",
+  "Try it on LeetCode, then review the solution sheet before you save a new version.",
   "If you are still stuck at the target time, study the approach, close it, then re-solve from a blank editor.",
   "Paste the solution, rate honestly, and let the schedule bring it back.",
   "A review is a re-solve from memory, not a reread.",

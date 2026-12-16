@@ -139,6 +139,23 @@
   line-height: 1.55;
 }
 .studyReminder li + li { margin-top: 3px; }
+.sheetGate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid #e4ebe7;
+  border-radius: 12px;
+  background: #f7fbf8;
+}
+.sheetGate p {
+  margin: 0;
+  color: #3d5c50;
+  font-size: 13px;
+  line-height: 1.45;
+}
 
 .detail {
   color: var(--muted);
