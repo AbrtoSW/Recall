@@ -52,8 +52,26 @@ a, button { -webkit-tap-highlight-color: transparent; }
   min-height: 168px;
 }
 .hero h2 { font-size: 30px; line-height: 1.35; font-weight: 700; color: #103e31; letter-spacing: 0.01em; font-family: var(--font-heading); max-width: 28ch; }
-.hero p { font-size: 15px; color: #426759; margin-top: 8px; line-height: 1.6; max-width: 42ch; }
+.hero p { font-size: 15px; color: #426759; margin-top: 8px; line-height: 1.6; max-width: 52ch; }
 .hero p span { margin: 0 5px; color: #6a7a72; }
+.plan-meters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.plan-meters span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #ffffffcc;
+  color: #3d5c50;
+  font-size: 13px;
+  font-weight: 520;
+}
+.plan-meters b { color: #0d5c40; font-size: 15px; }
 .start {
   margin-top: 20px; border-radius: 10px; background: #047c55; color: white; padding: 0 18px; height: 44px;
   font-weight: 600; gap: 12px; box-shadow: none;

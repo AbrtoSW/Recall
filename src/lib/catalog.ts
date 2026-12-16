@@ -1,7 +1,17 @@
 import data from "./neetcode.json";
-import type { Dashboard, Problem } from "./types";
+import { dayKey } from "./scheduler";
+import type { Dashboard, Problem, Summary } from "./types";
 
 export const catalog = data as Problem[];
+
+/**
+ * Daily new-problem target from deliberate-practice and session-length research:
+ * focused practice is sustainable around 60–90 minutes, and a first solve plus
+ * notes/rating is typically 30–40 minutes. Two new problems fit that window
+ * after due reviews. Interview-prep guides land on 2–3 new/day; 2 is the
+ * sustainable floor that still leaves room for retrieval.
+ */
+export const DAILY_NEW = 2;
 
 export function problemSlug(input: string) {
   try {
@@ -35,10 +45,11 @@ export function dueQueue({ problems, today }: Dashboard) {
 /**
  * Up to `limit` untried NeetCode problems from the single topic you're actively
  * studying (latest lastAttempt among topics that still have untried work).
- * Caps at 3 by default to avoid burnout.
+ * Caps at DAILY_NEW by default so a day stays inside a focused-practice window.
  */
-export function exploreQueue({ problems }: Pick<Dashboard, "problems">, limit = 3): Problem[] {
-  const cap = Math.min(Math.max(limit, 1), 3);
+export function exploreQueue({ problems }: Pick<Dashboard, "problems">, limit = DAILY_NEW): Problem[] {
+  const cap = Math.min(Math.max(limit, 0), DAILY_NEW);
+  if (cap === 0) return [];
   const tracked = new Map(problems.map(p => [p.slug, p] as const));
   const tried = (slug: string) => (tracked.get(slug)?.attempts ?? 0) > 0;
   const untried = catalog.filter(p => !tried(p.slug));
@@ -62,4 +73,29 @@ export function exploreQueue({ problems }: Pick<Dashboard, "problems">, limit = 
 /** Topic currently driving New-to-explore (for Today copy). */
 export function exploreTopic({ problems }: Pick<Dashboard, "problems">): string | null {
   return exploreQueue({ problems }, 1)[0]?.topic ?? null;
+}
+
+function ratedOn(problem: Summary, today: string) {
+  return !!problem.lastAttempt && dayKey(new Date(problem.lastAttempt)) === today;
+}
+
+/** Today's quota: 2 new solves, plus every FSRS review that is due or overdue. */
+export function dailyPlan(data: Dashboard) {
+  const ratedToday = data.problems.filter(problem => ratedOn(problem, data.today));
+  const newDone = ratedToday.filter(problem => problem.attempts === 1).length;
+  const reviewsDone = ratedToday.filter(problem => problem.attempts > 1).length;
+  const reviewsDue = dueQueue(data);
+  const newRemaining = Math.max(0, DAILY_NEW - newDone);
+  const explore = newRemaining ? exploreQueue(data, newRemaining) : [];
+  const reviewTarget = reviewsDone + reviewsDue.length;
+  return {
+    newTarget: DAILY_NEW,
+    newDone: Math.min(newDone, DAILY_NEW),
+    newRemaining,
+    reviewTarget,
+    reviewsDone,
+    reviewsDue: reviewsDue.length,
+    explore,
+    complete: newDone >= DAILY_NEW && reviewsDue.length === 0,
+  };
 }
