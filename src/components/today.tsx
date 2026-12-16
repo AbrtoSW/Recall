@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Brackets, CalendarDays, Check, ChevronRight, Clock3, CodeXml, Compass, Flame, Hash, Layers, Network, PanelsTopLeft, ScanLine, SlidersHorizontal } from "lucide-react";
-import { catalog, dueQueue, exploreQueue, exploreTopic } from "@/lib/catalog";
+import { catalog, DAILY_NEW, dailyPlan, dueQueue, exploreTopic } from "@/lib/catalog";
 import type { Dashboard, Problem, Summary } from "@/lib/types";
 import { AddProblem } from "./workspace";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./ui/dropdown-menu";
@@ -83,7 +83,13 @@ function Queue({ queue, today }: { queue: Summary[]; today: string }) {
   </section>;
 }
 
-function Explore({ items, topic }: { items: Problem[]; topic: string | null }) {
+function Explore({ items, topic, remaining }: { items: Problem[]; topic: string | null; remaining: number }) {
+  if (!remaining) {
+    return <section className="panel card suggestion">
+      <h2 className="section-title"><Compass size={20} />Explore</h2>
+      <p className="empty">Today’s {DAILY_NEW} new problems are done. Reviews come first tomorrow.</p>
+    </section>;
+  }
   if (!items.length) {
     return <section className="panel card suggestion">
       <h2 className="section-title"><Compass size={20} />Explore</h2>
@@ -96,8 +102,8 @@ function Explore({ items, topic }: { items: Problem[]; topic: string | null }) {
     </div>
     <p className="explore-hint">
       {topic
-        ? `Up to 3 new problems in ${topic} — stay with the pattern you’re studying.`
-        : "Up to 3 new problems in your current NeetCode topic."}
+        ? `${remaining} new ${remaining === 1 ? "problem" : "problems"} left today in ${topic} — stay with the pattern you’re studying.`
+        : `${remaining} new ${remaining === 1 ? "problem" : "problems"} left today in your current NeetCode topic.`}
     </p>
     {items.map(p => {
       const Icon = tiles[p.topic as keyof typeof tiles] ?? CodeXml;
@@ -114,10 +120,13 @@ function Explore({ items, topic }: { items: Problem[]; topic: string | null }) {
 export function Today({ data }: { data: Dashboard }) {
   const { problems, today } = data;
   const queue = dueQueue(data);
-  const explore = exploreQueue(data);
+  const plan = dailyPlan(data);
+  const explore = plan.explore;
   const studying = exploreTopic(data);
   const late = queue.filter(p => p.due! < today).length;
   const upcoming = problems.flatMap(p => p.due ? [p.due] : []).sort()[0];
+  const newLabel = `${plan.newTarget} new`;
+  const reviewLabel = plan.reviewTarget === 1 ? "1 review" : `${plan.reviewTarget} reviews`;
   return <>
     <div className="page-heading">
       <h1>Today</h1>
@@ -125,14 +134,22 @@ export function Today({ data }: { data: Dashboard }) {
       <AddProblem />
     </div>
     <section className="hero">
-      <h2>{queue.length ? `${queue.length} ${queue.length === 1 ? "problem" : "problems"} due` : "All caught up"}</h2>
-      <p>{queue.length ? <>{late} overdue <span>·</span> {queue.length - late} due today
-        {explore.length ? <><span>·</span> {explore.length} new to explore</> : null}</>
-        : upcoming ? `Next review on ${dateLabel(upcoming)}${explore.length ? ` · ${explore.length} new to explore` : ""}`
-          : explore.length ? `${explore.length} new problems ready to explore.`
-            : "Rate your first solve to start scheduling."}</p>
+      <h2>{plan.complete ? "Today’s plan is done" : `${newLabel} · ${reviewLabel}`}</h2>
+      <p>{plan.complete
+        ? "Reviews first, then new problems. Come back tomorrow for the next set."
+        : queue.length
+          ? <>Do due reviews first, then new problems. {late} overdue <span>·</span> {queue.length - late} due today</>
+          : upcoming
+            ? `No reviews due. Next review on ${dateLabel(upcoming)}. New problems after that.`
+            : explore.length
+              ? "No reviews yet. Start with today’s new problems."
+              : "Rate your first solve to start scheduling."}</p>
+      <div className="plan-meters" aria-label="Today’s quota">
+        <span><b>{plan.newDone}</b> / {plan.newTarget} new</span>
+        <span><b>{plan.reviewsDone}</b> / {plan.reviewTarget} reviews</span>
+      </div>
       <Link className="start" href={queue.length ? reviewUrl(queue[0]) : explore[0] ? `/problems/${explore[0].slug}` : "/roadmap"}>
-        {queue.length ? "Start review" : explore[0] ? "Explore next" : "Explore roadmap"} <ArrowRight size={18} /></Link>
+        {queue.length ? "Start review" : explore[0] ? "Start today’s new" : "Explore roadmap"} <ArrowRight size={18} /></Link>
     </section>
     <div className="columns">
       <div className="today-main">
@@ -140,7 +157,7 @@ export function Today({ data }: { data: Dashboard }) {
           <h2 className="section-title"><Clock3 size={20} />Review queue</h2>
           <p className="empty">{upcoming ? `Nothing due today. Next review on ${dateLabel(upcoming)}.` : "No reviews scheduled yet."}</p>
         </section>}
-        <Explore items={explore} topic={studying} />
+        <Explore items={explore} topic={studying} remaining={plan.newRemaining} />
       </div>
       <aside className="sidebar"><Progress problems={problems} /><Activity {...data} /></aside>
     </div>

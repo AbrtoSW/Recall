@@ -9,7 +9,7 @@ import { migrate } from "../src/db/schema";
 import {
   ConflictError, dedupeSameDayAttempts, exportData, markKnown, readDashboard, readDetail, save,
 } from "../src/db/tracker";
-import { catalog, exploreQueue } from "../src/lib/catalog";
+import { catalog, DAILY_NEW, dailyPlan, exploreQueue } from "../src/lib/catalog";
 import { dayKey, MAX_INTERVAL_DAYS, rebuildCard, schedule } from "../src/lib/scheduler";
 
 test("FSRS uses New York calendar days across DST and clamps fractional intervals", async () => {
@@ -61,7 +61,7 @@ test("FSRS intervals never exceed the interview-prep maximum", async () => {
   assert.equal(card.scheduledDays, MAX_INTERVAL_DAYS);
 });
 
-test("explore queue stays in the active topic and caps at three", () => {
+test("explore queue stays in the active topic and caps at the daily new limit", () => {
   const firstTopic = catalog[0].topic;
   const secondTopic = catalog.find(p => p.topic !== firstTopic)!.topic;
   const inFirst = catalog.filter(p => p.topic === firstTopic);
@@ -87,9 +87,43 @@ test("explore queue stays in the active topic and caps at three", () => {
     })),
   ];
   const picks = exploreQueue({ problems });
-  assert.ok(picks.length && picks.length <= 3);
+  assert.ok(picks.length && picks.length <= DAILY_NEW);
   assert.ok(picks.every(p => p.topic === firstTopic));
   assert.ok(picks.every(p => !problems.some(row => row.slug === p.slug)));
+});
+
+test("daily plan asks for two new problems and every due review", () => {
+  const due = {
+    ...catalog[0],
+    solved: true,
+    due: "2026-11-04",
+    lastAttempt: "2026-11-01T12:00:00.000Z",
+    bestId: null,
+    versions: 1,
+    attempts: 2,
+  };
+  const fresh = {
+    ...catalog[1],
+    solved: true,
+    due: "2026-11-10",
+    lastAttempt: "2026-11-04T15:00:00.000Z",
+    bestId: null,
+    versions: 1,
+    attempts: 1,
+  };
+  const plan = dailyPlan({
+    today: "2026-11-04",
+    activity: { "2026-11-04": 2 },
+    problems: [due, fresh],
+  });
+  assert.equal(plan.newTarget, 2);
+  assert.equal(plan.newDone, 1);
+  assert.equal(plan.newRemaining, 1);
+  assert.equal(plan.reviewsDue, 1);
+  assert.equal(plan.reviewsDone, 0);
+  assert.equal(plan.reviewTarget, 1);
+  assert.equal(plan.explore.length, 1);
+  assert.equal(plan.complete, false);
 });
 
 const problem = catalog[0];
