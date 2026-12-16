@@ -261,9 +261,18 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
 
   function openInput() {
     setRevealed(true);
-    setView("mine");
     setEditing(false);
     setDraft(emptyDraft);
+    setView(example ? "example" : "mine");
+  }
+
+  function writeDraft() {
+    setRevealed(true);
+    setView("mine");
+    if (!draft) {
+      setEditing(false);
+      setDraft(emptyDraft);
+    }
   }
 
   function openLeetCode() {
@@ -419,7 +428,8 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                   )}
                   <Button variant="ghost" aria-pressed={view === "mine"}
                     onClick={() => {
-                      if (!solution && !draft) openInput();
+                      if (draft) setView("mine");
+                      else if (!solution) openInput();
                       else setView("mine");
                     }}>
                     <FileCode2 /> {draft ? "My draft" : solution ? "My solution" : "Add solution"}
@@ -493,13 +503,23 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
               <div className={`${styles.solutionSplit}${tutorOpen ? ` ${styles.tutorOpen}` : ""}`}>
                 <div className={styles.solutionPane}>
                   {view === "example" && example ? (
-                    <CppReference
-                      example={example}
-                      title={title}
-                      topic={topic}
-                      approachKey={approachKey}
-                      onApproachChange={setApproachKey}
-                    />
+                    <>
+                      {draft && !editing && (
+                        <div className={styles.sheetGate}>
+                          <p>Review this solution sheet, then write your version.</p>
+                          <Button onClick={writeDraft}>
+                            <FileCode2 /> Write my solution
+                          </Button>
+                        </div>
+                      )}
+                      <CppReference
+                        example={example}
+                        title={title}
+                        topic={topic}
+                        approachKey={approachKey}
+                        onApproachChange={setApproachKey}
+                      />
+                    </>
                   ) : view === "compare" && example ? (
                     <ApproachCompare example={example} />
                   ) : (
