@@ -5,6 +5,17 @@ All notable changes to Recall are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-23
+
+### Changed
+
+- Start with one new problem before the review queue. Follow progress through each topic's core Mediums and revisit earlier gaps later.
+- Set FSRS retention to 82% by default for future ratings and add adjustable study settings and a reviews-only option.
+- Spread first reviews of known problems across days, starting with Hards, without counting imports as study sessions.
+- Open the solution for a specific attempt in History. Deleting an attempt removes its code when no other attempt uses it.
+- Simplify full-code practice and keep the tutor offline with a manual copy option for ChatGPT.
+- Count saved solutions as complete and support abbreviated problem searches (#11).
+
 ## [0.14.6] - 2026-12-16
 
 ### Changed
@@ -175,3 +186,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.14.4]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.4
 [0.14.5]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.5
 [0.14.6]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.6
+[0.15.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.15.0
