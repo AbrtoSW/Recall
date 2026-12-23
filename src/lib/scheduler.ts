@@ -4,15 +4,18 @@ import type { Grade } from "./types";
 /** Interview-prep cap: easy items still return within ~6 months instead of years. */
 export const MAX_INTERVAL_DAYS = 180;
 
-const scheduler = DefaultScheduler({
+export const DEFAULT_RETENTION = 0.82;
+export const LEGACY_RETENTION = 0.90;
+const createScheduler = (desiredRetention: number) => DefaultScheduler({
   version: "FSRS-7",
-  desiredRetention: 0.9,
+  desiredRetention,
   enableShortTerm: false,
   learningSteps: [],
   relearningSteps: [],
   enableFuzz: false,
   maximumInterval: MAX_INTERVAL_DAYS,
 });
+const schedulers = new Map<number, ReturnType<typeof createScheduler>>();
 
 const calendar = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/New_York",
@@ -38,25 +41,25 @@ export type StoredCard = Omit<DefaultSchedulerCard, "dueAt" | "lastReviewAt"> & 
   lastReviewAt: string;
 };
 
-export async function schedule(stored: StoredCard | null, today: string) {
-  const fsrs = await scheduler;
+export async function schedule(stored: StoredCard | null, today: string, retention = DEFAULT_RETENTION) {
+  if (!schedulers.has(retention)) schedulers.set(retention, createScheduler(retention));
+  const fsrs = await schedulers.get(retention)!;
   const now = studyDate(today);
   const card = stored
     ? { ...stored, dueAt: new Date(stored.dueAt), lastReviewAt: new Date(stored.lastReviewAt) }
     : fsrs.newCard({ now });
 
   // Use the very same FSRS result for a preview and a committed rating.
-  // Reviews are New York calendar days and never earlier than tomorrow. When
-  // FSRS-7 returns a sub-day Learning interval (common after Again), a plain
-  // Math.max(1, round) collapses every grade to tomorrow — apply grade floors.
-  const subDayFloor: Record<Grade, number> = { 1: 1, 2: 2, 3: 4, 4: 7 };
+  // At 82% after Again, Hard can be under a day and Good just over a day.
+  // Apply floors consistently so rounding cannot put Good before Hard.
+  const gradeFloor: Record<Grade, number> = { 1: 1, 2: 2, 3: 4, 4: 7 };
 
   function rate(grade: Grade) {
     const { card: next, revlog } = fsrs.review({ card, grade, now });
     const raw = next.scheduledDays;
-    const scheduledDays = raw < 1
-      ? subDayFloor[grade]
-      : Math.max(1, Math.round(raw));
+    // At the legacy setting only sub-day intervals used the floors.
+    const floor = retention === LEGACY_RETENTION && raw >= 1 ? 1 : gradeFloor[grade];
+    const scheduledDays = Math.max(floor, Math.round(raw));
     const dueAt = studyDate(today, scheduledDays);
     return {
       due: dayKey(dueAt),
@@ -78,11 +81,11 @@ export async function schedule(stored: StoredCard | null, today: string) {
 
 /** Replay grades oldest-first so a same-day edit can reschedule from pre-today state. */
 export async function rebuildCard(
-  attempts: { grade: Grade; day: string }[],
+  attempts: { grade: Grade; day: string; retention?: number }[],
 ): Promise<StoredCard | null> {
   let card: StoredCard | null = null;
-  for (const { grade, day } of attempts) {
-    card = (await schedule(card, day)).rate(grade).card;
+  for (const { grade, day, retention } of attempts) {
+    card = (await schedule(card, day, retention)).rate(grade).card;
   }
   return card;
 }

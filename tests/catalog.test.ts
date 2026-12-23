@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { catalog, problemSlug, search, titleFromSlug } from "../src/lib/catalog";
-import { metadata, readUpdate } from "../src/lib/request";
-import { aimMinutes } from "../src/lib/study";
+import { metadata, readUpdate, settingsPayload } from "../src/lib/request";
+import { aimMinutes, elapsedLabel, timerPhase } from "../src/lib/study";
 
 test("150 unique roadmap entries resolve by title and canonical link", () => {
   assert.equal(new Set(catalog.map(p => p.slug)).size, 150);
@@ -29,7 +29,13 @@ test("150 unique roadmap entries resolve by title and canonical link", () => {
   assert.equal(titleFromSlug("word-ladder-ii"), "Word Ladder II");
 });
 
-test("aim minutes use Grind 75 targets when listed and difficulty defaults otherwise", () => {
+test("Mediums warn at 25 minutes and reach target at 30, other levels keep their targets", () => {
+  assert.ok(catalog.filter(p => p.difficulty === "Medium").every(p => aimMinutes(p.slug, p.difficulty) === 30));
+  assert.equal(timerPhase(1499, 30), "running");
+  assert.equal(timerPhase(1500, 30), "warning");
+  assert.equal(timerPhase(1800, 30), "target");
+  assert.equal(timerPhase(0, 3), "running");
+  assert.equal(elapsedLabel(1821), "30:21");
   assert.equal(aimMinutes("two-sum", "Easy"), 15);
   assert.equal(aimMinutes("minimum-window-substring", "Hard"), 30);
   assert.equal(aimMinutes("word-ladder", "Hard"), 45);
@@ -61,4 +67,16 @@ test("writes require bounded JSON, a single valid action, and same-site protecti
   assert.equal(await request({ revision: 0, deleteAttemptRevision: 1 }), 400);
   assert.equal(await request({ ...del, grade: 3 }), 400);
   assert.equal(await request({ ...del, bestId: null }), 400);
+  const timed = { revision: 1, grade: 2, mode: "full_code", durationSeconds: 120 };
+  assert.deepEqual(await request(timed), { problem: catalog[0], update: timed });
+  assert.equal(await request({ ...timed, durationSeconds: -1 }), 400);
+  assert.equal(await request({ ...timed, mode: "mental" }), 400);
+  assert.equal(await request({ ...timed, status: "suspended" }), 400);
+  assert.equal(await request({ ...timed, deleteSolutionId: crypto.randomUUID() }), 400);
+  assert.equal(await request({ ...rating, mode: "full_code" }), 400);
+  const settings = { desiredRetention: 0.82, reviewOnlyThreshold: 5, curriculum: "standard" };
+  assert.deepEqual(settingsPayload.parse(settings), settings);
+  assert.ok(!settingsPayload.safeParse({ ...settings, desiredRetention: 0.79 }).success);
+  assert.ok(!settingsPayload.safeParse({ ...settings, desiredRetention: 0.86 }).success);
+  assert.ok(!settingsPayload.safeParse({ ...settings, reviewOnlyThreshold: 0 }).success);
 });

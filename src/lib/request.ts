@@ -11,6 +11,11 @@ export const payload = z.object({
   problem: metadata,
   update: z.object({
     revision: z.int().nonnegative(),
+    status: z.enum(["active", "suspended", "archived"]).optional(),
+    mode: z.literal("full_code").optional(),
+    durationSeconds: z.int().min(0).max(2147483647).optional(),
+    isUnseen: z.boolean().optional(),
+    optimal: z.boolean().optional(),
     solutionId: z.uuid().optional(),
     grade: z.literal([1, 2, 3, 4]).optional(),
     solution: z.object({
@@ -20,17 +25,32 @@ export const payload = z.object({
     }).refine(v => v.code.trim() || v.notes.trim()).optional(),
     bestId: z.uuid().nullable().optional(),
     deleteAttemptRevision: z.int().positive().optional(),
+    deleteSolutionId: z.uuid().optional(),
   }).refine(v => {
-    if (v.deleteAttemptRevision !== undefined) {
-      return v.revision > 0 && !v.grade && !v.solution && !v.solutionId && v.bestId === undefined;
-    }
+    if ((v.mode !== undefined) !== (v.durationSeconds !== undefined) || (v.mode && !v.grade)) return false;
+    if (v.isUnseen && v.mode !== "full_code") return false;
+    if (v.optimal && !v.isUnseen) return false;
+    if (v.status || v.deleteSolutionId || v.deleteAttemptRevision) return v.revision > 0 && Object.keys(v).length === 2;
     if (v.solutionId) return v.grade && !v.solution && v.bestId === undefined;
     if (v.bestId !== undefined) return v.revision > 0 && !v.grade && !v.solution;
     return v.grade || v.solution;
   }),
 });
 
-export async function readUpdate(req: Request) {
+export const settingsPayload = z.union([
+  z.strictObject({
+    desiredRetention: z.number().min(0.80).max(0.85).multipleOf(0.01),
+    reviewOnlyThreshold: z.int().positive().max(2147483647),
+    curriculum: z.enum(["sprint", "standard"]),
+  }),
+  z.strictObject({ today: z.iso.date(), reviewOnly: z.boolean() }),
+]);
+
+export function readUpdate(req: Request) {
+  return readJson(req, payload);
+}
+
+export async function readJson<T>(req: Request, schema: z.ZodType<T>) {
   const site = req.headers.get("sec-fetch-site");
   if (site !== null && !["same-origin", "none"].includes(site)) return 403;
   if (req.headers.get("content-type")?.split(";")[0] !== "application/json") return 415;
@@ -49,7 +69,7 @@ export async function readUpdate(req: Request) {
     text += decoder.decode(value, { stream: true });
   }
   try {
-    return payload.parse(JSON.parse(text + decoder.decode()));
+    return schema.parse(JSON.parse(text + decoder.decode()));
   } catch {
     return 400;
   }

@@ -66,6 +66,8 @@ test("every roadmap problem compares an interview pick with its NeetCode C++ ref
     assert.ok(best.pattern, slug);
     assert.equal(example.neetcode.pattern, best.pattern, slug);
     assert.equal(example.neetcode.code, best.code, slug);
+    const choices = buildApproachOptions(example);
+    assert.deepEqual(choices.map(row => row.code), [example.code, best.code]);
     assert.ok(example.pattern, slug);
     // Interview pick may match NeetCode Best or intentionally differ when
     // another algorithm is clearer for interviews.

@@ -69,12 +69,15 @@ const difficultyMinutes: Record<Difficulty, number> = {
 };
 
 export function aimMinutes(slug: string, difficulty: Difficulty) {
+  if (difficulty === "Medium") return 30;
   return grindMinutes[slug] ?? difficultyMinutes[difficulty];
 }
 
-export const studyPractices = [
-  "Try it on LeetCode, then review the solution sheet before you save a new version.",
-  "If you are still stuck at the target time, study the approach, close it, then re-solve from a blank editor.",
-  "Paste the solution, rate honestly, and let the schedule bring it back.",
-  "A review is a re-solve from memory, not a reread.",
-] as const;
+export function elapsedLabel(seconds: number) {
+  return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":");
+}
+
+export function timerPhase(seconds: number, targetMinutes: number) {
+  if (seconds >= targetMinutes * 60) return "target";
+  return targetMinutes > 5 && seconds >= (targetMinutes - 5) * 60 ? "warning" : "running";
+}

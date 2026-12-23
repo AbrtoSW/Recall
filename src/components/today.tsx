@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "./ui/button";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Brackets, CalendarDays, Check, ChevronRight, Clock3, CodeXml, Compass, Flame, Hash, Layers, Network, PanelsTopLeft, ScanLine, SlidersHorizontal } from "lucide-react";
-import { catalog, DAILY_NEW, dailyPlan, dueQueue, exploreTopic } from "@/lib/catalog";
-import type { Dashboard, Problem, Summary } from "@/lib/types";
+import { ArrowRight, ArrowUpRight, Brackets, CalendarDays, Check, ChevronRight, Clock3, CodeXml, Flame, Hash, Layers, Network, PanelsTopLeft, ScanLine, SlidersHorizontal } from "lucide-react";
+import { catalog, dailyPlan } from "@/lib/catalog";
+import type { Dashboard, Problem, SettingsChange, Summary } from "@/lib/types";
 import { AddProblem } from "./workspace";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./ui/dropdown-menu";
 
@@ -55,12 +57,12 @@ const tiles = { "Arrays & Hashing": Hash, "Stack": Brackets, "Sliding Window": P
   "Trees": Network, "Intervals": ScanLine, "Linked List": Layers };
 const reviewUrl = (p: Summary) => `/problems/${p.slug}?review=1`;
 
-function ProblemRow({ problem, href, status, statusClass, done }: {
-  problem: Problem; href: string; status: string; statusClass: string; done?: boolean;
+function ProblemRow({ problem, href, status, statusClass, done, details }: {
+  problem: Problem; href: string; status: string; statusClass: string; done?: boolean; details?: React.ReactNode;
 }) {
   const Icon = tiles[problem.topic as keyof typeof tiles] ?? CodeXml;
-  return <Link key={problem.slug} className={`queue-row${done ? " done" : ""}`} href={href}>
-    <span className="problem-name"><span className="tile"><Icon /></span>{problem.title}</span>
+  return <Link prefetch={false} key={problem.slug} className={`queue-row${done ? " done" : ""}`} href={href}>
+    <span className="problem-name"><span className="tile"><Icon /></span><span>{problem.title}{details}</span></span>
     <span className={`tag ${problem.difficulty}`}>{problem.difficulty}</span>
     <span className={statusClass}>{done ? <><Check size={14} /> {status}</> : status}</span>
     <ChevronRight size={17} color="#8b9692" />
@@ -88,6 +90,10 @@ function Queue({ pending, completed, today }: { pending: Summary[]; completed: S
         key={p.slug}
         problem={p}
         href={reviewUrl(p)}
+        details={<small className="triage">
+          {p.topic} · {p.lapses} {p.lapses === 1 ? "lapse" : "lapses"}
+          {p.imported && !p.attempts ? " · First check" : p.lastMode && ` · Last ${p.lastMode === "mental" ? "mental" : "full-code"}`}
+        </small>}
         status={days ? `${days}d overdue` : "Today"}
         statusClass={days ? "late" : "due"}
       />;
@@ -110,52 +116,18 @@ function Queue({ pending, completed, today }: { pending: Summary[]; completed: S
   </section>;
 }
 
-function Explore({ items, completed, topic, remaining }: {
-  items: Problem[]; completed: Summary[]; topic: string | null; remaining: number;
-}) {
-  if (!remaining && !completed.length) {
-    return <section className="panel card suggestion">
-      <h2 className="section-title"><Compass size={20} />Explore</h2>
-      <p className="empty">Every NeetCode problem is on your schedule. Keep reviewing.</p>
-    </section>;
-  }
-  return <section className="panel queue explore">
-    <div className="section-title">
-      <h2>New to explore <span className="count">{remaining ? items.length : 0}</span></h2>
-    </div>
-    <p className="explore-hint">
-      {!remaining
-        ? `Today’s ${DAILY_NEW} new problems are done.`
-        : topic
-          ? `${remaining} new ${remaining === 1 ? "problem" : "problems"} left today in ${topic} — stay with the pattern you’re studying.`
-          : `${remaining} new ${remaining === 1 ? "problem" : "problems"} left today in your current NeetCode topic.`}
-    </p>
-    {completed.length ? <>
-      <p className="queue-label">Done today</p>
-      {completed.map(p => (
-        <ProblemRow
-          key={p.slug}
-          problem={p}
-          href={`/problems/${p.slug}`}
-          status="Done"
-          statusClass="done"
-          done
-        />
-      ))}
-    </> : null}
-    {remaining && items.length ? <>
-      <p className="queue-label">Still to do</p>
-      {items.map(p => (
-        <ProblemRow
-          key={p.slug}
-          problem={p}
-          href={`/problems/${p.slug}`}
-          status={p.topic}
-          statusClass="due explore-topic"
-        />
-      ))}
-    </> : null}
-    {remaining && !items.length && <p className="empty compact">No more untried problems in this topic.</p>}
+function Explore({ items, completed }: { items: Problem[]; completed: Summary[] }) {
+  return <section className={`panel explore${items.length ? " explore-active" : ""}`}>
+    <h2 className="section-title">{completed.length ? "New today" : "New to explore"}</h2>
+    {!completed.length && !items.length && <p className="explore-hint">All roadmap problems have been tried.</p>}
+    {[...items, ...completed].map(p => {
+      const Icon = tiles[p.topic as keyof typeof tiles] ?? CodeXml;
+      return <Link className="explore-link" href={`/problems/${p.slug}`} key={p.slug}>
+        <span className="tile"><Icon /></span>
+        <span>{p.title}<small><span className={`tag ${p.difficulty}`}>{p.difficulty}</span>{p.topic}</small></span>
+        {completed.length ? <Check size={18} aria-label="Done" /> : <ArrowRight size={21} />}
+      </Link>;
+    })}
   </section>;
 }
 
@@ -164,11 +136,34 @@ export function Today({ data }: { data: Dashboard }) {
   const plan = dailyPlan(data);
   const queue = plan.reviewsPending;
   const explore = plan.explore;
-  const studying = plan.newCompleted[0]?.topic ?? explore[0]?.topic ?? exploreTopic(data);
+  const { settings, reviewOnly, coldMediums } = data;
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+  function update(change: SettingsChange) {
+    setError("");
+    startTransition(async () => {
+      try {
+        const response = await fetch("/api/settings", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change),
+        });
+        if (response.status === 409) {
+          setError("The study day changed. Refresh to see today’s plan.");
+          return;
+        }
+        if (!response.ok) throw new Error();
+        startTransition(() => router.refresh());
+      } catch {
+        setError("Couldn’t save study settings. Please try again.");
+      }
+    });
+  }
   const late = queue.filter(p => p.due! < today).length;
-  const upcoming = problems.flatMap(p => p.due ? [p.due] : []).sort()[0];
-  const newLabel = `${plan.newTarget} new`;
-  const reviewLabel = plan.reviewTarget === 1 ? "1 review" : `${plan.reviewTarget} reviews`;
+  const upcoming = problems.flatMap(p => p.status === "active" && p.due ? [p.due] : []).sort()[0];
+  const showToggle = reviewOnly || (plan.suggestReviewOnly && plan.newRemaining > 0);
+  const start = explore[0] ? { href: `/problems/${explore[0].slug}`, label: "Start new problem" }
+    : queue[0] ? { href: reviewUrl(queue[0]), label: "Start review" }
+    : { href: "/roadmap", label: "See roadmap" };
   return <>
     <div className="page-heading">
       <h1>Today</h1>
@@ -176,32 +171,69 @@ export function Today({ data }: { data: Dashboard }) {
       <AddProblem />
     </div>
     <section className="hero">
-      <h2>{plan.complete ? "Done for today" : `${newLabel} · ${reviewLabel}`}</h2>
-      <p>{plan.complete
-        ? "Today’s new problems and reviews are finished. Come back tomorrow for the next set."
-        : queue.length
-          ? <>Do due reviews first, then new problems. {late} overdue <span>·</span> {queue.length - late} due today</>
-          : upcoming
-            ? `No reviews due. Next review on ${dateLabel(upcoming)}. New problems after that.`
-            : explore.length
-              ? "No reviews yet. Start with today’s new problems."
-              : "Rate your first solve to start scheduling."}</p>
-      <div className="plan-meters" aria-label="Today’s quota">
-        <span><b>{plan.newDone}</b> / {plan.newTarget} new</span>
-        <span><b>{plan.reviewsDone}</b> / {plan.reviewTarget} reviews</span>
+      <div>
+        <h2>{plan.complete ? "Done for today" : <>
+          {plan.newRemaining > 0 && "1 new · "}
+          {queue.length} {queue.length === 1 ? "review" : "reviews"}
+        </>}</h2>
+        <p>{reviewOnly ? "Reviews only today" : plan.complete ? "Today’s plan is complete" :
+          late ? `${late} overdue · ${queue.length - late} due today` : explore.length ? "Ready for a new problem" : "Choose any due review"}
+          {plan.reviewsDone > 0 && ` · ${plan.reviewsDone} of ${plan.reviewTarget} reviewed`}</p>
       </div>
-      <Link className="start" href={plan.complete ? "/roadmap" : queue.length ? reviewUrl(queue[0]) : explore[0] ? `/problems/${explore[0].slug}` : "/roadmap"}>
-        {plan.complete ? "See roadmap" : queue.length ? "Start review" : explore[0] ? "Start today’s new" : "Explore roadmap"} <ArrowRight size={18} /></Link>
+      <div className="plan-actions">
+        {showToggle && <Button variant="outline" size="sm" disabled={pending} onClick={() => update({ today, reviewOnly: !reviewOnly })}>
+          {reviewOnly ? "Restore new target" : "Reviews only today"}
+        </Button>}
+        <Link className="start" href={start.href}>{start.label} <ArrowRight size={16} /></Link>
+      </div>
     </section>
+    {error && <p role="alert">{error}</p>}
     <div className="columns">
       <div className="today-main">
+        {(!reviewOnly || plan.newCompleted.length > 0) && <Explore items={explore} completed={plan.newCompleted} />}
         {queue.length || plan.reviewsCompleted.length ? <Queue pending={queue} completed={plan.reviewsCompleted} today={today} /> : <section className="panel card suggestion">
           <h2 className="section-title"><Clock3 size={20} />Review queue</h2>
           <p className="empty">{upcoming ? `Nothing due today. Next review on ${dateLabel(upcoming)}.` : "No reviews scheduled yet."}</p>
         </section>}
-        <Explore items={explore} completed={plan.newCompleted} topic={studying} remaining={plan.newRemaining} />
       </div>
-      <aside className="sidebar"><Progress problems={problems} /><Activity {...data} /></aside>
+      <aside className="sidebar">
+        <Progress problems={problems} />
+        <Activity {...data} />
+        {coldMediums.total > 0 && <section className="card panel">
+          <h2 className="section-title">Cold Medium pass rate</h2>
+          <p className="mt-2 text-sm">{Math.round(100 * coldMediums.passed / coldMediums.total)}% · {coldMediums.passed} of {coldMediums.total} unseen Mediums solved optimally in under 30 minutes. Goal ≥ 70%.</p>
+        </section>}
+        <details className="panel card">
+          <summary className="font-semibold">Study settings</summary>
+          <form className="study-settings" key={JSON.stringify(settings)} onSubmit={event => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            update({
+              desiredRetention: Number(values.get("retention")) / 100,
+              reviewOnlyThreshold: Number(values.get("threshold")),
+              curriculum: values.get("order") === "standard" ? "standard" : "sprint",
+            });
+          }}>
+            <label>New problem order
+              <select name="order" defaultValue={settings.curriculum}>
+                <option value="sprint">Interview Sprint</option>
+                <option value="standard">Standard NeetCode 150</option>
+              </select>
+            </label>
+            <p>Sprint follows your progress through core Mediums and revisits gaps later.</p>
+            <label>Desired retention (80–85%)
+              <input name="retention" type="number" min="80" max="85" required defaultValue={Math.round(settings.desiredRetention * 100)} />
+            </label>
+            <p>Applies to future ratings. Lower values schedule reviews further apart.</p>
+            <label>Suggest reviews only at
+              <input name="threshold" type="number" min="1" max="2147483647" required defaultValue={settings.reviewOnlyThreshold} />
+            </label>
+            <p>Number of due reviews</p>
+            <Button type="submit" disabled={pending} variant="outline">{pending ? "Saving…" : "Save settings"}</Button>
+            {error && <p role="alert">{error}</p>}
+          </form>
+        </details>
+      </aside>
     </div>
   </>;
 }

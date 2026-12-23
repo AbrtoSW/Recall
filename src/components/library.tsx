@@ -96,7 +96,7 @@ export function Library({ problems, roadmap = false }: { problems: Summary[]; ro
     }
     return <Link prefetch={false} className="library-row" href={`/problems/${p.slug}`} key={p.slug}>
       {isSolved ? <CheckCircle2 aria-label="Solved" color="#059568" /> : <Circle aria-label="Unsolved" color="#c8cfcb" />}
-      <span>{p.title}</span>
+      <span>{p.title}{saved && saved.status !== "active" && <span className="text-muted-foreground"> · {saved.status}</span>}</span>
       {!roadmap && <small>{saved?.bestId && <Pin size={14} />}{versions} {versions === 1 ? "version" : "versions"}</small>}
       <span className={`tag ${p.difficulty}`}>{p.difficulty}</span>
       <ChevronRight size={16} color="#909993" />
@@ -134,7 +134,7 @@ export function Library({ problems, roadmap = false }: { problems: Summary[]; ro
                   Cancel
                 </Button>
                 <Button type="button" className="known-submit" disabled={busy || !selected.size} onClick={markKnown}>
-                  {busy ? "Saving…" : `Mark ${selected.size || ""} as Easy`}
+                  {busy ? "Saving…" : `Mark ${selected.size || ""} as known`}
                 </Button>
               </>
             )}
@@ -143,7 +143,7 @@ export function Library({ problems, roadmap = false }: { problems: Summary[]; ro
       </div>
       {picking && roadmap && (
         <p className="known-hint">
-          Marks each pick as Easy. Reviews are staggered across ~two weeks (not one cliff day) and capped at 180 days. Already-solved items stay unchanged.
+          Counts toward the roadmap without using today’s study goal. First checks are spread across separate days, starting with Hards from day 7, Mediums from day 21 and Easies from day 45. Existing reviews keep their dates.
         </p>
       )}
       {error && <p className="known-error" role="alert">{error}</p>}

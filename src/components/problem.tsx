@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,9 +16,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { TutorAskButton, TutorPanel, type TutorAskResult } from "@/components/tutor-panel";
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
-import type { Detail, Grade, Update } from "@/lib/types";
-import { buildApproachOptions, type CppExample } from "@/lib/cpp";
-import { aimMinutes, studyPractices } from "@/lib/study";
+import type { Detail, Grade, ReviewMode, Update } from "@/lib/types";
+import type { CppExample } from "@/lib/cpp";
+import { aimMinutes, elapsedLabel, timerPhase } from "@/lib/study";
 import styles from "./problem.module.css";
 
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
@@ -33,7 +33,7 @@ type Draft = NonNullable<Update["solution"]>;
 type View = "example" | "compare" | "mine";
 const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
 const grades = [
-  { grade: 1, label: "Again", hint: "Forgot it or needed a peek/help. Review tomorrow." },
+  { grade: 1, label: "Again", hint: "Forgot it or needed a hint." },
   { grade: 2, label: "Hard", hint: "Recalled it, but it was slow or shaky." },
   { grade: 3, label: "Good", hint: "Recalled it on your own, with normal effort." },
   { grade: 4, label: "Easy", hint: "Recalled it immediately, no struggle." },
@@ -59,21 +59,28 @@ function Timestamp({ value }: { value: string }) {
   return <time dateTime={value}>{dateFormat.format(date)} · {timeFormat.format(date)}</time>;
 }
 
-function StudyReminder({ slug, difficulty, review }: {
-  slug: string; difficulty: Detail["difficulty"]; review: boolean;
-}) {
-  const minutes = aimMinutes(slug, difficulty);
-  return (
-    <aside className={styles.studyReminder} aria-label="Study reminder">
-      <p className={styles.studyAim}>
-        <Clock3 size={15} aria-hidden />
-        Aim for {minutes} minutes of solo effort{review ? " on this review" : ""}.
-      </p>
-      <ul>
-        {studyPractices.map(item => <li key={item}>{item}</li>)}
-      </ul>
-    </aside>
-  );
+function elapsed(start: number) {
+  return Math.max(0, Math.floor((Date.now() - start) / 1000));
+}
+
+function ReviewTimer({ start, target }: { start: number; target: number }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const tick = () => setSeconds(elapsed(start));
+    const id = window.setInterval(tick, 1000);
+    window.addEventListener("focus", tick);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", tick);
+    };
+  }, [start]);
+  const phase = timerPhase(seconds, target);
+  return <div className={styles.timer} data-phase={phase}>
+    <Clock3 size={17} />
+    Full-code
+    <strong role="timer">{elapsedLabel(seconds)}</strong>
+    <span>{phase === "target" ? "Target reached" : phase === "warning" ? "Finish and check edge cases" : `Aim for ${target} min`}</span>
+  </div>;
 }
 
 function Editor({ draft, change, disabled }: {
@@ -94,7 +101,7 @@ function Editor({ draft, change, disabled }: {
       </label>
       <label>
         Notes
-        <Textarea placeholder="Approach, complexity, or tricky cases…" value={draft.notes}
+        <Textarea placeholder="What made this approach work? What edge case would break it?" value={draft.notes}
           onChange={e => change({ ...draft, notes: e.target.value })} />
       </label>
     </fieldset>
@@ -105,8 +112,8 @@ function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
   problem: Detail;
   selected?: string;
   disabled: boolean;
-  choose: (id: string) => void;
-  onDelete: (attemptRevision: number) => void;
+  choose: (key: string, id: string | null) => void;
+  onDelete: (change: Pick<Update, "deleteAttemptRevision" | "deleteSolutionId">) => void;
 }) {
   const { solutions, history, bestId } = problem;
   const numbers = new Map(solutions.map((s, i) => [s.id, solutions.length - i]));
@@ -118,23 +125,21 @@ function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
     grade?: Grade;
     solutionId?: string | null;
     createdAt: string;
-    saved?: boolean;
+    mode?: ReviewMode | null;
+    durationSeconds?: number | null;
   }[] = [
     ...history.map((item) => ({
       key: `attempt-${item.revision}`,
-      revision: item.revision,
-      grade: item.grade,
-      solutionId: item.solutionId,
-      createdAt: item.createdAt,
+      ...item,
     })),
     ...unused.map(s => ({
       key: `version-${s.id}`,
       solutionId: s.id,
       createdAt: s.createdAt,
-      saved: true,
     })),
   ];
-  const count = history.length + unused.length;
+  rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const count = rows.length;
 
   return (
     <aside className={styles.history}>
@@ -144,8 +149,11 @@ function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
         <div className={styles.list}>
           {rows.map(row => {
             const version = row.solutionId && numbers.get(row.solutionId);
-            const clickable = !!row.solutionId;
-            const active = !!row.solutionId && selected === row.solutionId;
+            const active = selected === row.key;
+            const shared = row.solutionId && history.some(other =>
+              other.revision !== row.revision && other.solutionId === row.solutionId);
+            const deleteLabel = row.grade ? "attempt" : "saved version";
+            const date = dateFormat.format(new Date(row.createdAt));
             const label = row.grade ? grades[row.grade - 1].label : "Saved";
             return (
               <div
@@ -156,8 +164,8 @@ function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
                   type="button"
                   className={styles.historySelect}
                   aria-pressed={active}
-                  disabled={disabled || !clickable}
-                  onClick={() => row.solutionId && choose(row.solutionId)}
+                  disabled={disabled}
+                  onClick={() => choose(row.key, row.solutionId ?? null)}
                 >
                   <span className={styles.historyMain}>
                     {row.grade ? (
@@ -174,17 +182,25 @@ function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
                       </span>
                     )}
                   </span>
+                  {!row.solutionId && <small>No saved solution</small>}
+                  {row.mode && <small>{row.mode === "mental" ? "Mental" : "Full-code"} · {elapsedLabel(row.durationSeconds!)}</small>}
                   <Timestamp value={row.createdAt} />
                 </button>
-                {row.revision !== undefined && row.grade !== undefined && (
+                {(row.revision || row.solutionId) && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     className={styles.historyDelete}
-                    aria-label={`Delete ${label} attempt`}
+                    aria-label={`Delete ${label} ${deleteLabel} from ${date}`}
                     disabled={disabled}
-                    onClick={() => onDelete(row.revision!)}
+                    onClick={() => {
+                      const consequence = shared ? "The shared version will stay saved."
+                        : version ? `Version ${version} and its notes will also be deleted.` : "";
+                      if (window.confirm(`Delete this ${deleteLabel} from ${date}? ${consequence}`)) {
+                        onDelete(row.revision ? { deleteAttemptRevision: row.revision } : { deleteSolutionId: row.solutionId! });
+                      }
+                    }}
                   >
                     <Trash2 />
                   </Button>
@@ -207,27 +223,32 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const solutionPanel = useRef<HTMLElement>(null);
   const [data, setData] = useState(problem);
   const hasSolutions = problem.solutions.length > 0;
-  const startNewAttempt = hasSolutions;
-  const [revealed, setRevealed] = useState(hasSolutions);
-  const [view, setView] = useState<View>(startNewAttempt && example ? "example" : "mine");
+  const dueReview = data.status === "active" && !!data.due && data.due <= today;
+  const [revealed, setRevealed] = useState(!dueReview && (hasSolutions || problem.history.length > 0));
+  const [timed, setTimed] = useState<number | null>(null);
+  const [unseen, setUnseen] = useState(false);
+  const [optimal, setOptimal] = useState(false);
+  const [suggestSuspend, setSuggestSuspend] = useState(false);
+  const [view, setView] = useState<View>("mine");
   const [tutorOpen, setTutorOpen] = useState(false);
   const [tutorPending, setTutorPending] = useState(false);
   const [tutorReview, setTutorReview] = useState<TutorReview | null>(null);
-  const [tutorModel, setTutorModel] = useState<string | null>(null);
+  const [chatPrompt, setChatPrompt] = useState<string>();
   const [tutorNotice, setTutorNotice] = useState<TutorNotice | null>(null);
   const [tutorError, setTutorError] = useState<string | null>(null);
   const [approachKey, setApproachKey] = useState("interview");
   const [selected, setSelected] = useState<string | null>(problem.bestId);
-  const [draft, setDraft] = useState<Draft | null>(startNewAttempt ? emptyDraft : null);
+  const [historyKey, setHistoryKey] = useState<string>();
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
   const [rated, setRated] = useState<Grade | null>(null);
   const [editingRating, setEditingRating] = useState(false);
   const [pending, setPending] = useState<Grade | "save" | "pin" | "delete" | null>(null);
   const [error, setError] = useState<{ rating: boolean; message: string; stale?: boolean } | null>(null);
   const { slug, title, difficulty, topic, due, solutions, history, previews, bestId, revision } = data;
-  const solution = solutions.find(s => s.id === selected) ?? solutions[0];
+  const solution = historyKey && !selected ? undefined : solutions.find(s => s.id === selected) ?? solutions[0];
   const pinned = solution && solution.id === bestId;
-  const base = editing ? solution : emptyDraft;
+  const base = editing && solution ? solution : emptyDraft;
   const changed = draft && (draft.code !== base.code || draft.language !== base.language || draft.notes !== base.notes);
   const saveDraft = changed && (draft.code.trim() || draft.notes.trim()) ? draft : undefined;
   const busy = pending !== null;
@@ -241,30 +262,35 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
     notes: solution.notes,
   } : null);
 
-  const approachOptions = useMemo(
-    () => (example ? buildApproachOptions(example) : []),
-    [example],
-  );
-
-  useEffect(() => {
-    if (!approachOptions.length) return;
-    if (!approachOptions.some(item => item.key === approachKey)) {
-      setApproachKey(approachOptions[0].key);
-    }
-  }, [approachOptions, approachKey]);
-
   function submitGrade(grade: Grade) {
     if (busy || (!!changed && !saveDraft)) return;
-    if (saveDraft) save({ grade, solution: saveDraft });
-    else if (solution) save({ grade, solutionId: solution.id });
-    else save({ grade });
+    const update: Omit<Update, "revision"> = { grade };
+    if (timed && !editingRating) {
+      update.mode = "full_code";
+      update.durationSeconds = elapsed(timed);
+      if (unseen && !history.length && !data.imported) {
+        update.isUnseen = true;
+        update.optimal = optimal;
+      }
+    }
+    if (saveDraft) update.solution = saveDraft;
+    else if (!editingRating && solution && !draft) {
+      update.solutionId = solution.id;
+    }
+    save(update);
   }
 
   function openInput() {
     setRevealed(true);
     setEditing(false);
+    setHistoryKey(undefined);
     setDraft(emptyDraft);
-    setView(example ? "example" : "mine");
+    setView("mine");
+  }
+
+  function startFullCode() {
+    setTimed(Date.now());
+    openInput();
   }
 
   function writeDraft() {
@@ -277,7 +303,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   }
 
   function openLeetCode() {
-    openInput();
+    if (!revealed) startFullCode();
     window.open(`https://leetcode.com/problems/${slug}/`, "_blank", "noopener,noreferrer");
   }
 
@@ -297,14 +323,16 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
     setTutorPending(true);
     setTutorError(null);
     setTutorNotice(null);
+    setTutorReview(null);
+    setChatPrompt(undefined);
     run.then(result => {
       setTutorPending(false);
       if (result.error) {
         setTutorError(result.error);
         return;
       }
+      setChatPrompt(result.chatPrompt);
       setTutorReview(result.review ?? null);
-      setTutorModel(result.model ?? null);
       setTutorNotice(result.notice ?? null);
     });
   }
@@ -312,7 +340,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   async function save(update: Omit<Update, "revision">) {
     if (busy) return;
     const rating = !!update.grade;
-    const deleting = update.deleteAttemptRevision !== undefined;
+    const deleting = update.deleteAttemptRevision !== undefined || !!update.deleteSolutionId;
     setPending(
       update.grade
         ?? (deleting ? "delete" : update.solution ? "save" : "pin"),
@@ -331,13 +359,26 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
       }
       if (!response.ok) throw new Error();
       setData(result);
+      if (update.solution || deleting) setHistoryKey(undefined);
+      if (deleting && !result.solutions.some(s => s.id === selected)) setSelected(result.bestId);
       if (update.solution) {
         setSelected(result.solutions[0].id);
         setView("mine");
       }
       if (update.grade) {
+        setRevealed(true);
+        setTimed(null);
+        setUnseen(false);
+        setOptimal(false);
+        const duration = result.history[0]?.durationSeconds;
+        setSuggestSuspend(difficulty === "Easy" && update.grade >= 3 && duration != null && duration < 600);
         setRated(update.grade);
         setEditingRating(false);
+      }
+      if (deleting || update.status) setSuggestSuspend(false);
+      if (update.status && !timed) {
+        setRevealed(update.status !== "active" || !result.due || result.due > today);
+        setView("mine");
       }
       if (deleting) {
         const removed = history.find(item => item.revision === update.deleteAttemptRevision);
@@ -345,7 +386,10 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           setRated(null);
         }
       }
-      setDraft(null);
+      if (update.solution || update.grade) {
+        setDraft(null);
+        setEditing(false);
+      }
       router.refresh();
     } catch {
       setError({
@@ -382,33 +426,60 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           <div className={styles.meta}>
             <span className={styles.badge} data-difficulty={difficulty}>{difficulty}</span>
             {revealed && topic && <span>Roadmap · {topic}</span>}
-            {due && (
+            {due && data.status === "active" && (
               <span>
                 <CalendarDays size={15} />
                 {due < today ? "Overdue since" : "Due"} {dueDate(due)}
               </span>
+            )}
+            {data.status !== "active" ? <>
+              <span>Reviews {data.status}</span>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => save({ status: "active" })}>Resume reviews</Button>
+            </> : difficulty === "Easy" && due && !suggestSuspend && !timed && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => save({ status: "suspended" })}>
+                Suspend / Mastered
+              </Button>
             )}
           </div>
         </div>
         {revealed && openProblem}
       </header>
 
-      {revealed && <StudyReminder slug={slug} difficulty={difficulty} review={review} />}
-
+      {suggestSuspend && data.status === "active" && <section className={styles.studyReminder} role="status">
+        <div className={styles.row}>
+          <strong>Solved cleanly in under 10 minutes. Suspend this Easy card?</strong>
+          <div className={styles.actions}>
+            <Button disabled={busy} onClick={() => save({ status: "suspended" })}>Suspend</Button>
+            <Button variant="outline" onClick={() => setSuggestSuspend(false)}>Keep reviewing</Button>
+          </div>
+        </div>
+      </section>}
+      {timed && <ReviewTimer start={timed} target={review || dueReview ? 30 : aimMinutes(slug, difficulty)} />}
+      {timed && difficulty === "Medium" && !history.length && !data.imported && !problem.versions && (
+        <div className={styles.benchmark}>
+          <label><input type="checkbox" checked={unseen} onChange={e => setUnseen(e.target.checked)} /> First time seeing this problem</label>
+          {unseen && <label><input type="checkbox" checked={optimal} onChange={e => setOptimal(e.target.checked)} /> Solved optimally without help</label>}
+        </div>
+      )}
+      {ratedToday && review && <div className={styles.actions}>
+        <Link className={styles.back} href="/">Choose another review</Link>
+        {nextSlug && <Link className={styles.back} href={`/problems/${nextSlug}?review=1`}>Next review <ArrowRight size={16} /></Link>}
+      </div>}
+      {!revealed && alert}
       {!revealed ? (
         <section className={`${styles.panel} ${styles.intro}`}>
-          <div className={styles.symbol}><CodeXml size={31} strokeWidth={1.8} /></div>
-          <h2>Solve from memory</h2>
-          <p>
-            Try the problem on LeetCode, then come back to paste your solution and rate the attempt.
-            C++23 examples stay optional until you open them.
-          </p>
-          <StudyReminder slug={slug} difficulty={difficulty} review={review} />
+          <div>
+            <h2>Try it from memory</h2>
+            <p>Before coding, explain why your approach works and name an input that could break it.</p>
+            <span className={styles.studyAim}><Clock3 size={15} /> Aim for {dueReview ? 30 : aimMinutes(slug, difficulty)} minutes</span>
+          </div>
           <div className={styles.actions}>
             {openProblem}
-            <Button variant="outline" className={styles.action} onClick={openInput}>
-              <FileCode2 /> Input solution
+            <Button variant="outline" className={styles.action} onClick={startFullCode}>
+              <CodeXml /> {dueReview ? "Start full-code" : "Start timer"}
             </Button>
+            {dueReview ? <Button variant="link" onClick={() => setRevealed(true)}>View history and solutions</Button> :
+              <Button variant="ghost" onClick={openInput}><FileCode2 /> Input solution</Button>}
           </div>
         </section>
       ) : (
@@ -422,7 +493,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                       <CodeXml /> C++23 examples
                     </Button>
                   )}
-                  {example && approachOptions.length >= 2 && (
+                  {example && (
                     <Button variant="ghost" aria-pressed={view === "compare"} onClick={() => setView("compare")}>
                       <Columns2 /> Compare
                     </Button>
@@ -486,7 +557,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                       <div className={styles.ratedChip} role="status">
                         <span className={styles.rateTriggerText}>
                           <CheckCircle2 size={14} aria-hidden /> Rated {grades[shownGrade - 1].label}
-                          {due && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
+                          {due && data.status === "active" && <span className={styles.ratedNext}> · {dueDate(due)}</span>}
                         </span>
                         <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditingRating(true)}>
                           Change
@@ -506,7 +577,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                     <>
                       {draft && !editing && (
                         <div className={styles.sheetGate}>
-                          <p>Review this solution sheet, then write your version.</p>
+                          <p>What stays true after each step? Close the example and try it from memory.</p>
                           <Button onClick={writeDraft}>
                             <FileCode2 /> Write my solution
                           </Button>
@@ -568,7 +639,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                           {solution.code && <pre tabIndex={0}><code>{solution.code}</code></pre>}
                           {solution.notes && <div className={styles.notes}><h3>Notes</h3>{solution.notes}</div>}
                         </>
-                      ) : <p>No saved solution yet. Add code or notes now, or just rate your attempt.</p>}
+                      ) : <p>{historyKey ? "No solution was saved with this rating." : "No saved solution yet. Add code or notes now, or just rate your attempt."}</p>}
                     </>
                   )}
                 </div>
@@ -586,9 +657,9 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                       disabled={busy || tutorPending}
                       pending={tutorPending}
                       review={tutorReview}
-                      model={tutorModel}
                       notice={tutorNotice}
                       error={tutorError}
+                      chatPrompt={chatPrompt}
                       onClose={closeTutor}
                       onAskAgain={runTutor}
                     />
@@ -601,15 +672,18 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           {!tutorOpen && view === "mine" && (
             <HistoryPanel
               problem={data}
-              selected={solution?.id}
-              disabled={busy || !!draft}
-              choose={id => {
+              selected={historyKey ?? (solution && !draft ? `version-${solution.id}` : undefined)}
+              disabled={busy || !!changed}
+              choose={(key, id) => {
+                setDraft(null);
+                setEditing(false);
+                setHistoryKey(key);
                 setView("mine");
                 setSelected(id);
                 solutionPanel.current?.focus({ preventScroll: true });
                 solutionPanel.current?.scrollIntoView({ block: "nearest" });
               }}
-              onDelete={attemptRevision => save({ deleteAttemptRevision: attemptRevision })}
+              onDelete={save}
             />
           )}
         </div>

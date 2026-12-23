@@ -1,12 +1,6 @@
-import { generateText, Output } from "ai";
 import { z } from "zod";
 import { prettyComplexity } from "@/lib/complexity";
 import type { CppExample } from "@/lib/cpp";
-
-/** $0 AI Gateway language model with structured-output support. */
-export const TUTOR_MODEL = "nvidia/nemotron-3.5-lightning-free";
-const CODE_LIMIT = 6000;
-const NOTES_LIMIT = 4000;
 
 export const tutorRequest = z.object({
   code: z.string().max(100_000),
@@ -43,23 +37,6 @@ export const tutorReview = z.object({
 
 export type TutorReview = z.infer<typeof tutorReview>;
 
-const cooldown = new Map<string, number>();
-const COOLDOWN_MS = 8_000;
-
-export function tutorCooldown(key: string) {
-  const until = cooldown.get(key) ?? 0;
-  const wait = until - Date.now();
-  if (wait > 0) return Math.ceil(wait / 1000);
-  cooldown.set(key, Date.now() + COOLDOWN_MS);
-  return 0;
-}
-
-function clip(text: string, limit: number) {
-  const trimmed = text.trim();
-  if (trimmed.length <= limit) return trimmed;
-  return `${trimmed.slice(0, limit)}\n…[truncated for cost]`;
-}
-
 function referenceBlock(example?: CppExample) {
   if (!example) {
     return "No bundled interview/NeetCode references for this problem. Judge only correctness ideas, clarity, and the learner's notes. Do not invent a reference solution.";
@@ -70,7 +47,7 @@ function referenceBlock(example?: CppExample) {
     `Approach: ${example.approach}`,
     `Time: ${example.time}; Space: ${example.space}`,
     "```cpp",
-    clip(example.code, CODE_LIMIT),
+    example.code.trim(),
     "```",
     "",
     "NeetCode 150 adaptation:",
@@ -79,7 +56,7 @@ function referenceBlock(example?: CppExample) {
     `Comparison note: ${example.neetcode.comparison}`,
     `Time: ${example.neetcode.time}; Space: ${example.neetcode.space}`,
     "```cpp",
-    clip(example.neetcode.code, CODE_LIMIT),
+    example.neetcode.code.trim(),
     "```",
   ].join("\n");
 }
@@ -101,41 +78,16 @@ export function buildTutorPrompt(input: {
     "Learner solution:",
     `Language: ${input.language || "unspecified"}`,
     "```",
-    clip(input.code, CODE_LIMIT) || "(no code provided)",
+    input.code.trim() || "(no code provided)",
     "```",
     "",
     "Learner notes:",
-    clip(input.notes, NOTES_LIMIT) || "(no notes)",
+    input.notes.trim() || "(no notes)",
     "",
-    "Reference solutions already in the tracker (authoritative for comparison):",
+    "Reference solutions for comparison:",
     referenceBlock(input.example),
   ].join("\n");
 }
-
-const instructions = `You are a terse interview tutor for a personal LeetCode tracker.
-Review the learner's code and notes. Never write replacement code or rewrites.
-Compare against the interview pick first, then NeetCode Best in the prompt.
-If references are missing, stay conservative — do not invent an "optimal" solution.
-
-Output contract (strict):
-- used.approach: short name for what THEY wrote (e.g. "Buy/sell two pointers", "One-pass min-buy DP", "Nested brute force"). NEVER "Custom", "unclear", "unknown", or "Other".
-- used.pattern: pattern family THEY used (e.g. "Two Pointers", "Dynamic Programming", "Hash Map", "Brute Force"). NEVER "Other" or "Unknown".
-- used.time / used.space: Big-O of THEIR solution as compact strings like "O(n)" or "O(n) average". Infer from loops/structures; prefer a best-effort guess over "unclear".
-- summary: ONE sentence, ≤22 words. State match vs interview pick. No fluff.
-- strengths / improvements: ≤3 bullets each. Fragments OK. No restating the score.
-- notesFeedback: one short coaching line, or null if notes absent/already good.
-- comparedTo.interview / comparedTo.neetcode: short labels, not essays (e.g. "Interview: One-pass min-buy DP · O(n)/O(1)").
-
-Scoring rules:
-- solutionQuality: "good" if the attempt looks correct/clear; "okay" if partial or messy; "weak" if wrong/unclear. Independent of interview-pick match.
-- focusInterview: true when they should rehearse the interview pick next (mismatch or weak recall); false when they already match it.
-- Match interview pick (same approach family + complexity) → verdict "solid", score 9, improvements [], focusInterview false, solutionQuality usually "good". Renamed variables / wording / int types that keep the same algorithm still match.
-- Do NOT dock to 8 for missing Big-O in notes, style nits, or non-exact wording when the approach family matches — optional notesFeedback only.
-- Correct but different approach than interview pick → "minor_gaps", score 6–8, solutionQuality "good", focusInterview true. One improvement: rehearse the interview pick by name.
-- Matching NeetCode Best while missing the interview pick still counts as different unless Best and interview share the same pattern.
-- No micro-optimizations or style nits when the only gap is approach mismatch.
-- score is interview-recall readiness for the interview pick, not raw LeetCode correctness alone.
-- No motivational filler. No hallucinated acceptance claims.`;
 
 const BOILERPLATE = new Set([
   "class", "solution", "public", "private", "protected", "return", "vector", "string",
@@ -186,9 +138,24 @@ function hasRunningMinBuy(code: string) {
 }
 
 function hasBuySellPointers(code: string) {
-  return /\b(while|for)\b/.test(code)
+  return /\b(prices?|profit|buy|sell)\b/.test(code) && /\b(while|for)\b/.test(code)
     && (/\bl\b/.test(code) || /\bleft\b/.test(code))
     && (/\br\b/.test(code) || /\bright\b/.test(code));
+}
+
+function levelOrder(code: string) {
+  return /\b(queue|deque)\b/.test(code) && /\b(popleft|pop|poll)\b/.test(code)
+    && /\bleft\b/.test(code) && /\bright\b/.test(code) && /\b(width|level|levels)\b/.test(code);
+}
+
+function prefixSuffixProduct(code: string) {
+  return /\bsuffix\b/.test(code) && /\*=/.test(code) && (code.match(/\bfor\b/g)?.length ?? 0) === 2
+    && /\b(reversed|prefix|productexceptself)\b/.test(code);
+}
+
+function sortedMerge(code: string) {
+  return /\b(sort|sorted)\b/.test(code) && /\bintervals\b/.test(code)
+    && /\bmax\b/.test(code) && /\b(merged|back)\b/.test(code);
 }
 
 /** Two-pointer rain-water / container style: L/R indices + running max + accumulated water. */
@@ -203,6 +170,7 @@ function hasTwoPointerRunningMax(code: string) {
 
 function sameApproach(learner: string, reference: string) {
   if (!learner || !reference) return false;
+  if ([levelOrder, prefixSuffixProduct, sortedMerge].some(match => match(learner) && match(reference))) return true;
   if (hasMapLookup(learner) && hasMapLookup(reference)) return true;
   if (hasSetScan(learner) && hasSetScan(reference)) return true;
   if (hasRunningMinBuy(learner) && hasRunningMinBuy(reference)) return true;
@@ -268,8 +236,8 @@ function patternFromNotes(notes: string) {
 function structuralGuess(learner: string, fromNotes: { time: string; space: string }): TutorReview["used"] {
   const forCount = (learner.match(/\bfor\b/g) || []).length;
   const whileCount = (learner.match(/\bwhile\b/g) || []).length;
-  const nestedish = forCount + whileCount >= 2
-    && /for[\s\S]{0,120}for|for[\s\S]{0,120}while|while[\s\S]{0,120}for/.test(learner);
+  // Consecutive passes and queue traversal can both contain two loop keywords.
+  const nestedish = /\bfor\s*\([^{}]*?\)\s*\{?\s*for\s*\(/.test(learner);
   const hasSort = /\bsort\b|\bsorted\b/.test(learner);
   const hasRecursion = /\bdfs\b|\brecurse\b|\brecursive\b/.test(learner)
     || (/\bvoid\s+\w+\s*\(/.test(learner) && /\breturn\s+\w+\s*\(/.test(learner));
@@ -292,10 +260,10 @@ function structuralGuess(learner: string, fromNotes: { time: string; space: stri
   if (hasRecursion) {
     return { approach: "DFS / recursion", pattern: "DFS", ...pickComplexity(fromNotes, "O(n)", "O(n)") };
   }
-  if (forCount + whileCount >= 1) {
+  if (forCount + whileCount === 1) {
     return { approach: "Single-pass scan", pattern: "Linear Scan", ...pickComplexity(fromNotes, "O(n)", "O(1)") };
   }
-  return { approach: "Direct implementation", pattern: "Linear Scan", ...pickComplexity(fromNotes, "O(n)", "O(1)") };
+  return { approach: "Insufficient detail", pattern: "Undetermined", ...fromNotes };
 }
 
 /** Infer what the learner used from code fingerprints + optional reference match. */
@@ -319,7 +287,7 @@ export function detectUsed(learner: string, notes: string, example?: CppExample)
         approach: example.name,
         pattern: example.pattern || example.name,
         time: example.time.replace(/\s+average$/, ""),
-        space: example.space,
+        space: /\bsorted\s*\(/.test(learner) ? "O(n)" : example.space,
       };
     }
     // Two-pointer stock framing vs min-buy DP interview pick.
@@ -380,22 +348,9 @@ export function detectUsed(learner: string, notes: string, example?: CppExample)
 
   const hinted = patternFromNotes(notes);
   if (hinted) {
-    return { ...hinted, ...pickComplexity(fromNotes, "O(n)", "O(1)") };
+    return { ...hinted, ...fromNotes };
   }
   return structuralGuess(learner, fromNotes);
-}
-
-const VAGUE_USED = /\b(custom|unclear|unknown|other|n\/a|none)\b/i;
-
-function finalizeUsed(
-  used: TutorReview["used"],
-  fallback: TutorReview["used"],
-): TutorReview["used"] {
-  const approach = VAGUE_USED.test(used.approach) ? fallback.approach : used.approach;
-  const pattern = VAGUE_USED.test(used.pattern) ? fallback.pattern : used.pattern;
-  const time = VAGUE_USED.test(used.time) || used.time === "unclear" ? fallback.time : used.time;
-  const space = VAGUE_USED.test(used.space) || used.space === "unclear" ? fallback.space : used.space;
-  return { approach, pattern, time, space };
 }
 
 function compareLabel(kind: "Interview" | "NeetCode", name: string, time: string, space: string) {
@@ -404,7 +359,7 @@ function compareLabel(kind: "Interview" | "NeetCode", name: string, time: string
   return `${kind}: ${name} · ${t}/${s}`;
 }
 
-/** Offline comparative review used when AI_TUTOR_MOCK=1 or the live gateway is unavailable. */
+/** Text comparison only. Never run learner code or send it to an AI provider. */
 export function offlineTutorReview(input: {
   code: string;
   notes: string;
@@ -450,6 +405,15 @@ export function offlineTutorReview(input: {
     };
   }
 
+  if (!input.example) {
+    return {
+      score: 5, verdict: "minor_gaps", solutionQuality: "okay", focusInterview: false,
+      summary: "No reference is available for this problem. Trace one example and one boundary case.",
+      strengths: [], improvements: ["Check your output against a small example by hand."],
+      notesFeedback: null, comparedTo, used,
+    };
+  }
+
   const matchesInterview = vsInterview >= 0.62
     || !!(input.example && sameApproach(learner, interview));
   const matchesNeet = vsNeet >= 0.62
@@ -469,7 +433,7 @@ export function offlineTutorReview(input: {
       verdict: "solid",
       solutionQuality: "good",
       focusInterview: false,
-      summary: "Matches the interview pick — same approach family and complexity.",
+      summary: "The code resembles the interview approach. Trace a boundary case to check the implementation.",
       used,
       strengths: [
         "Approach matches interview pick.",
@@ -504,13 +468,13 @@ export function offlineTutorReview(input: {
     solutionQuality: validAlternate ? "good" : best >= 0.4 ? "okay" : "weak",
     focusInterview: true,
     summary: validAlternate
-      ? `Used ${used.pattern}; correct but not the interview pick.`
+      ? `The code resembles a ${used.pattern} alternative to the interview pick.`
       : input.example
         ? `Diverges from interview pick (${input.example.pattern || input.example.name}).`
         : "No bundled references; conservative feedback only.",
     used,
     strengths: validAlternate
-      ? [`Valid ${used.pattern} framing (${used.time}/${used.space}).`]
+      ? [`Recognizable ${used.pattern} pattern.`]
       : best >= 0.4 ? ["Partial overlap with a reference."] : [],
     improvements: improvements.slice(0, 3),
     notesFeedback: notes
@@ -525,108 +489,17 @@ export type TutorNotice = {
   message: string;
 };
 
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error ?? "");
-}
-
-export function tutorUnavailableMessage(error: unknown, mode: "demo" | "owner") {
-  const message = errorText(error);
-  if (/api key|authentication|unauthorized|401|403|oidc|AI_GATEWAY/i.test(message)) {
-    return mode === "demo"
-      ? "Set AI_GATEWAY_API_KEY locally to use the live free AI Gateway tutor."
-      : "AI Gateway auth failed on this deployment. Showing offline review when available.";
-  }
-  if (/credit|quota|billing|insufficient|rate limit|429/i.test(message)) {
-    return "AI Gateway rate limit reached. Try again shortly.";
-  }
-  return null;
-}
-
-function offlineNotice(reason: "mock" | "missing_key" | "error"): TutorNotice {
-  if (reason === "mock") {
-    return { kind: "offline", message: "Using the offline comparative tutor (AI_TUTOR_MOCK=1)." };
-  }
-  if (reason === "missing_key") {
-    return {
-      kind: "offline",
-      message: "No AI Gateway credentials here. Showing an offline review against your bundled references. On Vercel, OIDC is used automatically; locally set AI_GATEWAY_API_KEY.",
-    };
-  }
+export function reviewWithTutor(input: Parameters<typeof buildTutorPrompt>[0]) {
   return {
-    kind: "offline",
-    message: "Live AI Gateway tutor was unavailable. Showing an offline review against your bundled references.",
+    review: offlineTutorReview(input),
+    model: "offline",
+    notice: {
+      kind: "offline",
+      message: "Offline comparison. Pattern and complexity are estimates. Check correctness on LeetCode.",
+    } satisfies TutorNotice,
+    chatPrompt: [
+      "Review my interview solution. Check correctness, give a counterexample if needed, explain complexity, and ask one question about the invariant. No replacement code.",
+      buildTutorPrompt(input),
+    ].join("\n\n"),
   };
-}
-
-/** Live gateway: API key locally; on Vercel, OIDC is automatic (no env key required). */
-function canAttemptLiveGateway() {
-  if (process.env.AI_GATEWAY_API_KEY?.trim()) return true;
-  if (process.env.VERCEL_OIDC_TOKEN?.trim()) return true;
-  // Deployed on Vercel — AI SDK authenticates via platform OIDC.
-  return process.env.VERCEL === "1";
-}
-
-function withDetectedUsed(
-  review: TutorReview,
-  input: { code: string; notes: string; example?: CppExample },
-): TutorReview {
-  const fallback = detectUsed(normalizeCode(input.code), input.notes, input.example);
-  return { ...review, used: finalizeUsed(review.used, fallback) };
-}
-
-export async function reviewWithTutor(input: {
-  title: string;
-  slug: string;
-  difficulty: string;
-  topic?: string | null;
-  language: string;
-  code: string;
-  notes: string;
-  example?: CppExample;
-}) {
-  if (process.env.AI_TUTOR_MOCK === "1") {
-    return {
-      review: offlineTutorReview(input),
-      model: "offline-mock" as const,
-      notice: offlineNotice("mock"),
-    };
-  }
-
-  if (!canAttemptLiveGateway()) {
-    return {
-      review: offlineTutorReview(input),
-      model: "offline-fallback" as const,
-      notice: offlineNotice("missing_key"),
-    };
-  }
-
-  try {
-    const { output } = await generateText({
-      // String model IDs route through Vercel AI Gateway by default.
-      model: TUTOR_MODEL,
-      maxOutputTokens: 500,
-      temperature: 0.2,
-      instructions,
-      prompt: buildTutorPrompt(input),
-      output: Output.object({
-        name: "TutorReview",
-        description: "Structured tutor feedback for a LeetCode attempt",
-        schema: tutorReview,
-      }),
-    });
-
-    // Enforce the no-hallucinated-improvements contract even if the model slips.
-    const base = output.verdict === "solid"
-      ? { ...output, improvements: [] as string[] }
-      : output;
-    return { review: withDetectedUsed(base, input), model: TUTOR_MODEL };
-  } catch (error) {
-    if (process.env.AI_TUTOR_MOCK === "0") throw error;
-    console.error("tutor gateway failed", error);
-    return {
-      review: offlineTutorReview(input),
-      model: "offline-fallback" as const,
-      notice: offlineNotice("error"),
-    };
-  }
 }

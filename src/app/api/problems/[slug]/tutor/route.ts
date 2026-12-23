@@ -2,7 +2,7 @@ import { access } from "@/lib/auth";
 import { catalog } from "@/lib/catalog";
 import { cppExample } from "@/lib/cpp";
 import {
-  reviewWithTutor, tutorCooldown, tutorRequest, tutorUnavailableMessage,
+  reviewWithTutor, tutorRequest,
 } from "@/lib/tutor";
 
 function error(status: number, message: string) {
@@ -39,8 +39,6 @@ export async function POST(req: Request, context: RouteContext<"/api/problems/[s
   if (mode !== "demo" && mode !== "owner") return error(401, "Sign in again to ask the tutor.");
 
   const { slug } = await context.params;
-  const wait = tutorCooldown(`${mode}:${slug}`);
-  if (wait > 0) return error(429, `Wait ${wait}s before asking the tutor again.`);
 
   const body = await readBody(req);
   if (typeof body === "number") {
@@ -53,7 +51,7 @@ export async function POST(req: Request, context: RouteContext<"/api/problems/[s
   if (!problem && !slug.match(/^[a-z0-9-]{1,160}$/)) return error(400, "Unknown problem.");
 
   try {
-    const result = await reviewWithTutor({
+    const result = reviewWithTutor({
       title: problem?.title ?? slug,
       slug,
       difficulty: problem?.difficulty ?? "Medium",
@@ -66,10 +64,7 @@ export async function POST(req: Request, context: RouteContext<"/api/problems/[s
     return Response.json(result, {
       headers: { "Cache-Control": "private, no-store" },
     });
-  } catch (e) {
-    const known = tutorUnavailableMessage(e, mode);
-    if (known) return error(503, known);
-    console.error("tutor failed", e);
+  } catch {
     return error(500, "The tutor could not finish this review. Try again.");
   }
 }

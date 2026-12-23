@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -7,7 +7,7 @@ import { embedded } from "../src/db/connection";
 import { seedDemo } from "../src/db/demo";
 import { migrate } from "../src/db/schema";
 import {
-  ConflictError, dedupeSameDayAttempts, exportData, markKnown, readDashboard, readDetail, save,
+  ConflictError, dedupeSameDayAttempts, exportData, markKnown, readDashboard, readDetail, save, saveSettings,
 } from "../src/db/tracker";
 import { catalog, DAILY_NEW, dailyPlan, exploreQueue } from "../src/lib/catalog";
 import { dayKey, MAX_INTERVAL_DAYS, rebuildCard, schedule } from "../src/lib/scheduler";
@@ -61,42 +61,49 @@ test("FSRS intervals never exceed the interview-prep maximum", async () => {
   assert.equal(card.scheduledDays, MAX_INTERVAL_DAYS);
 });
 
-test("explore queue stays in the active topic and caps at the daily new limit", () => {
-  const firstTopic = catalog[0].topic;
-  const secondTopic = catalog.find(p => p.topic !== firstTopic)!.topic;
-  const inFirst = catalog.filter(p => p.topic === firstTopic);
-  const inSecond = catalog.filter(p => p.topic === secondTopic);
-  const problems = [
-    ...inFirst.slice(0, 2).map((p, i) => ({
-      ...p,
-      solved: true,
-      due: null,
-      lastAttempt: `2026-11-0${1 + i}T12:00:00.000Z`,
-      firstSavedAt: `2026-11-0${1 + i}T12:00:00.000Z`,
-      bestId: null,
-      versions: 1,
-      attempts: 1,
-    })),
-    ...inSecond.slice(0, 2).map((p, i) => ({
-      ...p,
-      solved: true,
-      due: null,
-      lastAttempt: `2026-10-0${1 + i}T12:00:00.000Z`,
-      firstSavedAt: `2026-10-0${1 + i}T12:00:00.000Z`,
-      bestId: null,
-      versions: 1,
-      attempts: 1,
-    })),
-  ];
-  const picks = exploreQueue({ problems });
-  assert.ok(picks.length && picks.length <= DAILY_NEW);
-  assert.ok(picks.every(p => p.topic === firstTopic));
-  assert.ok(picks.every(p => !problems.some(row => row.slug === p.slug)));
+const dashboardDefaults = {
+  settings: { desiredRetention: 0.82, curriculum: "sprint" as const, reviewOnlyThreshold: 5 },
+  reviewOnly: false, coldMediums: { total: 0, passed: 0 },
+};
+const active = { imported: false, status: "active" as const, lapses: 0, lastMode: null };
+
+test("sprint prioritizes core Mediums then classic Hards, standard follows the catalog", () => {
+  const { settings } = dashboardDefaults;
+  const problems = catalog.map(p => ({ ...active, ...p, solved: true, due: null,
+    lastAttempt: null, firstSavedAt: null, bestId: null, versions: 1, attempts: 0 }));
+  const picked: typeof problems = [];
+  for (let i = 0; i < 150; i++) {
+    const queue = exploreQueue({ settings, problems: picked });
+    assert.equal(queue.length, DAILY_NEW);
+    picked.push(problems.find(p => p.slug === queue[0].slug)!);
+  }
+  assert.equal(picked[0].slug, "group-anagrams");
+  assert.ok(picked.slice(0, 59).every(p => p.difficulty === "Medium"));
+  assert.equal(picked[59].slug, "trapping-rain-water");
+  assert.equal(new Set(picked.map(p => p.slug)).size, 150);
+  assert.deepEqual(exploreQueue({ settings: { ...settings, curriculum: "standard" }, problems: [] }), [catalog[0]]);
+  assert.ok(dailyPlan({ ...dashboardDefaults, problems, today: "2026-11-04", activity: {} }).complete);
 });
 
-test("daily plan asks for two new problems and every due review", () => {
+test("lapses lead the queue and completed full-code reviews never reduce the pending list", () => {
+  const today = "2026-11-04";
+  const problems = catalog.slice(0, 7).map((p, i) => ({
+    ...active, ...p, solved: true, due: i === 0 ? "2026-11-02" : today,
+    lastAttempt: "2026-10-01T12:00:00Z", firstSavedAt: null, bestId: null,
+    attempts: 2, versions: 0, lapses: i === 4 ? 2 : 0,
+  }));
+  const completed = problems.slice(5).map(p => ({
+    ...p, due: "2026-11-30", lastAttempt: "2026-11-04T12:00:00Z", lastMode: "full_code" as const,
+  }));
+  const plan = dailyPlan({ ...dashboardDefaults, today, activity: {}, problems: [...problems.slice(0, 5), ...completed] });
+  assert.equal(plan.reviewsDue, 5);
+  assert.equal(plan.suggestReviewOnly, true);
+  assert.deepEqual(plan.reviewsPending.slice(0, 2), [problems[4], problems[0]]);
+});
+
+test("daily plan asks for one new problem and every due review", () => {
   const due = {
-    ...catalog[0],
+    ...active, ...catalog[0],
     solved: true,
     due: "2026-11-04",
     lastAttempt: "2026-11-01T12:00:00.000Z",
@@ -106,7 +113,7 @@ test("daily plan asks for two new problems and every due review", () => {
     attempts: 2,
   };
   const fresh = {
-    ...catalog[1],
+    ...active, ...catalog[1],
     solved: true,
     due: "2026-11-10",
     lastAttempt: "2026-11-04T15:00:00.000Z",
@@ -116,17 +123,18 @@ test("daily plan asks for two new problems and every due review", () => {
     attempts: 1,
   };
   const plan = dailyPlan({
+    ...dashboardDefaults,
     today: "2026-11-04",
     activity: { "2026-11-04": 2 },
     problems: [due, fresh],
   });
-  assert.equal(plan.newTarget, 2);
+  assert.equal(plan.newTarget, 1);
   assert.equal(plan.newDone, 1);
-  assert.equal(plan.newRemaining, 1);
+  assert.equal(plan.newRemaining, 0);
   assert.equal(plan.reviewsDue, 1);
   assert.equal(plan.reviewsDone, 0);
   assert.equal(plan.reviewTarget, 1);
-  assert.equal(plan.explore.length, 1);
+  assert.equal(plan.explore.length, 0);
   assert.deepEqual(plan.newCompleted.map(p => p.slug), [fresh.slug]);
   assert.deepEqual(plan.reviewsPending.map(p => p.slug), [due.slug]);
   assert.equal(plan.complete, false);
@@ -134,7 +142,7 @@ test("daily plan asks for two new problems and every due review", () => {
 
 test("first solution today counts as a new problem before a rating", () => {
   const saved = {
-    ...catalog[2],
+    ...active, ...catalog[2],
     solved: true,
     due: null,
     lastAttempt: null,
@@ -144,21 +152,21 @@ test("first solution today counts as a new problem before a rating", () => {
     attempts: 0,
   };
   const plan = dailyPlan({
+    ...dashboardDefaults,
     today: "2026-11-04",
     activity: {},
     problems: [saved],
   });
   assert.equal(plan.newDone, 1);
-  assert.equal(plan.newRemaining, 1);
+  assert.equal(plan.newRemaining, 0);
   assert.deepEqual(plan.newCompleted.map(p => p.slug), [saved.slug]);
-  assert.equal(plan.explore.length, 1);
-  assert.ok(!plan.explore.some(p => p.slug === saved.slug));
-  assert.ok(plan.explore.every(p => p.topic === saved.topic));
+  assert.equal(plan.explore.length, 0);
+  assert.equal(plan.complete, true);
 });
 
 test("a later save on an old problem does not count as a new problem", () => {
   const reviewed = {
-    ...catalog[3],
+    ...active, ...catalog[3],
     solved: true,
     due: "2026-11-20",
     lastAttempt: "2026-11-04T16:00:00.000Z",
@@ -168,6 +176,7 @@ test("a later save on an old problem does not count as a new problem", () => {
     attempts: 3,
   };
   const plan = dailyPlan({
+    ...dashboardDefaults,
     today: "2026-11-04",
     activity: { "2026-11-04": 1 },
     problems: [reviewed],
@@ -178,9 +187,9 @@ test("a later save on an old problem does not count as a new problem", () => {
   assert.equal(plan.reviewsDue, 0);
 });
 
-test("day is complete only after two new problems and no pending reviews", () => {
+test("day is complete after one new problem and no pending reviews", () => {
   const first = {
-    ...catalog[4],
+    ...active, ...catalog[4],
     solved: true,
     due: "2026-11-12",
     lastAttempt: "2026-11-04T14:00:00.000Z",
@@ -190,7 +199,7 @@ test("day is complete only after two new problems and no pending reviews", () =>
     attempts: 1,
   };
   const second = {
-    ...catalog[5],
+    ...active, ...catalog[5],
     solved: false,
     due: null,
     lastAttempt: null,
@@ -200,17 +209,19 @@ test("day is complete only after two new problems and no pending reviews", () =>
     attempts: 0,
   };
   const pending = dailyPlan({
+    ...dashboardDefaults,
     today: "2026-11-04",
     activity: {},
-    problems: [first, { ...catalog[6], solved: true, due: "2026-11-04", lastAttempt: "2026-11-01T12:00:00.000Z", firstSavedAt: "2026-11-01T12:00:00.000Z", bestId: null, versions: 1, attempts: 2 }],
+    problems: [first, { ...active, ...catalog[6], solved: true, due: "2026-11-04", lastAttempt: "2026-11-01T12:00:00.000Z", firstSavedAt: "2026-11-01T12:00:00.000Z", bestId: null, versions: 1, attempts: 2 }],
   });
   assert.equal(pending.complete, false);
   const done = dailyPlan({
+    ...dashboardDefaults,
     today: "2026-11-04",
     activity: { "2026-11-04": 1 },
     problems: [first, second],
   });
-  assert.equal(done.newDone, 2);
+  assert.equal(done.newDone, 1);
   assert.equal(done.newRemaining, 0);
   assert.equal(done.explore.length, 0);
   assert.equal(done.complete, true);
@@ -219,6 +230,118 @@ test("day is complete only after two new problems and no pending reviews", () =>
 const problem = catalog[0];
 const solution = { code: `return "'); -- <script>"`, notes: "O(n)", language: "Python" };
 const now = new Date("2026-11-02T04:59:59Z");
+
+test("all due cards stay selectable on review-only days and a full-code review clears just its card", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const yesterday = new Date("2026-10-31T15:00Z");
+  const tomorrow = new Date("2026-11-02T05:00Z");
+  const today = dayKey(now);
+  const read = (when = now) => db.transaction(tx => readDashboard(tx, when));
+  const queue = catalog.slice(0, 12);
+  await db.transaction(async tx => {
+    for (const p of queue) await save(tx, p, { revision: 0, grade: 1 }, yesterday);
+  });
+  const initial = await read();
+  assert.deepEqual(initial.settings, dashboardDefaults.settings);
+  assert.equal(dailyPlan(initial).suggestReviewOnly, true);
+  assert.equal(dailyPlan(initial).explore.length, 1);
+  await db.transaction(tx => saveSettings(tx, { reviewOnly: true, today }, now));
+  const only = dailyPlan(await read());
+  assert.equal(only.newTarget, 0);
+  assert.equal(only.explore.length, 0);
+  assert.equal(only.reviewsPending.length, queue.length);
+  assert.equal(only.complete, false);
+  assert.equal((await read(tomorrow)).reviewOnly, false);
+  await assert.rejects(db.transaction(tx => saveSettings(tx, { reviewOnly: true, today }, tomorrow)), ConflictError);
+  const p = queue[7];
+  const detail = () => db.transaction(tx => readDetail(tx, p, now));
+  const expected = (await detail()).previews[3];
+  await db.transaction(tx => save(tx, p, { revision: 1, grade: 3, mode: "full_code", durationSeconds: 131 }, now));
+  const after = dailyPlan(await read());
+  assert.equal(after.reviewsPending.length, queue.length - 1);
+  assert.ok(!after.reviewsPending.some(item => item.slug === p.slug));
+  assert.equal(after.reviewsCompleted[0].lastMode, "full_code");
+  assert.equal(after.reviewsCompleted[0].due, expected);
+  assert.ok(expected > today);
+  await db.transaction(tx => save(tx, p, { revision: 2, grade: 2 }, now));
+  const edited = await detail();
+  assert.equal(edited.attempts, 2);
+  assert.equal(edited.history[0].durationSeconds, 131);
+  assert.equal(edited.history[0].mode, "full_code");
+  assert.equal(edited.history[0].solutionId, null);
+  await db.transaction(tx => saveSettings(tx, { reviewOnly: false, today }, now));
+  assert.equal(dailyPlan(await read()).newTarget, 1);
+});
+
+test("suspension and archiving exclude a due Easy until resumed without losing its schedule", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const later = new Date("2027-11-02T15:00Z");
+  const read = () => db.transaction(tx => readDashboard(tx, later));
+  await db.transaction(tx => save(tx, problem, { revision: 0, grade: 3, solution, mode: "full_code", durationSeconds: 599 }, now));
+  const before = dailyPlan(await read()).reviewsPending[0];
+  assert.equal(before.difficulty, "Easy");
+  await db.transaction(tx => save(tx, problem, { revision: 1, status: "suspended" }, later));
+  assert.deepEqual(dailyPlan(await read()).reviewsPending, []);
+  assert.equal((await db.transaction(exportData)).problems[0].status, "suspended");
+  await db.transaction(tx => save(tx, problem, { revision: 2, status: "archived" }, later));
+  assert.deepEqual(dailyPlan(await read()).reviewsPending, []);
+  await db.transaction(tx => save(tx, problem, { revision: 3, status: "active" }, later));
+  assert.deepEqual(dailyPlan(await read()).reviewsPending, [before]);
+});
+
+test("upgrade preserves old due dates and replay uses the retention in effect at each rating", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  const oldSql = await readFile("src/db/migrations/001_tracker.sql", "utf8");
+  const old = (await schedule(null, dayKey(now), 0.9)).rate(3);
+  await db.transaction(async tx => {
+    await tx.exec(oldSql);
+    await tx.query(`INSERT INTO tracker_problems (slug,title,topic,difficulty,revision,card,due)
+      VALUES ($1,$2,$3,$4,1,$5,$6)`, [problem.slug, problem.title, problem.topic, problem.difficulty, JSON.stringify(old.card), old.due]);
+    await tx.query("INSERT INTO tracker_attempts (slug,revision,created_at,grade,revlog) VALUES ($1,1,$2,3,$3)",
+      [problem.slug, now, JSON.stringify(old.revlog)]);
+  });
+  await migrate(db);
+  const later = new Date("2026-11-06T14:00Z");
+  const read = () => db.transaction(tx => readDetail(tx, problem, later));
+  const settings = { desiredRetention: 0.85, reviewOnlyThreshold: 1, curriculum: "standard" as const };
+  await db.transaction(tx => saveSettings(tx, settings));
+  await migrate(db);
+  assert.deepEqual((await db.transaction(readDashboard)).settings, settings);
+  const before = await read();
+  assert.equal(before.due, old.due);
+  assert.equal(before.lastMode, null);
+  assert.deepEqual(before.previews, (await schedule(old.card, dayKey(later), 0.85)).previews());
+  await db.transaction(tx => save(tx, problem, { revision: 1, grade: 2 }, later));
+  assert.equal((await read()).due, before.previews[2]);
+  await db.transaction(tx => saveSettings(tx, dashboardDefaults.settings));
+  await db.transaction(tx => save(tx, problem, { revision: 2, grade: 3 }, new Date("2026-11-20T15:00Z")));
+  await db.transaction(tx => save(tx, problem, { revision: 3, deleteAttemptRevision: 3 }));
+  assert.equal((await read()).due, before.previews[2]);
+  const backup = await db.transaction(exportData);
+  assert.deepEqual(backup.attempts.map(a => a.retention), [0.9, 0.85]);
+});
+
+test("cold Mediums require an explicit unseen tag and an optimal solve under 30 minutes to pass", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const mediums = catalog.filter(p => p.difficulty === "Medium");
+  for (const [i, durationSeconds] of [1799, 1800, 900, 800, 600].entries()) {
+    await db.transaction(tx => save(tx, mediums[i], {
+      revision: 0, grade: i === 4 ? 1 : 3, mode: "full_code", durationSeconds,
+      isUnseen: i !== 3, optimal: i !== 2 && i !== 3,
+    }, now));
+  }
+  assert.deepEqual((await db.transaction(readDashboard)).coldMediums, { total: 4, passed: 1 });
+  await assert.rejects(db.transaction(tx => save(tx, mediums[0], {
+    revision: 1, grade: 3, mode: "full_code", durationSeconds: 1, isUnseen: true,
+  }, new Date("2026-12-01T12:00Z"))), ConflictError);
+});
 
 test("first and later duplicate ratings conflict; invalid pin rolls the entire review back", async (t) => {
   const db = await embedded();
@@ -381,7 +504,7 @@ test("deleting an attempt rebuilds FSRS from remaining history", async (t) => {
   // Previews match a fresh schedule from the remaining card (no same-day attempt).
   assert.deepEqual(priorOnly.previews, (await schedule(priorCard, dayKey(day3))).previews());
 
-  // Delete the last attempt → clear card/due. A saved version still counts as complete.
+  // Delete the last attempt → clear card/due and delete the last linked solution.
   await db.transaction((tx) => save(tx, problem, {
     revision: priorOnly.revision, deleteAttemptRevision: priorOnly.history[0].revision,
   }, day3));
@@ -389,8 +512,8 @@ test("deleting an attempt rebuilds FSRS from remaining history", async (t) => {
   assert.equal(empty.attempts, 0);
   assert.deepEqual(empty.history, []);
   assert.equal(empty.due, null);
-  assert.equal(empty.solved, true);
-  assert.ok(empty.versions >= 1); // linked solution remains as a saved version
+  assert.equal(empty.solved, false);
+  assert.equal(empty.versions, 0);
   const backup = await db.transaction(exportData);
   assert.equal(backup.attempts.length, 0);
   assert.equal(backup.problems[0].card, null);
@@ -507,7 +630,7 @@ test("an unrated save completes the problem and an Again rating alone does not",
   assert.deepEqual(known.marked, [again.slug]);
 });
 
-test("markKnown rates unsolved problems Easy and skips already solved", async (t) => {
+test("markKnown skips solved cards and creates no artificial grade", async (t) => {
   const db = await embedded();
   t.after(() => db.close());
   await migrate(db);
@@ -519,22 +642,79 @@ test("markKnown rates unsolved problems Easy and skips already solved", async (t
   assert.deepEqual(result.skipped, [known.slug]);
   const detail = await db.transaction((tx) => readDetail(tx, fresh, now));
   assert.equal(detail.solved, true);
-  assert.equal(detail.history[0].grade, 4);
+  assert.deepEqual(detail.history, []);
+  assert.ok(detail.imported);
   assert.ok(detail.due && detail.due > dayKey(now));
 });
 
-test("markKnown staggers Easy dues across multiple calendar days", async (t) => {
+test("a whole roadmap import reserves one date per problem in difficulty order, with no fake activity", async t => {
   const db = await embedded();
   t.after(() => db.close());
   await migrate(db);
-  const batch = catalog.slice(10, 24);
-  const result = await db.transaction((tx) => markKnown(tx, batch, now));
-  assert.equal(result.marked.length, batch.length);
-  const dues = new Set<string>();
-  for (const problem of batch) {
-    const detail = await db.transaction((tx) => readDetail(tx, problem, now));
-    assert.ok(detail.due);
-    dues.add(detail.due!);
-  }
-  assert.ok(dues.size > 1, `expected staggered dues, got ${[...dues].join(",")}`);
+  const result = await db.transaction(tx => markKnown(tx, catalog, now));
+  assert.equal(result.marked.length, 150);
+  const data = await db.transaction(tx => readDashboard(tx, now));
+  assert.deepEqual(data.activity, {});
+  assert.equal(dailyPlan(data).newDone, 0);
+  assert.equal(new Set(data.problems.map(p => p.due)).size, 150);
+  assert.ok(data.problems.every(p => p.imported && p.solved && p.attempts === 0));
+  assert.deepEqual([...new Set(data.problems.map(p => p.difficulty))], ["Hard", "Medium", "Easy"]);
+  const first = data.problems[0];
+  const check = new Date(first.due + "T12:00:00Z");
+  const read = () => db.transaction(tx => readDashboard(tx, check));
+  assert.deepEqual(dailyPlan(await read()).reviewsPending, [first]);
+  await db.transaction(tx => save(tx, first, { revision: 1, grade: 3 }, check));
+  const plan = dailyPlan(await read());
+  assert.equal(plan.reviewsDone, 1);
+  assert.equal(plan.newDone, 0);
+  assert.equal(plan.reviewsDue, 0);
+  await db.transaction(tx => save(tx, first, { revision: 2, deleteAttemptRevision: 2 }, check));
+  assert.deepEqual(dailyPlan(await read()).reviewsPending, [first]);
+});
+
+test("separate imports avoid collisions, keep today’s new slot and move past two finished topics", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const read = () => db.transaction(tx => readDashboard(tx, now));
+  const first = catalog.find(p => p.topic === "Arrays & Hashing" && p.difficulty === "Medium")!;
+  const middle = catalog.filter(p => ["Two Pointers", "Sliding Window"].includes(p.topic));
+  await db.transaction(tx => markKnown(tx, [first, ...middle], now));
+  const data = await read();
+  assert.equal(dailyPlan(data).explore[0].topic, "Stack");
+  assert.equal(dailyPlan(data).newRemaining, 1);
+  const stack = catalog.filter(p => p.topic === "Stack" && p.difficulty === "Medium");
+  await db.transaction(tx => markKnown(tx, stack.slice(1), now));
+  const partial = await read();
+  assert.equal(new Set(partial.problems.map(p => p.due)).size, partial.problems.length);
+  assert.equal(dailyPlan(partial).explore[0].slug, stack[0].slug);
+  await db.transaction(tx => markKnown(tx, [stack[0]], now));
+  assert.equal(dailyPlan(await read()).explore[0].topic, "Binary Search");
+  const remaining = catalog.filter(p => p.difficulty === "Medium" && p.topic !== "Arrays & Hashing");
+  await db.transaction(tx => markKnown(tx, remaining, now));
+  assert.equal(dailyPlan(await read()).explore[0].topic, "Arrays & Hashing");
+});
+
+test("dated ratings point to exact versions, with shared versions kept until the last link is deleted", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const read = () => db.transaction(tx => readDetail(tx, problem, new Date("2026-11-05T14:00Z")));
+  await db.transaction(tx => save(tx, problem, { revision: 0, grade: 2, solution }, now));
+  const id = (await read()).solutions[0].id;
+  await db.transaction(tx => save(tx, problem, { revision: 1, grade: 2, solution: { ...solution, code: "new code" } }, new Date("2026-11-03T14:00Z")));
+  await db.transaction(tx => save(tx, problem, { revision: 2, grade: 2, solutionId: id }, new Date("2026-11-04T14:00Z")));
+  const detail = await read();
+  assert.deepEqual(detail.history.map(h => detail.solutions.find(s => s.id === h.solutionId)?.code), [solution.code, "new code", solution.code]);
+  await db.transaction(tx => save(tx, problem, { revision: 3, bestId: id }));
+  await db.transaction(tx => save(tx, problem, { revision: 4, deleteAttemptRevision: 1 }));
+  assert.equal((await read()).bestId, id);
+  await assert.rejects(db.transaction(tx => save(tx, problem, { revision: 5, deleteSolutionId: id })), ConflictError);
+  await db.transaction(tx => save(tx, problem, { revision: 5, deleteAttemptRevision: 3 }));
+  assert.equal((await read()).bestId, null);
+  assert.deepEqual((await read()).solutions.map(s => s.code), ["new code"]);
+  await db.transaction(tx => save(tx, problem, { revision: 6, solution }));
+  const unlinked = (await read()).solutions[0].id;
+  await db.transaction(tx => save(tx, problem, { revision: 7, deleteSolutionId: unlinked }));
+  assert.deepEqual((await read()).solutions.map(s => s.code), ["new code"]);
 });

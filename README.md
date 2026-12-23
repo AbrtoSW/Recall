@@ -9,17 +9,31 @@ Source: [github.com/AbrtoSW/Recall](https://github.com/AbrtoSW/Recall). Releases
 
 ## Practice for an interview
 
+**Today** shows every active review due by the current New York day. Pick any row. The queue lists cards with more lapses first, then older due dates. The default target is one new problem. With five or more reviews due, **Reviews only today** pauses new suggestions until the next New York day. You can undo it or keep practicing through the roadmap at any time.
+
+- **I know these** on the roadmap counts prior work immediately. Imports add no attempts, streak days or new-problem completions. Newly scheduled checks use separate dates, starting with Hards from day 7, Mediums from day 21 and Easies from day 45. Recall prefers lighter days and preserves existing schedules. Later intervals come from your actual ratings. Previously imported Easy ratings are left intact.
+- **History** opens the version linked to the selected date. Ratings without a linked version say so. Deleting a rating also removes the code, notes and pin when no other rating uses that version. Unlinked versions can be deleted separately.
+- **Full-code** starts with a blank draft. Mediums and full-code reviews warn at 25 minutes and mark the 30-minute target. The timer keeps counting until you rate, including time in the LeetCode tab. Reloading or navigating away discards a running timer. **Input solution** also supports pasting an untimed solve.
+- **Suspend / Mastered** takes an Easy card off the schedule until you resume it from the problem page. Its due date and history stay intact. A timed Good or Easy under 10 minutes offers this action automatically.
+- **Cold Medium pass rate** appears after you tag a timed first attempt as unseen. Check the optimal-solve box if you solved it optimally without help. A passing attempt needs that confirmation, a rating above Again and a time under 30 minutes. The goal is 70%.
+
+**Interview Sprint** follows roadmap order through the 59 core Mediums. Two consecutive topics with completed Mediums move the suggestion forward even if earlier topics have gaps. Finish the current topic’s Mediums, then continue forward. Earlier gaps come back before the eight classic Hards and the rest of the catalog. **Standard NeetCode 150** follows strict catalog order.
+
+Under **Study settings**, switch between these two orders. You can change the review-only threshold and FSRS retention from 80% to 85%. The default is 82%. With the current FSRS-7 model a first Good schedules 26 days out and a first Easy reaches the 180-day maximum. Check the preview dates when preparing for a near-term interview. Changing settings leaves existing due dates alone until you rate. Historical ratings keep their original retention for schedule reconstruction.
+
 Solve on LeetCode, then choose **Input solution** (or **Open on LeetCode**, which opens the problem and the paste editor). C++23 examples stay on a separate tab until you want them. Each roadmap problem compares two C++23 implementations, targeting [LeetCode’s C++ standard](https://support.leetcode.com/hc/en-us/articles/360011833974-What-are-the-environments-for-the-programming-languages). Select a row to read or copy that version, or choose **Compare code** to see both together.
 
 - **Interview pick** is the C++23 solution you should rehearse first. It is chosen for interview clarity and consensus (NeetCode Best, LeetCode editorial patterns, Blind/Grind-style answers, and classic algorithm patterns)—not exclusively NeetCode’s last approach. When NeetCode Best is already the right interview answer, the pick matches it; when another algorithm is clearer to teach in an interview, the pick may differ. Clarity and recall matter more than a measured acceptance rate.
 - **Roadmap topic** (for example Sliding Window) is the NeetCode 150 curriculum section. It can differ from both the interview pick and the NeetCode **Best** label.
-- **NeetCode 150** lists every approach from each [neetcode.io solution page](https://neetcode.io/solutions/two-sum) (Brute Force, Sliding Window, DP, …), tags the **approach pattern**, and marks the site’s last/optimal approach as **Best** for comparison. A GitHub mirror link is kept for provenance under the [MIT license](public/neetcode-license.txt). Method names are aligned to LeetCode’s API when NeetCode.io uses its own problem names. Refresh the snapshot with `npm run sync:neetcode`. Complexity estimates describe the displayed code; space generally excludes the returned result and includes recursion.
+- **NeetCode Best** shows the optimal entry from the [NeetCode solution page](https://neetcode.io/solutions/two-sum) alongside Interview pick. A GitHub mirror link is kept for provenance under the [MIT license](public/neetcode-license.txt). Method names are aligned to LeetCode’s API when NeetCode.io uses its own problem names. Refresh the snapshot with `npm run sync:neetcode`. Complexity estimates describe the displayed code; space generally excludes the returned result and includes recursion.
 
 References are read-only and separate from your own saved versions. New drafts default to C++. Custom problems outside the roadmap use your own solutions only.
 
 ## Tutor
 
-On a problem page, **Ask tutor** sits beside My solution. Clicking it slides in the AI review next to your paste editor. Live reviews use Vercel AI Gateway with the free `$0` model `nvidia/nemotron-3.5-lightning-free` (structured output via the AI SDK). On Vercel, OIDC authenticates automatically; locally you can set `AI_GATEWAY_API_KEY`. Without credentials, Ask tutor still works with an offline comparative review against the same bundled references. Set `AI_TUTOR_MOCK=1` to force that offline path. The tutor rates the attempt, comments on notes, and compares against the interview pick and NeetCode adaptation. It stays quiet when little improvement is needed, and never writes replacement code.
+**Ask tutor** runs an offline comparison on the Recall server. It estimates the pattern and complexity from the code, notes and bundled references. It cannot check correctness or execute code. It makes no requests to AI providers and requires no API key.
+
+**Copy for ChatGPT** places a review prompt with the submission, notes and references on your clipboard. You choose whether to paste and send it in ChatGPT. Nothing is submitted automatically.
 
 ## Run locally
 
@@ -71,7 +85,6 @@ Use **Vercel Hobby and Neon Free only**. Stop if either dashboard requires a pai
 | `GITHUB_CLIENT_ID` | GitHub OAuth app client ID |
 | `GITHUB_CLIENT_SECRET` | GitHub OAuth app client secret |
 | `GITHUB_OWNER_ID` | The owner’s numeric `id` from `https://api.github.com/users/<username>`, not the username or `node_id` |
-| `AI_GATEWAY_API_KEY` | Optional locally for the live free AI Gateway tutor; production uses Vercel OIDC. Offline comparative review runs without it. |
 
 Run `npm run migrate` with `DATABASE_URL` available in a trusted environment before using the app. It runs `tsx scripts/auth-migrate.ts && tsx src/db/migrate.ts` to create the Better Auth tables first, then the tracker tables. Alternatively, set this Vercel **Build Command** to migrate only on production builds:
 
@@ -83,6 +96,6 @@ Redeploy after configuration. Verify that signed-out visitors cannot view the tr
 
 ## Download a backup
 
-Open the account menu and choose **Export JSON**. The download includes problems, schedules, attempts, solution versions and pinned solution IDs. Store it privately: it contains your code and notes.
+Open the account menu and choose **Export JSON**. Version 2 includes study settings, problem status, schedules, attempts with timing and mode when recorded, solution versions and pinned solution IDs. Store it privately because it contains your code and notes.
 
 Use `problems[].due` for the current next review date (New York calendar day). `attempts[].revlog.dueAt` records the FSRS schedule **before** that rating. The original attempt timestamp is `created_at`; FSRS uses a normalized timestamp for the study day.

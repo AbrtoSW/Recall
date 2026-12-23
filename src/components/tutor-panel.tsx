@@ -1,6 +1,7 @@
 "use client";
 
-import { GraduationCap, LoaderCircle, Sparkles, X } from "lucide-react";
+import { useState } from "react";
+import { Copy, GraduationCap, LoaderCircle, Sparkles, X } from "lucide-react";
 import { ComplexityText } from "@/components/complexity-text";
 import { Button } from "@/components/ui/button";
 import { prettyComplexityInText } from "@/lib/complexity";
@@ -34,8 +35,8 @@ export function TutorAskButton({ slug, payload, disabled, onStarted }: {
 }
 
 export type TutorAskResult = {
+  chatPrompt?: string;
   review?: TutorReview;
-  model?: string | null;
   notice?: TutorNotice | null;
   error?: string;
 };
@@ -49,14 +50,14 @@ async function askTutor(slug: string, payload: Payload): Promise<TutorAskResult>
     });
     const result: {
       review: TutorReview;
-      model?: string;
+      chatPrompt: string;
       notice?: TutorNotice;
     } | { error: string } = await response.json();
     if ("error" in result) return { error: result.error };
     if (!response.ok) return { error: "Couldn’t reach the tutor. Check your connection and try again." };
     return {
       review: result.review,
-      model: result.model ?? "nvidia/nemotron-3.5-lightning-free",
+      chatPrompt: result.chatPrompt,
       notice: result.notice ?? null,
     };
   } catch {
@@ -65,23 +66,23 @@ async function askTutor(slug: string, payload: Payload): Promise<TutorAskResult>
 }
 
 export function TutorPanel({
+  chatPrompt,
   slug,
   payload,
   disabled,
   pending,
   review,
-  model,
   notice,
   error,
   onClose,
   onAskAgain,
 }: {
+  chatPrompt?: string;
   slug: string;
   payload: Payload | null;
   disabled?: boolean;
   pending: boolean;
   review: TutorReview | null;
-  model: string | null;
   notice: TutorNotice | null;
   error: string | null;
   onClose: () => void;
@@ -124,30 +125,37 @@ export function TutorPanel({
           <p>{notice.message}</p>
         </div>
       )}
-      {review && !pending && <TutorResult review={review} model={model} />}
+      {review && !pending && <>
+        {chatPrompt && <CopyPrompt key={chatPrompt} prompt={chatPrompt} />}
+        <TutorResult review={review} />
+      </>}
     </div>
   );
 }
 
-function TutorResult({ review, model }: { review: TutorReview; model: string | null }) {
+function CopyPrompt({ prompt }: { prompt: string }) {
+  const [state, setState] = useState<"ready" | "copied" | "manual">("ready");
+  return <div className={styles.copyPrompt}>
+    <Button variant="outline" size="sm" onClick={async () => {
+      try {
+        await navigator.clipboard.writeText(prompt);
+        setState("copied");
+      } catch {
+        setState("manual");
+      }
+    }}><Copy />{state === "copied" ? "Copied" : "Copy for ChatGPT"}</Button>
+    <p>Copies the reviewed submission, notes and references. Paste in <a className="underline" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a> for a second opinion.</p>
+    {state === "manual" && <textarea readOnly aria-label="Prompt to copy" value={prompt} onFocus={event => event.target.select()} />}
+  </div>;
+}
+
+function TutorResult({ review }: { review: TutorReview }) {
   const { used } = review;
+
   return (
     <div className={styles.tutorResult} data-verdict={review.verdict}>
-      <div className={styles.tutorScore}>
-        <strong>{review.score}/10</strong>
-        <span className={styles.tutorVerdict}>{label(review.verdict)}</span>
-      </div>
-      <div className={styles.tutorFlags} aria-label="Solution assessment">
-        <span className={styles.tutorFlag} data-kind={review.solutionQuality}>
-          {qualityLabel(review.solutionQuality)}
-        </span>
-        <span className={styles.tutorFlag} data-focus={review.focusInterview ? "yes" : "no"}>
-          {review.focusInterview ? "Focus interview pick" : "Interview pick covered"}
-        </span>
-      </div>
-
       <div className={styles.tutorUsed} aria-label="Your attempt">
-        <h3>Your attempt</h3>
+        <h3>Estimated approach</h3>
         <dl className={styles.tutorMeta}>
           <div>
             <dt>Approach</dt>
@@ -176,9 +184,7 @@ function TutorResult({ review, model }: { review: TutorReview; model: string | n
           <ul>{review.strengths.map(item => <li key={item}>{prettyComplexityInText(item)}</li>)}</ul>
         </div>
       )}
-      {review.verdict === "solid" || !review.improvements.length ? (
-        <p className={styles.tutorQuiet}>No gaps vs interview pick.</p>
-      ) : (
+      {!!review.improvements.length && (
         <div>
           <h3>Improve</h3>
           <ul>{review.improvements.map(item => <li key={item}>{prettyComplexityInText(item)}</li>)}</ul>
@@ -193,22 +199,7 @@ function TutorResult({ review, model }: { review: TutorReview; model: string | n
         {review.comparedTo.neetcode && (
           <p className="complexityText">{prettyComplexityInText(review.comparedTo.neetcode)}</p>
         )}
-        {model && model.startsWith("offline") && (
-          <p className={styles.tutorHint}>Offline review ({model}).</p>
-        )}
       </div>
     </div>
   );
-}
-
-function label(verdict: TutorReview["verdict"]) {
-  if (verdict === "solid") return "Solid";
-  if (verdict === "minor_gaps") return "Minor gaps";
-  return "Needs work";
-}
-
-function qualityLabel(quality: TutorReview["solutionQuality"]) {
-  if (quality === "good") return "Good solution";
-  if (quality === "okay") return "Okay solution";
-  return "Weak solution";
 }

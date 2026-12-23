@@ -224,14 +224,6 @@ export function CppReference({
   const best = rows.find(row => row.best) ?? rows[rows.length - 1];
   const why = interviewWhy(example);
   const siteUrl = example.neetcode.url ?? `https://neetcode.io/solutions/${example.neetcode.file.slice(5, -4)}`;
-  const [codeVisible, setCodeVisible] = useState(true);
-  useEffect(() => {
-    setCodeVisible(false);
-    const id = requestAnimationFrame(() => {
-      requestAnimationFrame(() => setCodeVisible(true));
-    });
-    return () => cancelAnimationFrame(id);
-  }, [selected.key]);
 
   return (
     <div className={styles.exampleWorkspace}>
@@ -285,7 +277,7 @@ export function CppReference({
         </div>
       </aside>
 
-      <div className={`${styles.exampleCodePane}${codeVisible ? ` ${styles.codePaneOpen}` : ""}`}>
+      <div key={selected.key} className={styles.exampleCodePane}>
         <CodeBlock
           key={selected.key}
           code={selected.code}
@@ -296,12 +288,12 @@ export function CppReference({
   );
 }
 
-function defaultCompareKeys(rows: ApproachOption[]) {
+function defaultCompareRows(rows: ApproachOption[]) {
   const left = rows.find(row => row.key === "interview") ?? rows[0];
   const right = rows.find(row => row.best && row.key !== left.key)
     ?? rows.find(row => row.key !== left.key)
     ?? rows[0];
-  return { left: left.key, right: right.key };
+  return { left, right };
 }
 
 function CompareColumn({
@@ -329,7 +321,7 @@ function CompareColumn({
         onChange={onChange}
       />
       <ApproachDetail selected={selected} sources={sources} compact />
-      <div className={`${styles.exampleCodePane} ${styles.codePaneOpen}`}>
+      <div className={styles.exampleCodePane}>
         <CodeBlock
           key={selected.key}
           code={selected.code}
@@ -342,17 +334,12 @@ function CompareColumn({
 
 export function ApproachCompare({ example }: { example: CppExample }) {
   const rows = useMemo(() => buildApproachOptions(example), [example]);
-  const defaults = useMemo(() => defaultCompareKeys(rows), [rows]);
-  const [leftKey, setLeftKey] = useState(defaults.left);
-  const [rightKey, setRightKey] = useState(defaults.right);
+  const defaults = useMemo(() => defaultCompareRows(rows), [rows]);
+  const [leftKey, setLeftKey] = useState(defaults.left.key);
+  const [rightKey, setRightKey] = useState(defaults.right.key);
 
-  useEffect(() => {
-    setLeftKey(prev => (rows.some(row => row.key === prev) ? prev : defaults.left));
-    setRightKey(prev => (rows.some(row => row.key === prev) ? prev : defaults.right));
-  }, [rows, defaults]);
-
-  const left = rows.find(row => row.key === leftKey) ?? rows[0];
-  const right = rows.find(row => row.key === rightKey) ?? rows[rows.length - 1];
+  const left = rows.find(row => row.key === leftKey) ?? defaults.left;
+  const right = rows.find(row => row.key === rightKey) ?? defaults.right;
   const note = approachCompareNote(left, right, example);
 
   return (

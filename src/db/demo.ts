@@ -1,5 +1,5 @@
 import { catalog } from "../lib/catalog";
-import { dayKey, studyDate } from "../lib/scheduler";
+import { dayKey, LEGACY_RETENTION, studyDate } from "../lib/scheduler";
 import type { Grade } from "../lib/types";
 import type { Client } from "./connection";
 import { save } from "./tracker";
@@ -109,13 +109,14 @@ class Solution:
 ];
 
 export async function seedDemo(tx: Client, today = dayKey()) {
+  // Historical examples used the original 90% schedule, including the four-day streak.
   if ((await tx.query("SELECT 1 FROM tracker_problems LIMIT 1")).rows.length) return;
   for (const { slug, reviews, code, notes } of examples) {
     const problem = catalog.find((p) => p.slug === slug);
     if (!problem) throw new Error(`Unknown example: ${slug}`);
     for (const [revision, [daysAgo, grade]] of reviews.entries()) {
       const solution = revision === reviews.length - 1 ? { code, notes, language: "Python" } : undefined;
-      await save(tx, problem, { revision, grade, solution }, studyDate(today, -daysAgo));
+      await save(tx, problem, { revision, grade, solution }, studyDate(today, -daysAgo), LEGACY_RETENTION);
     }
   }
 
@@ -131,7 +132,7 @@ export async function seedDemo(tx: Client, today = dayKey()) {
     let date = studyDate(today, -daysAgo);
     while (true) {
       const grade = revision === 0 && index % 4 === 0 ? 2 : 3;
-      const due = await save(tx, problem, { revision, grade }, date);
+      const due = await save(tx, problem, { revision, grade }, date, LEGACY_RETENTION);
       if (!due || due > today) break;
       date = studyDate(due, due === restDay || due === today ? -1 : 0);
       revision++;

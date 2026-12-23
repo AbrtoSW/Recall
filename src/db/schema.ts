@@ -3,8 +3,9 @@ import { join } from "node:path";
 import type { Database } from "./connection";
 
 export async function migrate(db: Database) {
-  const sql = await readFile(join(process.cwd(), "src/db/migrations/001_tracker.sql"), "utf8");
+  const migrations = await Promise.all(["001_tracker.sql", "002_study.sql", "003_known.sql"].map(name =>
+    readFile(join(process.cwd(), "src/db/migrations", name), "utf8")));
   await db.transaction(async (tx) => {
-    await tx.exec(sql);
+    for (const sql of migrations) await tx.exec(sql);
   });
 }

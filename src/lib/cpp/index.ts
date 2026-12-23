@@ -127,44 +127,29 @@ export type ApproachOption = {
 };
 
 export function buildApproachOptions(example: CppExample): ApproachOption[] {
-  const approaches = example.neetcode.approaches?.length
-    ? example.neetcode.approaches
-    : [{
-        name: example.neetcode.name,
-        pattern: example.neetcode.pattern || example.neetcode.name,
-        time: example.neetcode.time,
-        space: example.neetcode.space,
-        code: example.neetcode.code,
-        best: true,
-      }];
-  const interviewPattern = example.pattern
-    || approaches.find(item => item.best)?.pattern
-    || example.neetcode.pattern
-    || undefined;
+  const best = example.neetcode;
   return [
     {
       key: "interview",
       label: "Interview pick",
       name: example.name,
-      pattern: interviewPattern,
+      pattern: example.pattern || best.pattern,
       time: example.time,
       space: example.space,
       code: example.code,
       summary: example.approach,
     },
-    ...approaches.map((item, index) => ({
-      key: `neet-${index}`,
+    {
+      key: "neet-best",
       label: "NeetCode",
-      name: item.name,
-      pattern: item.pattern,
-      time: item.time,
-      space: item.space,
-      code: item.code,
-      best: item.best,
-      summary: item.best
-        ? `NeetCode Best (${item.pattern}): the site’s optimal approach for comparison.`
-        : `NeetCode ${item.pattern} variant — useful contrast, not necessarily the interview answer.`,
-    })),
+      name: best.name,
+      pattern: best.pattern,
+      time: best.time,
+      space: best.space,
+      code: best.code,
+      best: true,
+      summary: best.comparison,
+    },
   ];
 }
 

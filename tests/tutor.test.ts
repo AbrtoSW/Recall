@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cppExample } from "../src/lib/cpp";
+import { embedded } from "../src/db/connection";
+import { migrate } from "../src/db/schema";
+import { seedDemo } from "../src/db/demo";
+import { readDashboard, readDetail } from "../src/db/tracker";
 import {
-  buildTutorPrompt, detectUsed, offlineTutorReview, tutorRequest, tutorReview,
+  buildTutorPrompt, detectUsed, offlineTutorReview, reviewWithTutor, tutorRequest, tutorReview,
 } from "../src/lib/tutor";
 
 const used = {
@@ -11,6 +15,54 @@ const used = {
   time: "O(n)",
   space: "O(n)",
 };
+
+test("tutor stays offline even with provider configuration and prepares a manual ChatGPT prompt", t => {
+  const fetch = t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected request"); });
+  const old = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = "unused-test-value";
+  try {
+    const example = cppExample("two-sum")!;
+    const result = reviewWithTutor({ example, title: "Two Sum", slug: "two-sum", difficulty: "Easy",
+      language: "C++", code: example.code, notes: "Look up the complement" });
+    assert.equal(fetch.mock.callCount(), 0);
+    assert.equal(result.model, "offline");
+    assert.match(result.chatPrompt, /Look up the complement/);
+    assert.equal(result.review.verdict, "solid");
+    assert.match(result.notice.message, /estimates/);
+  } finally {
+    if (old === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = old;
+  }
+});
+
+test("offline comparison avoids stock-trading labels on an unrelated window and avoids guessing from empty code", () => {
+  const window = offlineTutorReview({ code: "while (left < right) { left++; }", notes: "" });
+  assert.doesNotMatch(window.used.approach, /buy|sell/i);
+  assert.equal(offlineTutorReview({ code: "return 1", notes: "" }).used.time, "unclear");
+  const notes = offlineTutorReview({ code: "", notes: "O(n) time with a hash set" });
+  assert.match(notes.summary, /Notes only/);
+});
+
+test("offline comparisons recognize the six Python demo implementations", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  await db.transaction(async tx => {
+    const now = new Date("2026-11-04T12:00Z");
+    await seedDemo(tx, "2026-11-04");
+    const { problems } = await readDashboard(tx, now);
+    const saved = problems.filter(p => p.versions);
+    assert.equal(saved.length, 6);
+    for (const p of saved) {
+      const { solutions } = await readDetail(tx, p, now);
+      const example = cppExample(p.slug)!;
+      const { used } = offlineTutorReview({ ...solutions[0], example });
+      assert.equal(used.pattern, example.pattern, p.slug);
+      assert.equal(used.time, p.slug === "merge-intervals" ? "O(n log n)" : "O(n)", p.slug);
+      if (p.slug === "merge-intervals") assert.equal(used.space, "O(n)");
+    }
+  });
+});
 
 test("tutor request requires code or notes", () => {
   assert.throws(() => tutorRequest.parse({ code: "  ", notes: "", language: "C++" }));
