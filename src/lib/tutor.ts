@@ -1,3 +1,4 @@
+import { reviewInstructions } from "./review-instructions";
 import { z } from "zod";
 import { prettyComplexity } from "@/lib/complexity";
 import type { CppExample } from "@/lib/cpp";
@@ -563,7 +564,7 @@ export function reviewWithTutor(input: Parameters<typeof buildTutorPrompt>[0]) {
       message: "Offline comparison. Pattern and complexity are estimates. Check correctness on LeetCode.",
     } satisfies TutorNotice,
     chatPrompt: [
-      "Review my interview solution. Check correctness, give a counterexample if needed, explain complexity, and ask one question about the invariant. No replacement code.",
+      reviewInstructions,
       buildTutorPrompt(input),
     ].join("\n\n"),
   };

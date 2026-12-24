@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { catalog, problemSlug, search, titleFromSlug } from "../src/lib/catalog";
+import { catalog, matchKnown, problemSlug, search, titleFromSlug } from "../src/lib/catalog";
 import { metadata, readUpdate, settingsPayload } from "../src/lib/request";
 import { aimMinutes, elapsedLabel, parseElapsed, timerPhase } from "../src/lib/study";
+
+test("pasted solves match only exact roadmap entries, once per problem", () => {
+  assert.deepEqual(matchKnown([
+    "20. Valid Parentheses", "valid-parentheses", "Two Sum II", "Min Stack",
+    "https://leetcode.com/problems/product-of-array-except-self/submissions/123/",
+    "https://example.org/problems/two-sum/", "outside-the-roadmap", "",
+  ].join("\r\n")), {
+    matched: ["valid-parentheses", "min-stack", "product-of-array-except-self"], unmatched: 3,
+  });
+});
 
 test("150 unique roadmap entries resolve by title and canonical link", () => {
   assert.equal(new Set(catalog.map(p => p.slug)).size, 150);

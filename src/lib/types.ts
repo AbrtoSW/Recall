@@ -17,6 +17,7 @@ export type Summary = Problem & {
   solved: boolean;
   due: string | null; // YYYY-MM-DD, New York
   lastAttempt: string | null; // ISO timestamp
+  firstAttempt?: string | null; // First rating, independent of subsequent reviews
   firstSavedAt: string | null; // ISO timestamp of the first saved solution
   bestId: string | null;
   versions: number;

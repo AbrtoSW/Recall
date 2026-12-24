@@ -220,6 +220,8 @@ footer { text-align: center; color: var(--soft); padding: 5px 0 22px; font-size:
 .library summary::-webkit-details-marker { display: none; }
 .library summary span { margin-left: auto; }
 .library details[open] summary svg { transform: rotate(180deg); }
+.library .known-paste summary { padding: 4px 0; gap: 6px; font-size: 14px; color: #047c55; }
+.known-paste > :not(summary) { margin-top: 8px; }
 .library-row { border-top: 1px solid var(--line); font-weight: 510; }
 .library-row:first-child { border-top: 0; }
 .library-row > svg:first-child { width: 18px; }

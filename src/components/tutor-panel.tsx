@@ -62,7 +62,9 @@ async function askTutor(slug: string, payload: Payload): Promise<TutorAskResult>
   }
 }
 
-export function TutorPanel({ localTutor, slug, payload, disabled, onClose, previous, onReview }: {
+export function TutorPanel({ onApprove, returnNotice, localTutor, slug, payload, disabled, onClose, previous, onReview }: {
+  onApprove?: () => void;
+  returnNotice?: string;
   previous?: Feedback;
   onReview: (item: Feedback) => void;
   localTutor?: boolean;
@@ -72,6 +74,7 @@ export function TutorPanel({ localTutor, slug, payload, disabled, onClose, previ
   onClose: () => void;
 }) {
   const [plan, setPlan] = useState(!!localTutor && !!payload?.code.trim());
+  const [offline, setOffline] = useState(false);
   const [limited, setLimited] = useState(false);
   const submission = { slug, language: payload?.language ?? "", code: payload?.code ?? "", previous, onReview };
   return (
@@ -86,8 +89,15 @@ export function TutorPanel({ localTutor, slug, payload, disabled, onClose, previ
           <Button variant="ghost" size="sm" aria-label="Close tutor" onClick={onClose}><X /></Button>
         </div>
       </div>
-      {limited && <p role="status">Subscription limit reached for today. Showing the offline review.</p>}
-      {plan && localTutor && !limited ? <ChatGPTTutor {...submission} onLimit={() => setLimited(true)} />
+      {limited && <p role="status">ChatGPT limit reached. Using offline review.</p>}
+      {returnNotice && <p role="status">{returnNotice}</p>}
+      {onApprove && !returnNotice && !offline ? <div className={styles.planTutor}>
+        <p>Development simulation · No ChatGPT connection or usage.</p>
+        <div className={styles.actions}>
+          <Button size="sm" disabled={disabled} onClick={onApprove}>Approve ChatGPT</Button>
+          <Button size="sm" variant="outline" onClick={() => setOffline(true)}>Use offline</Button>
+        </div>
+      </div> : plan && localTutor && !limited ? <ChatGPTTutor {...submission} onLimit={() => setLimited(true)} />
         : payload && <OfflineTutor slug={slug} payload={payload} disabled={disabled} />}
     </div>
   );

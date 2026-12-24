@@ -17,7 +17,9 @@ Source: [github.com/AbrtoSW/Recall](https://github.com/AbrtoSW/Recall). Releases
 - **Suspend / Mastered** takes an Easy card off the schedule until you resume it from the problem page. Its due date and history stay intact. A timed Good or Easy under 10 minutes offers this action automatically.
 - **Cold Medium pass rate** appears after you tag a timed first attempt as unseen. Check the optimal-solve box if you solved it optimally without help. A passing attempt needs that confirmation, a rating above Again and a time under 30 minutes. The goal is 70%.
 
-**Interview Sprint** follows roadmap order through the 59 core Mediums. Two consecutive topics with completed Mediums move the suggestion forward even if earlier topics have gaps. Finish the current topic’s Mediums, then continue forward. Earlier gaps come back before the eight classic Hards and the rest of the catalog. **Standard NeetCode 150** follows strict catalog order.
+**Interview Sprint** follows your latest newly started core topic through the 59 core Mediums. Two consecutive topics with completed Mediums also move the suggestion forward. Finish the current topic’s Mediums, then continue forward. Earlier gaps come back before the eight classic Hards and the rest of the catalog. **Standard NeetCode 150** continues after your latest newly started roadmap problem and wraps around. Reviews and bulk imports do not reset the starting point.
+
+Under **Roadmap → I know these → Paste solved problems**, paste one exact problem title, slug or LeetCode problem link per line. Review the matches, select them, then mark them as known. This records completion without importing code, submission dates or ratings.
 
 Under **Study settings**, switch between these two orders. You can change the review-only threshold and FSRS retention from 80% to 85%. The default is 82%. With the current FSRS-7 model a first Good schedules 26 days out and a first Easy reaches the 180-day maximum. Check the preview dates when preparing for a near-term interview. Changing settings leaves existing due dates alone until you rate. Historical ratings keep their original retention for schedule reconstruction.
 
@@ -32,6 +34,22 @@ References are read-only and separate from your own saved versions. New drafts d
 ## Tutor
 
 **Ask tutor** reviews the selected submission inline, including older rated solutions. On Vercel, Recall uses offline analysis to describe the approach, highlight relevant code, and compare it with the interview reference. The score out of 10 estimates approach similarity. Recall does not execute your code.
+
+### Send a selected LeetCode submission to Recall
+
+After deploying the matching Recall importer, load the `extension` directory as an unpacked extension in Chrome or Edge. Sign in to Recall first. Expand one accepted LeetCode result on a problem URL, select from **Accepted** through the last line of code, then press **Alt+Shift+R** or right-click **Send to Recall**. Chrome lets you reassign the shortcut at `chrome://extensions/shortcuts`.
+
+The extension reads the selection and problem slug on demand. It opens the production Solutions tab using a random transfer ID. Selected text stays in browser session storage until handed off or expired after five minutes. Check the date, language and complete code, including indentation. Fill in any missing fields, choose a rating, confirm and save. Only the confirmed fields go to Recall's configured database. Existing solutions and rated histories are protected from replacement. Only NeetCode 150 problems are supported.
+
+Without the extension, use **Roadmap → Import LeetCode** and paste the problem URL and selected details. JSON imports accept an array with `slug`, `status`, `date`, `language` and `code` per entry. The most recent Accepted entry matching the URL wins.
+
+### Same-tab Tutor approval simulation
+
+The hosted Tutor stays offline pending OpenAI hosted plan access and verification that credit spending can be blocked. The Windows sign-in kit cannot provide a Vercel session.
+
+For development tests only, set `RECALL_TUTOR_SIMULATION` to `approved`, `cancelled`, `expired` or `limited` in an isolated demo environment. Open a saved attempt or edit a draft, then choose **Ask tutor → Approve ChatGPT**. A page reload simulates leaving and returning in the same tab. All feedback in this test comes from the offline reviewer. Clear the variable after testing. The simulator is disabled in production, on Vercel and with a configured database.
+
+Only a random correlation ID goes in the URL fragment. A single-use session storage record keeps the draft, selected attempt, elapsed time and scroll position in that tab. After ten minutes the draft can still be recovered but approval expires. A changed problem revision prevents automatic review. The return ID conveys no authorization. A future hosted callback must verify provider consent, the Recall owner session and included-only access on the server before any submission.
 
 ### Optional ChatGPT feedback on Windows
 

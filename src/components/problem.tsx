@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TutorAskButton, TutorPanel } from "@/components/tutor-panel";
+import { rememberTutor, resumeTutor, type Simulation } from "@/lib/tutor-return";
 import type { Feedback } from "@/components/chatgpt-tutor";
 import type { Detail, Grade, ReviewMode, Update } from "@/lib/types";
 import type { CppExample } from "@/lib/cpp";
@@ -28,7 +29,7 @@ const ApproachCompare = dynamic(() => import("./cpp-reference").then(m => m.Appr
   loading: () => <p className={styles.tabLoading} role="status">Loading approach compare…</p>,
 });
 
-type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample; localTutor?: boolean };
+type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample; simulation?: Simulation; localTutor?: boolean };
 type Draft = NonNullable<Update["solution"]>;
 type View = "example" | "compare" | "mine";
 const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
@@ -246,7 +247,7 @@ export function ProblemView(props: Props) {
   return <Attempt key={`${props.problem.slug}:${props.review}`} {...props} />;
 }
 
-function Attempt({ problem, nextSlug, review, today, example, localTutor }: Props) {
+function Attempt({ problem, nextSlug, review, today, example, localTutor, simulation }: Props) {
   const router = useRouter();
   const solutionPanel = useRef<HTMLElement>(null);
   const [data, setData] = useState(problem);
@@ -295,6 +296,82 @@ function Attempt({ problem, nextSlug, review, today, example, localTutor }: Prop
     language: solution.language,
     notes: solution.notes,
   } : null);
+
+  const [returnNotice, setReturnNotice] = useState("");
+
+  function closeTutor() {
+    setTutorOpen(false);
+    setReturnNotice("");
+  }
+
+  function openReference(next: "example" | "compare") {
+    closeTutor();
+    setView(next);
+  }
+
+  function approveTutor() {
+    if (!simulation || busy) return;
+    try {
+      const path = location.pathname + location.search;
+      const id = rememberTutor(sessionStorage, {
+        path, revision, selected, historyKey, draft, editing, finished, unseen, optimal,
+        editingRating, scrollY: window.scrollY, elapsedMs: timed === null ? null : Math.max(0, Date.now() - timed),
+      });
+      // Simulate a full document round trip without sending code to a provider.
+      window.history.replaceState(window.history.state, "", path + "#tutor-return=" + id);
+      location.reload();
+    } catch {
+      setReturnNotice("Couldn’t save this tab’s progress. Staying here with offline review.");
+    }
+  }
+
+  useEffect(() => {
+    if (!simulation || !location.hash.startsWith("#tutor-return=")) return;
+    const restore = window.setTimeout(() => {
+      const id = location.hash.slice("#tutor-return=".length);
+      const path = location.pathname + location.search;
+      window.history.replaceState(window.history.state, "", path);
+      let result;
+      try {
+        result = resumeTutor(sessionStorage, id, path, problem.revision, simulation);
+      } catch {
+        // Storage may be unavailable after returning from consent.
+      }
+      if (!result) {
+        setError({ rating: false, message: "Couldn’t restore the selected attempt. No code was sent." });
+        return;
+      }
+      const { state, stale, start, outcome } = result;
+      if (!stale) {
+        setSelected(state.selected);
+        setHistoryKey(state.historyKey);
+        setEditing(state.editing);
+        setEditingRating(state.editingRating);
+      }
+      setDraft(state.draft);
+      setTimed(start);
+      setFinished(state.finished);
+      setUnseen(state.unseen);
+      setOptimal(state.optimal);
+      setRevealed(true);
+      setTutorOpen(!stale);
+      if (stale) {
+        setError({ rating: false, message: state.draft
+          ? "The problem changed. Your edits are here as a new draft. Review them before saving."
+          : "The problem changed. Select the solution again before reviewing." });
+      } else {
+        setReturnNotice({
+          approved: "Approval simulated. Showing offline feedback. No code was sent to ChatGPT.",
+          cancelled: "Approval cancelled. Using offline review.",
+          expired: "Approval expired. Using offline review.",
+          limited: "ChatGPT limit reached. Using offline review.",
+          changed: "",
+        }[outcome]);
+      }
+      window.requestAnimationFrame(() => window.scrollTo(0, state.scrollY));
+    }, 0);
+    return () => window.clearTimeout(restore);
+  }, [simulation, problem.revision]);
 
   function finishTimer() {
     if (timed && finished === null) setFinished(elapsedLabel(elapsed(timed)));
@@ -531,12 +608,12 @@ function Attempt({ problem, nextSlug, review, today, example, localTutor }: Prop
               <div className={styles.toolbar}>
                 <div className={styles.switcher} role="group" aria-label="Solution view">
                   {example && (
-                    <Button variant="ghost" aria-pressed={view === "example"} onClick={() => setView("example")}>
+                    <Button variant="ghost" aria-pressed={view === "example"} onClick={() => openReference("example")}>
                       <CodeXml /> C++23 examples
                     </Button>
                   )}
                   {example && (
-                    <Button variant="ghost" aria-pressed={view === "compare"} onClick={() => setView("compare")}>
+                    <Button variant="ghost" aria-pressed={view === "compare"} onClick={() => openReference("compare")}>
                       <Columns2 /> Compare
                     </Button>
                   )}
@@ -705,11 +782,13 @@ function Attempt({ problem, nextSlug, review, today, example, localTutor }: Prop
                         item.language === tutorPayload.language)}
                       onReview={item => setFeedback(items => [item, ...items.filter(old =>
                         old.code !== item.code || old.language !== item.language)].slice(0, 20))}
-                      localTutor={localTutor}
+                      localTutor={!simulation && localTutor}
+                      onApprove={simulation && tutorPayload?.code.trim() ? approveTutor : undefined}
+                      returnNotice={returnNotice}
                       slug={slug}
                       payload={tutorPayload}
                       disabled={busy}
-                      onClose={() => setTutorOpen(false)}
+                      onClose={closeTutor}
                     />
                   )}
                 </aside>

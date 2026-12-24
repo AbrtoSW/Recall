@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { ProblemView } from "@/components/problem";
+import { tutorSimulation } from "@/lib/tutor-return";
 import { session } from "@/lib/session";
 import { catalog, dueQueue } from "@/lib/catalog";
 import { cppExample } from "@/lib/cpp";
@@ -19,6 +20,7 @@ export default async function ProblemPage({ params, searchParams }: PageProps<"/
   const review = query.review === "1";
   const next = dueQueue(data).find(p => p.slug !== slug);
   return <ProblemView key={`${slug}-${review}`} today={data.today} problem={await detail(problem.data)}
+    simulation={tutorSimulation(process.env)}
     localTutor={process.env.NODE_ENV === "development" && process.platform === "win32"
       && !process.env.VERCEL && !process.env.VERCEL_ENV && !process.env.DATABASE_URL}
     nextSlug={next?.slug ?? null} review={review} example={cppExample(slug)} />;

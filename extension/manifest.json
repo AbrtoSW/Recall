@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Send to Recall",
+  "description": "Transfer the selected LeetCode submission to your Recall import form.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "alarms"],
+  "background": { "service_worker": "send.js" },
+  "action": { "default_title": "Send selected submission to Recall" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+R" } }
+  },
+  "content_scripts": [{
+    "matches": ["https://recall-leetcode.vercel.app/solutions*"],
+    "js": ["receive.js"],
+    "run_at": "document_start"
+  }]
+}

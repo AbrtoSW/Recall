@@ -1,4 +1,5 @@
 import { catalog } from "../lib/catalog";
+import type { SubmissionImport } from "../lib/submission";
 import {
   dayKey, rebuildCard, schedule, studyDate, type StoredCard,
 } from "../lib/scheduler";
@@ -11,7 +12,8 @@ export class ConflictError extends Error {
   }
 }
 
-type SummaryRow = Omit<Summary, "lastAttempt" | "firstSavedAt"> & {
+type SummaryRow = Omit<Summary, "firstAttempt" | "lastAttempt" | "firstSavedAt"> & {
+  firstAttempt: Date | null;
   lastAttempt: Date | null;
   firstSavedAt: Date | null;
 };
@@ -47,7 +49,7 @@ const summaryFields = `
   (p.known_due IS NOT NULL) AS imported,
   p.status, COALESCE((p.card->>'lapses')::integer, 0) AS lapses,
   (SELECT mode FROM tracker_attempts WHERE slug = p.slug ORDER BY revision DESC LIMIT 1) AS "lastMode",
-  b.solution_id AS "bestId", a.attempts, a.last_attempt AS "lastAttempt",
+  b.solution_id AS "bestId", a.attempts, a.first_attempt AS "firstAttempt", a.last_attempt AS "lastAttempt",
   (p.known_due IS NOT NULL OR COALESCE(a.solved, FALSE) OR EXISTS (
     SELECT 1 FROM tracker_solutions s WHERE s.slug = p.slug
   )) AS solved,
@@ -58,7 +60,7 @@ const summaryTables = `
   FROM tracker_problems p
   LEFT JOIN tracker_best b ON b.slug = p.slug
   CROSS JOIN LATERAL (
-    SELECT count(*)::integer AS attempts, max(created_at) AS last_attempt,
+    SELECT count(*)::integer AS attempts, min(created_at) AS first_attempt, max(created_at) AS last_attempt,
            bool_or(grade > 1) AS solved
     FROM tracker_attempts WHERE slug = p.slug
   ) a`;
@@ -66,6 +68,7 @@ const summaryTables = `
 function summary(row: SummaryRow): Summary {
   return {
     ...row,
+    firstAttempt: row.firstAttempt?.toISOString() ?? null,
     lastAttempt: row.lastAttempt?.toISOString() ?? null,
     firstSavedAt: row.firstSavedAt?.toISOString() ?? null,
   };
@@ -336,7 +339,7 @@ export async function markKnown(tx: Client, problems: Problem[], now = new Date(
   const load = new Map<string, number>();
   for (const p of rows) {
     if (!p.due || p.status !== "active") continue;
-    if (p.imported && !p.attempts) occupied.add(p.due);
+    if (p.imported) occupied.add(p.due);
     load.set(p.due, (load.get(p.due) ?? 0) + 1);
   }
 
@@ -383,6 +386,23 @@ export async function markKnown(tx: Client, problems: Problem[], now = new Date(
   const marked = result.rows.map(row => row.slug);
   for (const { slug } of imports) if (!marked.includes(slug)) skipped.push(slug);
   return { marked, skipped };
+}
+
+// Only backfill an empty history. Never replay an older grade on top of a newer card.
+export async function importAccepted(tx: Client, problem: Problem, entry: SubmissionImport, now = new Date()) {
+  if (entry.slug !== problem.slug || entry.date > dayKey(now)) throw new ConflictError();
+  await markKnown(tx, [problem], now);
+  const current = await readDetail(tx, problem, now);
+  if (!current.imported || current.status !== "active" || current.attempts || current.versions) throw new ConflictError();
+  const stamp = entry.date === dayKey(now) ? now : studyDate(entry.date);
+  const due = await save(tx, problem, {
+    revision: current.revision, grade: entry.grade,
+    solution: { code: entry.code, language: entry.language, notes: "" },
+  }, stamp);
+  // Historical grades can already be overdue. Keep their first check staggered.
+  if (due && due <= dayKey(now)) {
+    await tx.query("UPDATE tracker_problems SET due = known_due WHERE slug = $1 AND known_due > $2", [problem.slug, dayKey(now)]);
+  }
 }
 
 export async function exportData(tx: Client) {

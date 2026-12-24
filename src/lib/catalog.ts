@@ -25,8 +25,26 @@ const sprintOrder = [...catalog].sort((a, b) => sprintTier(a) - sprintTier(b));
 const sprintMediums = catalog.filter(p => sprintTier(p) === 0);
 const sprintTopics = [...new Set(sprintMediums.map(p => p.topic))];
 
-// Two consecutive completed topics establish a direction even if earlier
-// work is patchy. A one-off solve in a distant topic shouldn't move the plan.
+// Follow new study, not the last due review or a bulk import. Even an Easy
+// like Valid Parentheses identifies the topic whose Mediums should come next.
+function latestStudy(problems: Summary[], topics?: string[]) {
+  let latest = "";
+  let index = -1;
+  for (const p of problems) {
+    if (p.imported || p.status !== "active") continue;
+    const first = p.firstAttempt ?? (p.attempts === 1 ? p.lastAttempt : null);
+    const stamp = first && p.firstSavedAt ? (first < p.firstSavedAt ? first : p.firstSavedAt) : first ?? p.firstSavedAt;
+    if (!stamp || stamp < latest) continue;
+    const i = catalog.findIndex(item => item.slug === p.slug);
+    if (i < 0 || (topics && !topics.includes(catalog[i].topic))) continue;
+    if (stamp > latest || i > index) {
+      latest = stamp;
+      index = i;
+    }
+  }
+  return index;
+}
+
 function nextSprintMedium(problems: Summary[], skip: Set<string>) {
   const solved = new Set(problems.filter(p => p.solved).map(p => p.slug));
   const groups = sprintTopics.map(topic => sprintMediums.filter(p => p.topic === topic));
@@ -35,6 +53,8 @@ function nextSprintMedium(problems: Summary[], skip: Set<string>) {
   for (let i = 1; i < groups.length; i++) {
     if (complete[i - 1] && complete[i]) start = i + 1;
   }
+  const latest = latestStudy(problems, sprintTopics);
+  if (latest >= 0) start = Math.max(start, sprintTopics.indexOf(catalog[latest].topic));
   for (const group of [...groups.slice(start), ...groups.slice(0, start)]) {
     const next = group.find(p => !skip.has(p.slug));
     if (next) return next;
@@ -49,6 +69,20 @@ export function problemSlug(input: string) {
   } catch {
     return;
   }
+}
+
+export function matchKnown(text: string) {
+  const matched = new Set<string>();
+  let unmatched = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const title = line.trim().replace(/^\d+\.\s+/, "").toLowerCase();
+    if (!title) continue;
+    const slug = problemSlug(title) ?? title;
+    const problem = catalog.find(p => p.slug === slug || p.title.toLowerCase() === title);
+    if (problem) matched.add(problem.slug);
+    else unmatched++;
+  }
+  return { matched: [...matched], unmatched };
 }
 
 const searchAliases: Record<string, string[]> = {
@@ -114,7 +148,9 @@ export function exploreQueue({ problems, settings }: Pick<Dashboard, "problems" 
     const next = nextSprintMedium(problems, skip);
     if (next) return [next];
   }
-  const ordered = settings.curriculum === "sprint" ? sprintOrder : catalog;
+  const start = settings.curriculum === "standard" ? latestStudy(problems) + 1 : 0;
+  const ordered = start ? [...catalog.slice(start), ...catalog.slice(0, start)]
+    : settings.curriculum === "sprint" ? sprintOrder : catalog;
   return ordered.filter(p => !skip.has(p.slug)).slice(0, DAILY_NEW);
 }
 

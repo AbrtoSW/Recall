@@ -712,6 +712,28 @@ test("a whole roadmap import reserves one date per problem in difficulty order, 
   assert.deepEqual(dailyPlan(await read()).reviewsPending, [first]);
 });
 
+test("new study continues from Valid Parentheses despite gaps, reviews and imports", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const problem = (slug: string) => catalog.find(p => p.slug === slug)!;
+  const day = (d: number) => new Date(Date.UTC(2026, 11, d, 15));
+  const read = () => db.transaction(tx => readDashboard(tx, day(8)));
+  const arrays = problem("group-anagrams");
+  await db.transaction(tx => save(tx, arrays, { revision: 0, grade: 3 }, day(1)));
+  await db.transaction(tx => markKnown(tx, [problem("top-k-frequent-elements")], day(2)));
+  assert.equal(dailyPlan(await read()).explore[0].slug, "product-of-array-except-self");
+  await db.transaction(tx => save(tx, problem("permutation-in-string"), { revision: 0, solution }, day(3)));
+  await db.transaction(tx => save(tx, problem("valid-parentheses"), { revision: 0, grade: 3 }, day(4)));
+  await db.transaction(tx => save(tx, arrays, { revision: 1, grade: 4, solution }, day(5)));
+  await db.transaction(tx => markKnown(tx, [problem("binary-search")], day(6)));
+  const data = await read();
+  assert.equal(dailyPlan(data).explore[0].slug, "min-stack");
+  assert.equal(exploreQueue({ ...data, settings: { ...data.settings, curriculum: "standard" } })[0].slug, "min-stack");
+  await db.transaction(tx => save(tx, problem("min-stack"), { revision: 0, solution }, day(7)));
+  assert.equal(dailyPlan(await read()).explore[0].slug, "evaluate-reverse-polish-notation");
+});
+
 test("separate imports avoid collisions, keep today’s new slot and move past two finished topics", async t => {
   const db = await embedded();
   t.after(() => db.close());

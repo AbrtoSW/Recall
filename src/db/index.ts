@@ -1,6 +1,8 @@
 import type { Dashboard, Detail, Problem, SettingsChange, Update } from "../lib/types";
 import { embedded, postgres, type Database } from "./connection";
 import { migrate } from "./schema";
+import type { SubmissionImport } from "../lib/submission";
+import { importAccepted } from "./tracker";
 import {
   dedupeSameDayAttempts, exportData, markKnown, readDashboard, readDetail, save, saveSettings,
 } from "./tracker";
@@ -57,6 +59,10 @@ export async function updateSettings(change: SettingsChange) {
 
 export async function know(problems: Problem[]) {
   return (await database()).transaction((tx) => markKnown(tx, problems));
+}
+
+export async function importSolution(problem: Problem, entry: SubmissionImport) {
+  return (await database()).transaction(tx => importAccepted(tx, problem, entry));
 }
 
 export async function backup(): Promise<unknown> {
