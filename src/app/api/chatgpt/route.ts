@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     });
     local.recallLogin ??= new PlanLogin();
     const result = await local.recallLogin.handle(await local.recallPlan, input, req.signal);
-    return json(result, "connecting" in result ? 202 : "error" in result ? 409 : 200);
+    return json(result, "connecting" in result ? 202 : "limited" in result ? 429 : "error" in result ? 409 : 200);
   } catch (error) {
     return json({ error: input.action === "disconnect"
       ? "Couldn't confirm disconnection. Check Recall in ChatGPT settings." : planError(error) }, 502);

@@ -85,6 +85,20 @@ test("browser login survives the initiating request, reports progress and suppor
   assert.ok("profile" in ready && ready.profile === "local");
 });
 
+test("an exhausted subscription stops further reviews and requests offline feedback", async () => {
+  const login = new PlanLogin();
+  const client = mockPlan();
+  await client.signIn();
+  client.streamResponse = async request => {
+    client.calls.push(request);
+    throw { status: 429, code: "subscription_sharing_usage_limit_exceeded" };
+  };
+  assert.deepEqual(await login.handle(client, review, signal), { limited: true });
+  assert.deepEqual(await login.handle(client, { action: "status" }, signal), { limited: true });
+  assert.deepEqual(await login.handle(client, review, signal), { limited: true });
+  assert.equal(client.calls.length, 1);
+});
+
 test("missing permission and plan limits never fall back to API billing", async () => {
   const client = mockPlan();
   client.getSession = async () => ({ status: "connected", sharing: false, profileId: "local" });

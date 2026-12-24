@@ -11,9 +11,9 @@ const usage = <a className="underline" href="https://chatgpt.com/settings/usage"
 export type Submission = { slug: string; language: string; code: string };
 export type Feedback = Submission & { text: string };
 export type ReviewProps = Submission & { previous?: Feedback; onReview?: (item: Feedback) => void };
-type Result = PlanStatus | { feedback: string } | { error: string };
+type Result = PlanStatus | { feedback: string } | { error: string } | { limited: true };
 
-export function ChatGPTTutor({ slug, code, language, previous, onReview }: ReviewProps) {
+export function ChatGPTTutor({ slug, code, language, previous, onReview, onLimit }: ReviewProps & { onLimit: () => void }) {
   const [account, setAccount] = useState<PlanStatus>();
   const [pending, setPending] = useState<PlanRequest["action"] | null>("status");
   const [confirmed, setConfirmed] = useState(false);
@@ -42,7 +42,9 @@ export function ChatGPTTutor({ slug, code, language, previous, onReview }: Revie
         result = await send({ action: "status" });
       }
       if (controller.signal.aborted || "connecting" in result) return;
-      if ("error" in result) {
+      if ("limited" in result) {
+        onLimit();
+      } else if ("error" in result) {
         setError(result.error);
       } else if ("feedback" in result) {
         if (input.action === "review") {

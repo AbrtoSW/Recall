@@ -35,6 +35,19 @@ test("tutor stays offline even with provider configuration and prepares a manual
   }
 });
 
+test("inline feedback explains the selected code and distinguishes the order of map operations", () => {
+  const check = (body: string) => reviewWithTutor({
+    title: "Two Sum", slug: "two-sum", example: cppExample("two-sum"), language: "Python",
+    difficulty: "Easy", notes: "", code: "seen = {}\nfor i, x in enumerate(nums):\n    complement = target - x\n" + body,
+  }).review;
+  const good = check("    if complement in seen: return [seen[complement], i]\n    seen[x] = i");
+  const risky = check("    seen[x] = i\n    if complement in seen: return [seen[complement], i]");
+  assert.match(good.evidence!, /target - x/);
+  assert.match(good.reasoning!, /before recording/);
+  assert.match(risky.reasoning!, /match itself/);
+  assert.ok(good.score > risky.score);
+});
+
 test("offline comparison avoids stock-trading labels on an unrelated window and avoids guessing from empty code", () => {
   const window = offlineTutorReview({ code: "while (left < right) { left++; }", notes: "" });
   assert.doesNotMatch(window.used.approach, /buy|sell/i);

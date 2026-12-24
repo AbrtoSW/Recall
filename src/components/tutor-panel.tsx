@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { prettyComplexityInText } from "@/lib/complexity";
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import { ChatGPTTutor, type Feedback } from "./chatgpt-tutor";
-import { LocalTutorLink } from "./local-tutor-link";
 import styles from "./problem.module.css";
 
 type Payload = { code: string; language: string; notes: string };
@@ -72,21 +71,23 @@ export function TutorPanel({ localTutor, slug, payload, disabled, onClose, previ
   disabled?: boolean;
   onClose: () => void;
 }) {
-  const [plan, setPlan] = useState(!!payload?.code.trim());
+  const [plan, setPlan] = useState(!!localTutor && !!payload?.code.trim());
+  const [limited, setLimited] = useState(false);
   const submission = { slug, language: payload?.language ?? "", code: payload?.code ?? "", previous, onReview };
   return (
     <div className={styles.tutor} aria-label="Tutor">
       <div className={styles.row}>
         <h2><GraduationCap /> Tutor</h2>
         <div className={styles.actions}>
-          <Button variant={plan ? "default" : "outline"} size="sm" aria-pressed={plan}
+          {localTutor && !limited && <><Button variant={plan ? "default" : "outline"} size="sm" aria-pressed={plan}
             disabled={!submission.code.trim()} onClick={() => setPlan(true)}>ChatGPT</Button>
           <Button variant={!plan ? "default" : "outline"} size="sm" aria-pressed={!plan}
-            onClick={() => setPlan(false)}>Offline</Button>
+            onClick={() => setPlan(false)}>Offline</Button></>}
           <Button variant="ghost" size="sm" aria-label="Close tutor" onClick={onClose}><X /></Button>
         </div>
       </div>
-      {plan ? localTutor ? <ChatGPTTutor {...submission} /> : <LocalTutorLink {...submission} />
+      {limited && <p role="status">Subscription limit reached for today. Showing the offline review.</p>}
+      {plan && localTutor && !limited ? <ChatGPTTutor {...submission} onLimit={() => setLimited(true)} />
         : payload && <OfflineTutor slug={slug} payload={payload} disabled={disabled} />}
     </div>
   );
@@ -111,8 +112,8 @@ function OfflineTutor({ slug, payload, disabled }: { slug: string; payload: Payl
     <Button variant="link" disabled={disabled} onClick={() => setRetry(retry + 1)}>Retry</Button></div>;
   return <>
     {result.review && <TutorResult review={result.review} />}
-    {result.notice && <p className={styles.tutorNotice}>{result.notice.message}</p>}
-    {result.chatPrompt && <CopyPrompt key={result.chatPrompt} prompt={result.chatPrompt} />}
+    {result.chatPrompt && <details><summary className="cursor-pointer text-sm">Copy for ChatGPT</summary>
+      <CopyPrompt key={result.chatPrompt} prompt={result.chatPrompt} /></details>}
   </>;
 }
 
@@ -136,13 +137,17 @@ function TutorResult({ review }: { review: TutorReview }) {
   const { used } = review;
 
   return (
-    <div className={styles.tutorResult} data-verdict={review.verdict}>
+    <div className={styles.tutorResult}>
       <div className={styles.row}>
-        <strong>Offline estimate · {review.score}/10</strong>
-        <span>{{ solid: "Solid", minor_gaps: "Minor gaps", needs_work: "Needs work" }[review.verdict]}</span>
+        <strong>What you did</strong>
+        <span>Offline · {review.score}/10</span>
       </div>
+      <p className={styles.tutorSummary}>{prettyComplexityInText(review.summary)}</p>
+      {review.evidence && <pre className="whitespace-pre-wrap break-all text-xs">{review.evidence}</pre>}
+      {review.reasoning && <div><h3>How it compares</h3>
+        <p>{prettyComplexityInText(review.reasoning)}</p></div>}
       <div className={styles.tutorUsed} aria-label="Your attempt">
-        <h3>Estimated approach</h3>
+        <h3>Estimated complexity</h3>
         <dl className={styles.tutorMeta}>
           <div>
             <dt>Approach</dt>
@@ -163,30 +168,14 @@ function TutorResult({ review }: { review: TutorReview }) {
         </dl>
       </div>
 
-      <p className={styles.tutorSummary}>{prettyComplexityInText(review.summary)}</p>
-
-      {!!review.strengths.length && (
-        <div>
-          <h3>Working</h3>
-          <ul>{review.strengths.map(item => <li key={item}>{prettyComplexityInText(item)}</li>)}</ul>
-        </div>
-      )}
-      {!!review.improvements.length && (
-        <div>
-          <h3>Improve</h3>
-          <ul>{review.improvements.map(item => <li key={item}>{prettyComplexityInText(item)}</li>)}</ul>
-        </div>
-      )}
-      {review.notesFeedback && (
-        <p className={styles.tutorNotesLine}><span>Notes</span> {prettyComplexityInText(review.notesFeedback)}</p>
-      )}
-      <div className={styles.tutorCompare}>
-        <h3>Vs references</h3>
+      <details className={styles.tutorCompare}>
+        <summary className="cursor-pointer">Reference complexity</summary>
         <p className="complexityText">{prettyComplexityInText(review.comparedTo.interview)}</p>
         {review.comparedTo.neetcode && (
           <p className="complexityText">{prettyComplexityInText(review.comparedTo.neetcode)}</p>
         )}
-      </div>
+      </details>
+      <small>Score reflects approach similarity. Code wasn’t run.</small>
     </div>
   );
 }

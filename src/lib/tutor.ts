@@ -18,7 +18,9 @@ export const tutorReview = z.object({
   /** True when they should rehearse the interview pick next. */
   focusInterview: z.boolean(),
   /** One short sentence. No filler. */
-  summary: z.string().max(160),
+  summary: z.string().max(500),
+  evidence: z.string().optional(),
+  reasoning: z.string().optional(),
   /** What the learner actually used. */
   used: z.object({
     approach: z.string().max(80),
@@ -489,9 +491,72 @@ export type TutorNotice = {
   message: string;
 };
 
+function explainSubmission(input: Parameters<typeof buildTutorPrompt>[0]): TutorReview {
+  const review = offlineTutorReview(input);
+  const { code, example, slug } = input;
+  if (!code.trim()) return review;
+  const clean = code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  const normalized = normalizeCode(clean);
+  const matched = review.verdict === "solid";
+  const reference = example && (matched
+    ? "This follows the interview pattern. " + example.approach
+    : "The interview approach uses " + example.name + ". " + example.approach);
+  let summary = matched
+    ? "Your code follows the " + review.used.approach + " approach."
+    : review.used.approach === "Insufficient detail"
+      ? "There isn’t enough structure here to identify an approach reliably."
+      : "The closest pattern I recognize in your submission is " + review.used.approach + ".";
+  let reasoning = reference;
+  let marker = /\b(?:while|if|for|return)\b/;
+  if (slug === "two-sum" && hasMapLookup(normalized)) {
+    marker = /target\s*-|\.find\(|\b(?:complement|diff|needed)\s+in\b/;
+    const lookup = clean.search(/\.(?:find|count|contains|has|get)\s*\(|\b(?:complement|diff|needed)\s+in\b/);
+    const store = clean.search(/\.(?:emplace|insert|put|set)\s*\(|\b\w+\[(?:\w+|\w+\[\w+\])\]\s*=(?!=)/);
+    summary = "You use a hash map to look up the value that would complete each pair. An average constant-time lookup replaces a second scan.";
+    if (lookup >= 0 && store >= 0 && lookup < store) {
+      reasoning = "You look up the complement before recording the current index. That order keeps the same index out of both positions and lets two separate 3s make a target of 6.";
+    } else if (lookup > store && store >= 0) {
+      reasoning = "The map write appears before the lookup. If the current index is eligible, a single 3 could match itself for a target of 6. The interview approach looks up the complement first.";
+      review.score = Math.min(review.score, 6);
+    }
+  } else if (slug === "contains-duplicate" && hasSetScan(normalized)) {
+    marker = /\.(?:insert|count|find|contains|has)\(|\bin\s+\w+/;
+    summary = "You use a set to remember distinct values. Membership tests let you spot repeats without comparing every pair.";
+  } else if (sortedMerge(normalized)) {
+    marker = /\bmax\s*\(/;
+    summary = "You sort the intervals and extend the last merged endpoint with max. Keeping the larger endpoint protects an outer interval when another sits inside it.";
+  } else if (prefixSuffixProduct(normalized)) {
+    marker = /suffix/i;
+    summary = "You combine two passes with a running suffix product. Multiplying the products on either side leaves the current position out without division.";
+  } else if (levelOrder(normalized)) {
+    marker = /popleft|\.pop\(|\.poll\(/;
+    summary = "Your queue processes the tree breadth first. Children join behind the remaining nodes at the current depth.";
+  } else if (hasRunningMinBuy(normalized)) {
+    marker = /\bmin\s*\(/;
+    summary = "You track a running minimum price and the best profit. That keeps the relevant buying price available as you scan possible sale days.";
+  } else if (review.used.pattern === "Brute Force" && /\bfor\b.*\bfor\b/.test(normalized)) {
+    marker = /\bfor\b/;
+    summary = "Your nested loops revisit candidates for each outer iteration. If both ranges grow with the input, the number of comparisons grows quadratically.";
+  } else if (slug === "group-anagrams" && /\b(?:sort|sorted)\s*\(/.test(normalized)) {
+    marker = /\b(?:sort|sorted)\s*\(/;
+    summary = "You sort each word’s letters to build a grouping key. Words like eat and tea both become aet. With n words of length at most k, sorting costs O(n k log k).";
+  } else if (slug === "valid-parentheses" && /\bpop\s*\(/.test(normalized)) {
+    marker = /\.pop\s*\(/;
+    summary = "You use a stack to keep track of nested brackets. Popping the most recent item first is what distinguishes a properly nested pair like ([]) from a crossed pair like ([)].";
+  } else if (/\b(?:sort|sorted)\s*\(/.test(normalized)) {
+    marker = /\b(?:sort|sorted)\s*\(/;
+    summary = "You put the data in order with a sort. A comparison sort of n items adds O(n log n) work before any later scan.";
+  } else if (/\b(?:push|append)\s*\(/.test(normalized) && /\bpop\s*\(/.test(normalized) && review.used.pattern.toLowerCase().includes("stack")) {
+    marker = /\.pop\s*\(/;
+    summary = "You push unresolved items onto a stack and pop the most recent one first. Each item pushed once can be popped at most once, even inside a loop.";
+  }
+  const evidence = clean.split("\n").map(line => line.trim()).find(line => !line.startsWith("#") && marker.test(line));
+  return { ...review, summary, evidence: evidence?.slice(0, 150), reasoning };
+}
+
 export function reviewWithTutor(input: Parameters<typeof buildTutorPrompt>[0]) {
   return {
-    review: offlineTutorReview(input),
+    review: explainSubmission(input),
     model: "offline",
     notice: {
       kind: "offline",

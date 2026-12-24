@@ -31,7 +31,7 @@ References are read-only and separate from your own saved versions. New drafts d
 
 ## Tutor
 
-**Ask tutor** opens ChatGPT for the selected code, including older rated solutions. Choose **Offline** for a score out of 10 based on the code, notes and bundled references. This estimate cannot verify correctness or execute code. Notes-only entries start in Offline.
+**Ask tutor** reviews the selected submission inline, including older rated solutions. On Vercel, Recall uses offline analysis to describe the approach, highlight relevant code, and compare it with the interview reference. The score out of 10 estimates approach similarity. Recall does not execute your code.
 
 ### Optional ChatGPT feedback on Windows
 
@@ -39,9 +39,7 @@ References are read-only and separate from your own saved versions. New drafts d
 2. In [ChatGPT Usage](https://chatgpt.com/settings/usage), turn off credit use for apps or set Recall’s app limit below 100%. [OpenAI controls credit use](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites). Recall cannot read this setting. Confirm it in the tutor before requesting feedback.
 3. Select **Review with ChatGPT**. Recall uses GPT-6 Luna automatically. If Luna is unavailable, use the offline tutor. Recall never switches to a higher-priced model. The review shares the problem slug, language and current code with OpenAI. Your notes, reference solutions, dates and ratings stay local. Feedback appears in the panel and isn't saved to History. Use **Disconnect** to sign out.
 
-On the hosted tracker, select a dated submission and choose **Ask tutor → Open in local tutor** while Recall runs on this Windows PC at port 3000. Keep the original panel open. The local window receives the problem ID, language and code, then returns feedback to that panel when you approve a review. The latest 20 reviews stay in memory while the problem is open. Refreshing clears them.
-
-The tutor never uses a Platform API key or switches to paid API billing. At a plan limit, wait for a reset or use the offline tutor. Sign-in and model requests run only in the local Windows app.
+The tutor never uses a Platform API key or switches to paid API billing. When OpenAI reports an exhausted sharing allowance, the local process stops requesting reviews for the rest of the New York day and displays offline feedback. Hosted Recall works independently of the Windows app.
 
 **Copy for ChatGPT** places a review prompt with the submission, notes and references on your clipboard. You choose whether to paste and send it in ChatGPT. Nothing is submitted automatically.
 
