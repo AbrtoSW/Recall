@@ -18,7 +18,7 @@ import { TutorAskButton, TutorPanel, type TutorAskResult } from "@/components/tu
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
 import type { Detail, Grade, ReviewMode, Update } from "@/lib/types";
 import type { CppExample } from "@/lib/cpp";
-import { aimMinutes, elapsedLabel, timerPhase } from "@/lib/study";
+import { aimMinutes, elapsedLabel, parseElapsed, timerPhase } from "@/lib/study";
 import styles from "./problem.module.css";
 
 const CppReference = dynamic(() => import("./cpp-reference").then(m => m.CppReference), {
@@ -28,7 +28,7 @@ const ApproachCompare = dynamic(() => import("./cpp-reference").then(m => m.Appr
   loading: () => <p className={styles.tabLoading} role="status">Loading approach compare…</p>,
 });
 
-type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample };
+type Props = { problem: Detail; nextSlug: string | null; review: boolean; today: string; example?: CppExample; localTutor?: boolean };
 type Draft = NonNullable<Update["solution"]>;
 type View = "example" | "compare" | "mine";
 const emptyDraft: Draft = { code: "", language: "C++", notes: "" };
@@ -42,8 +42,8 @@ const grades = [
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric",
 });
-const timeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+const historyDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric",
 });
 const nyDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
@@ -54,16 +54,11 @@ function dueDate(day: string) {
   return dateFormat.format(new Date(`${day}T12:00:00Z`));
 }
 
-function Timestamp({ value }: { value: string }) {
-  const date = new Date(value);
-  return <time dateTime={value}>{dateFormat.format(date)} · {timeFormat.format(date)}</time>;
-}
-
 function elapsed(start: number) {
   return Math.max(0, Math.floor((Date.now() - start) / 1000));
 }
 
-function ReviewTimer({ start, target }: { start: number; target: number }) {
+function ReviewTimer({ start, target, finish }: { start: number; target: number; finish: () => void }) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const tick = () => setSeconds(elapsed(start));
@@ -79,12 +74,13 @@ function ReviewTimer({ start, target }: { start: number; target: number }) {
     <Clock3 size={17} />
     Full-code
     <strong role="timer">{elapsedLabel(seconds)}</strong>
+    <Button type="button" size="sm" variant="outline" onClick={finish}>Finish</Button>
     <span>{phase === "target" ? "Target reached" : phase === "warning" ? "Finish and check edge cases" : `Aim for ${target} min`}</span>
   </div>;
 }
 
-function Editor({ draft, change, disabled }: {
-  draft: Draft; change: (value: Draft) => void; disabled: boolean;
+function Editor({ draft, change, disabled, finish }: {
+  draft: Draft; change: (value: Draft) => void; disabled: boolean; finish: () => void;
 }) {
   return (
     <fieldset disabled={disabled} className={styles.editor}>
@@ -97,6 +93,9 @@ function Editor({ draft, change, disabled }: {
         Code
         <Textarea placeholder="Paste your solution…" spellCheck={false} autoCapitalize="off"
           className={styles.source} value={draft.code}
+          onPaste={event => {
+            if (event.clipboardData.getData("text/plain").trim()) finish();
+          }}
           onChange={e => change({ ...draft, code: e.target.value })} />
       </label>
       <label>
@@ -136,28 +135,36 @@ function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
       key: `version-${s.id}`,
       solutionId: s.id,
       createdAt: s.createdAt,
+      durationSeconds: s.durationSeconds,
     })),
   ];
   rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const count = rows.length;
+  const days = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const day = nyDay.format(new Date(row.createdAt));
+    const entries = days.get(day);
+    if (entries) entries.push(row);
+    else days.set(day, [row]);
+  }
 
   return (
     <aside className={styles.history}>
       <section className={styles.panel}>
-        <h2><History /> History <span>{count}</span></h2>
+        <h2><History /> History <span>{days.size}</span></h2>
         {!rows.length && <p>Rate an attempt or save a version to build history.</p>}
         <div className={styles.list}>
-          {rows.map(row => {
+          {Array.from(days, ([day, entries]) => {
+            const row = entries.find(item => item.key === selected) ?? entries[0];
             const version = row.solutionId && numbers.get(row.solutionId);
             const active = selected === row.key;
             const shared = row.solutionId && history.some(other =>
               other.revision !== row.revision && other.solutionId === row.solutionId);
             const deleteLabel = row.grade ? "attempt" : "saved version";
-            const date = dateFormat.format(new Date(row.createdAt));
+            const date = historyDate.format(new Date(row.createdAt));
             const label = row.grade ? grades[row.grade - 1].label : "Saved";
             return (
               <div
-                key={row.key}
+                key={day}
                 className={`${styles.historyRow}${active ? ` ${styles.historyRowActive}` : ""}`}
               >
                 <button
@@ -183,8 +190,10 @@ function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
                     )}
                   </span>
                   {!row.solutionId && <small>No saved solution</small>}
-                  {row.mode && <small>{row.mode === "mental" ? "Mental" : "Full-code"} · {elapsedLabel(row.durationSeconds!)}</small>}
-                  <Timestamp value={row.createdAt} />
+                  {row.durationSeconds != null && <small>
+                    {row.mode === "mental" ? "Mental · " : ""}{elapsedLabel(row.durationSeconds)}
+                  </small>}
+                  <time dateTime={day}>{date}</time>
                 </button>
                 {(row.revision || row.solutionId) && (
                   <Button
@@ -205,6 +214,25 @@ function HistoryPanel({ problem, selected, disabled, choose, onDelete }: {
                     <Trash2 />
                   </Button>
                 )}
+                {entries.length > 1 && (
+                  <select
+                    className={styles.versionPicker}
+                    aria-label={`Version for ${date}`}
+                    disabled={disabled}
+                    value={row.key}
+                    onChange={event => {
+                      const item = entries.find(entry => entry.key === event.target.value);
+                      if (item) choose(item.key, item.solutionId ?? null);
+                    }}
+                  >
+                    {entries.map(item => (
+                      <option key={item.key} value={item.key}>
+                        {item.solutionId ? `Version ${numbers.get(item.solutionId)}` : "No solution"}
+                        {item.grade ? ` · ${grades[item.grade - 1].label}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             );
           })}
@@ -218,7 +246,7 @@ export function ProblemView(props: Props) {
   return <Attempt key={`${props.problem.slug}:${props.review}`} {...props} />;
 }
 
-function Attempt({ problem, nextSlug, review, today, example }: Props) {
+function Attempt({ problem, nextSlug, review, today, example, localTutor }: Props) {
   const router = useRouter();
   const solutionPanel = useRef<HTMLElement>(null);
   const [data, setData] = useState(problem);
@@ -226,6 +254,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const dueReview = data.status === "active" && !!data.due && data.due <= today;
   const [revealed, setRevealed] = useState(!dueReview && (hasSolutions || problem.history.length > 0));
   const [timed, setTimed] = useState<number | null>(null);
+  const [finished, setFinished] = useState<string | null>(null);
   const [unseen, setUnseen] = useState(false);
   const [optimal, setOptimal] = useState(false);
   const [suggestSuspend, setSuggestSuspend] = useState(false);
@@ -247,11 +276,20 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   const [error, setError] = useState<{ rating: boolean; message: string; stale?: boolean } | null>(null);
   const { slug, title, difficulty, topic, due, solutions, history, previews, bestId, revision } = data;
   const solution = historyKey && !selected ? undefined : solutions.find(s => s.id === selected) ?? solutions[0];
+  const linkedAttempt = solution && history.find(item => item.solutionId === solution.id
+    && (!historyKey || historyKey === `attempt-${item.revision}`));
+  const solutionKey = linkedAttempt ? `attempt-${linkedAttempt.revision}` : solution && `version-${solution.id}`;
+  const selectedKey = historyKey ?? (!draft || editing ? solutionKey : undefined);
+  const solveSeconds = linkedAttempt ? linkedAttempt.durationSeconds : solution?.durationSeconds;
   const pinned = solution && solution.id === bestId;
   const base = editing && solution ? solution : emptyDraft;
   const changed = draft && (draft.code !== base.code || draft.language !== base.language || draft.notes !== base.notes);
-  const saveDraft = changed && (draft.code.trim() || draft.notes.trim()) ? draft : undefined;
+  const saveDraft = changed && (draft.code.trim() || draft.notes.trim())
+    ? { solution: draft, editSolutionId: editing ? solution?.id : undefined }
+    : undefined;
   const busy = pending !== null;
+  const finishedSeconds = finished !== null ? parseElapsed(finished) : null;
+  const invalidTime = finished !== null && finishedSeconds === null;
   const todayAttempt = history.find(item => nyDay.format(new Date(item.createdAt)) === today);
   const ratedToday = !!todayAttempt || rated !== null;
   const shownGrade = rated ?? todayAttempt?.grade ?? null;
@@ -262,25 +300,40 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
     notes: solution.notes,
   } : null);
 
+  function finishTimer() {
+    if (timed && finished === null) setFinished(elapsedLabel(elapsed(timed)));
+  }
+
+  function resetTimer() {
+    setTimed(null);
+    setFinished(null);
+    setUnseen(false);
+    setOptimal(false);
+  }
+
   function submitGrade(grade: Grade) {
-    if (busy || (!!changed && !saveDraft)) return;
-    const update: Omit<Update, "revision"> = { grade };
-    if (timed && !editingRating) {
-      update.mode = "full_code";
-      update.durationSeconds = elapsed(timed);
-      if (unseen && !history.length && !data.imported) {
+    if (busy || invalidTime || (!!changed && !saveDraft)) return;
+    const update: Omit<Update, "revision"> = { grade, ...saveDraft };
+    if (!editingRating) {
+      // Reuse the time when rating a solution saved earlier today, even after a reload.
+      if (solution && (!draft || editing) && nyDay.format(new Date(solution.createdAt)) === today
+        && solution.durationSeconds != null) {
+        update.mode = "full_code";
+        update.durationSeconds = solution.durationSeconds;
+      }
+      if (unseen && !history.length && !data.imported && (timed || update.mode)) {
         update.isUnseen = true;
         update.optimal = optimal;
       }
     }
-    if (saveDraft) update.solution = saveDraft;
-    else if (!editingRating && solution && !draft) {
+    if (!editingRating && solution && !draft) {
       update.solutionId = solution.id;
     }
     save(update);
   }
 
   function openInput() {
+    resetTimer();
     setRevealed(true);
     setEditing(false);
     setHistoryKey(undefined);
@@ -289,8 +342,8 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   }
 
   function startFullCode() {
-    setTimed(Date.now());
     openInput();
+    setTimed(Date.now());
   }
 
   function writeDraft() {
@@ -303,7 +356,8 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   }
 
   function openLeetCode() {
-    if (!revealed) startFullCode();
+    if (!draft) startFullCode();
+    else if (!editing && !timed && finished === null && !draft.code.trim()) setTimed(Date.now());
     window.open(`https://leetcode.com/problems/${slug}/`, "_blank", "noopener,noreferrer");
   }
 
@@ -338,7 +392,14 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
   }
 
   async function save(update: Omit<Update, "revision">) {
-    if (busy) return;
+    if (busy || ((update.grade || update.solution) && invalidTime)) return;
+    if ((update.solution && !update.editSolutionId) || (update.grade && !editingRating)) {
+      const seconds = finishedSeconds ?? (timed ? elapsed(timed) : null);
+      if (seconds != null) {
+        update = { ...update, mode: "full_code", durationSeconds: seconds };
+        setFinished(elapsedLabel(seconds));
+      }
+    }
     const rating = !!update.grade;
     const deleting = update.deleteAttemptRevision !== undefined || !!update.deleteSolutionId;
     setPending(
@@ -359,17 +420,17 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
       }
       if (!response.ok) throw new Error();
       setData(result);
-      if (update.solution || deleting) setHistoryKey(undefined);
+      if (deleting || update.grade || (update.solution && !update.editSolutionId)) setHistoryKey(undefined);
       if (deleting && !result.solutions.some(s => s.id === selected)) setSelected(result.bestId);
       if (update.solution) {
-        setSelected(result.solutions[0].id);
+        setSelected(update.editSolutionId ?? result.solutions[0].id);
         setView("mine");
+        setTimed(null);
+        setFinished(null);
       }
       if (update.grade) {
         setRevealed(true);
-        setTimed(null);
-        setUnseen(false);
-        setOptimal(false);
+        resetTimer();
         const duration = result.history[0]?.durationSeconds;
         setSuggestSuspend(difficulty === "Easy" && update.grade >= 3 && duration != null && duration < 600);
         setRated(update.grade);
@@ -454,7 +515,22 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           </div>
         </div>
       </section>}
-      {timed && <ReviewTimer start={timed} target={review || dueReview ? 30 : aimMinutes(slug, difficulty)} />}
+      {timed && finished === null && <ReviewTimer start={timed} finish={finishTimer}
+        target={review || dueReview ? 30 : aimMinutes(slug, difficulty)} />}
+      {finished !== null && (
+        <div className={styles.timer}>
+          <Clock3 size={17} />
+          <label htmlFor="solve-time">Solve time</label>
+          <Input id="solve-time" value={finished} placeholder="MM:SS" aria-invalid={invalidTime}
+            disabled={busy} className="w-24 tabular-nums" onChange={e => setFinished(e.target.value)} />
+          {invalidTime && <small>Use minutes and seconds, e.g. 12:30.</small>}
+          {timed && <Button size="sm" variant="outline" disabled={busy || invalidTime} onClick={() => {
+            setTimed(Date.now() - (finishedSeconds ?? 0) * 1000);
+            setFinished(null);
+          }}>Resume</Button>}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={resetTimer}>Remove time</Button>
+        </div>
+      )}
       {timed && difficulty === "Medium" && !history.length && !data.imported && !problem.versions && (
         <div className={styles.benchmark}>
           <label><input type="checkbox" checked={unseen} onChange={e => setUnseen(e.target.checked)} /> First time seeing this problem</label>
@@ -529,7 +605,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                           size="sm"
                           className={styles.toolbarSelect}
                           aria-label={editingRating ? "Change rating" : "Rate attempt"}
-                          disabled={busy || !!(changed && !saveDraft)}
+                          disabled={busy || invalidTime || !!(changed && !saveDraft)}
                         >
                           <SelectValue placeholder={editingRating ? "Change rating" : "Rate"}>
                             {() => (editingRating ? "Change rating" : "Rate")}
@@ -605,7 +681,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                                 setDraft({ code: solution.code, language: solution.language, notes: solution.notes });
                               }}><Pencil /> Edit</Button>
                             )}
-                            <Button variant="outline" disabled={busy} onClick={openInput}>
+                            <Button variant="outline" disabled={busy} onClick={startFullCode}>
                               <Plus /> {solution ? "New" : "Add solution"}
                             </Button>
                           </div>
@@ -613,15 +689,26 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                       </div>
                       {draft ? (
                         <>
-                          <Editor draft={draft} change={setDraft} disabled={busy} />
+                          <Editor draft={draft} change={setDraft} disabled={busy} finish={finishTimer} />
                           <div className={styles.row}>
-                            <p>Saving a version marks the problem complete. Rating sets the next review.</p>
+                            <p>{editing
+                              ? history.filter(item => item.solutionId === solution?.id).length > 1
+                                ? "This edit updates every attempt that shares this solution."
+                                : "Changes keep the original date and version."
+                              : "Saving a version marks the problem complete. Rating sets the next review."}</p>
                             <div className={styles.actions}>
+                              {!editing && !timed && finished === null && (
+                                <Button variant="ghost" disabled={busy} onClick={() => setFinished("")}>
+                                  <Clock3 /> Add time
+                                </Button>
+                              )}
                               <Button variant="ghost" disabled={busy} onClick={() => {
                                 setDraft(null);
+                                setEditing(false);
+                                resetTimer();
                               }}>Cancel</Button>
-                              <Button disabled={busy || !saveDraft} onClick={() => save({ solution: saveDraft })}>
-                                {pending === "save" ? "Saving…" : "Save version"}
+                              <Button disabled={busy || invalidTime || !saveDraft} onClick={() => saveDraft && save(saveDraft)}>
+                                {pending === "save" ? "Saving…" : editing ? "Save changes" : "Save version"}
                               </Button>
                             </div>
                           </div>
@@ -629,7 +716,8 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                       ) : solution ? (
                         <>
                           <div className={`${styles.row} ${styles.detail}`}>
-                            <span>Version {solutions.length - solutions.indexOf(solution)} {solution.language && `· ${solution.language}`}</span>
+                            <span>Version {solutions.length - solutions.indexOf(solution)} {solution.language && `· ${solution.language}`}
+                              {solveSeconds != null && ` · ${elapsedLabel(solveSeconds)}`}</span>
                             <Button variant="ghost" size="sm" disabled={busy} aria-pressed={pinned}
                               className={pinned ? styles.best : undefined}
                               onClick={() => save({ bestId: pinned ? null : solution.id })}>
@@ -652,6 +740,7 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
                 >
                   {tutorOpen && (
                     <TutorPanel
+                      localTutor={localTutor}
                       slug={slug}
                       payload={tutorPayload}
                       disabled={busy || tutorPending}
@@ -672,9 +761,10 @@ function Attempt({ problem, nextSlug, review, today, example }: Props) {
           {!tutorOpen && view === "mine" && (
             <HistoryPanel
               problem={data}
-              selected={historyKey ?? (solution && !draft ? `version-${solution.id}` : undefined)}
+              selected={selectedKey}
               disabled={busy || !!changed}
               choose={(key, id) => {
+                resetTimer();
                 setDraft(null);
                 setEditing(false);
                 setHistoryKey(key);

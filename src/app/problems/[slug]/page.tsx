@@ -19,5 +19,7 @@ export default async function ProblemPage({ params, searchParams }: PageProps<"/
   const review = query.review === "1";
   const next = dueQueue(data).find(p => p.slug !== slug);
   return <ProblemView key={`${slug}-${review}`} today={data.today} problem={await detail(problem.data)}
+    localTutor={process.env.NODE_ENV === "development" && process.platform === "win32"
+      && !process.env.VERCEL && !process.env.VERCEL_ENV && !process.env.DATABASE_URL}
     nextSlug={next?.slug ?? null} review={review} example={cppExample(slug)} />;
 }

@@ -32,6 +32,7 @@ export type Dashboard = {
 };
 export type Solution = {
   id: string; createdAt: string; code: string; language: string; notes: string;
+  durationSeconds: number | null;
 };
 export type Detail = Summary & {
   history: {
@@ -50,6 +51,8 @@ export type Update = {
   isUnseen?: boolean;
   optimal?: boolean;
   solutionId?: string;
+  /** Update this saved solution in place, preserving its date, pin and attempt links. */
+  editSolutionId?: string;
   solution?: Pick<Solution, "code" | "language" | "notes">;
   grade?: Grade;
   bestId?: string | null;

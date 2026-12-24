@@ -7,7 +7,7 @@
     "url": "https://github.com/AbrtoSW/Recall.git"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -22,6 +22,8 @@
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/lexend": "^5.3.1",
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@primno/dpapi": "2.0.1",
+    "@siwc/local": "file:vendor/siwc-local-0.1.0.tgz",
     "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

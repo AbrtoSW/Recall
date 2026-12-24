@@ -17,6 +17,7 @@ export const payload = z.object({
     isUnseen: z.boolean().optional(),
     optimal: z.boolean().optional(),
     solutionId: z.uuid().optional(),
+    editSolutionId: z.uuid().optional(),
     grade: z.literal([1, 2, 3, 4]).optional(),
     solution: z.object({
       code: z.string().max(100000),
@@ -27,10 +28,12 @@ export const payload = z.object({
     deleteAttemptRevision: z.int().positive().optional(),
     deleteSolutionId: z.uuid().optional(),
   }).refine(v => {
-    if ((v.mode !== undefined) !== (v.durationSeconds !== undefined) || (v.mode && !v.grade)) return false;
-    if (v.isUnseen && v.mode !== "full_code") return false;
+    if ((v.mode !== undefined) !== (v.durationSeconds !== undefined)) return false;
+    if (v.mode && !v.grade && (!v.solution || v.editSolutionId)) return false;
+    if (v.isUnseen && (!v.grade || v.mode !== "full_code")) return false;
     if (v.optimal && !v.isUnseen) return false;
     if (v.status || v.deleteSolutionId || v.deleteAttemptRevision) return v.revision > 0 && Object.keys(v).length === 2;
+    if (v.editSolutionId) return v.revision > 0 && !!v.solution && !v.solutionId && v.bestId === undefined;
     if (v.solutionId) return v.grade && !v.solution && v.bestId === undefined;
     if (v.bestId !== undefined) return v.revision > 0 && !v.grade && !v.solution;
     return v.grade || v.solution;

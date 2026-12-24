@@ -77,6 +77,11 @@ export function elapsedLabel(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":");
 }
 
+export function parseElapsed(value: string) {
+  const match = /^(\d{1,6}):([0-5]\d)$/.exec(value.trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
 export function timerPhase(seconds: number, targetMinutes: number) {
   if (seconds >= targetMinutes * 60) return "target";
   return targetMinutes > 5 && seconds >= (targetMinutes - 5) * 60 ? "warning" : "running";

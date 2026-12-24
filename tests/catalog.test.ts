@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { catalog, problemSlug, search, titleFromSlug } from "../src/lib/catalog";
 import { metadata, readUpdate, settingsPayload } from "../src/lib/request";
-import { aimMinutes, elapsedLabel, timerPhase } from "../src/lib/study";
+import { aimMinutes, elapsedLabel, parseElapsed, timerPhase } from "../src/lib/study";
 
 test("150 unique roadmap entries resolve by title and canonical link", () => {
   assert.equal(new Set(catalog.map(p => p.slug)).size, 150);
@@ -36,6 +36,11 @@ test("Mediums warn at 25 minutes and reach target at 30, other levels keep their
   assert.equal(timerPhase(1800, 30), "target");
   assert.equal(timerPhase(0, 3), "running");
   assert.equal(elapsedLabel(1821), "30:21");
+  assert.equal(parseElapsed("30:21"), 1821);
+  assert.equal(parseElapsed("5:04"), 304);
+  assert.equal(parseElapsed("120:59"), 7259);
+  assert.equal(parseElapsed("0:00"), 0);
+  for (const value of ["", "1:60", "-1:01", "12", "1:1", "3:12x"]) assert.equal(parseElapsed(value), null);
   assert.equal(aimMinutes("two-sum", "Easy"), 15);
   assert.equal(aimMinutes("minimum-window-substring", "Hard"), 30);
   assert.equal(aimMinutes("word-ladder", "Hard"), 45);
@@ -69,6 +74,17 @@ test("writes require bounded JSON, a single valid action, and same-site protecti
   assert.equal(await request({ ...del, bestId: null }), 400);
   const timed = { revision: 1, grade: 2, mode: "full_code", durationSeconds: 120 };
   assert.deepEqual(await request(timed), { problem: catalog[0], update: timed });
+  const solution = { code: "return 1;", language: "C++", notes: "" };
+  const save = { revision: 0, solution, mode: "full_code", durationSeconds: 421 };
+  assert.deepEqual(await request(save), { problem: catalog[0], update: save });
+  assert.equal(await request({ ...save, isUnseen: true }), 400);
+  const edit = { revision: 1, solution, editSolutionId: crypto.randomUUID() };
+  assert.deepEqual(await request(edit), { problem: catalog[0], update: edit });
+  assert.deepEqual(await request({ ...edit, grade: 2 }), { problem: catalog[0], update: { ...edit, grade: 2 } });
+  for (const invalid of [{ revision: 0 }, { solution: undefined }, { bestId: null },
+    { solutionId: edit.editSolutionId }, { editSolutionId: "invalid" }, { mode: "full_code", durationSeconds: 4 }]) {
+    assert.equal(await request({ ...edit, ...invalid }), 400);
+  }
   assert.equal(await request({ ...timed, durationSeconds: -1 }), 400);
   assert.equal(await request({ ...timed, mode: "mental" }), 400);
   assert.equal(await request({ ...timed, status: "suspended" }), 400);

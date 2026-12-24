@@ -162,7 +162,7 @@ export async function readDetail(tx: Client, problem: Problem, now = new Date())
      FROM tracker_attempts WHERE slug = $1 ORDER BY revision DESC`, args,
   );
   const solutions = await tx.query<Omit<Solution, "createdAt"> & { createdAt: Date }>(
-    `SELECT id, created_at AS "createdAt", code, language, notes
+    `SELECT id, created_at AS "createdAt", code, language, notes, duration_seconds AS "durationSeconds"
      FROM tracker_solutions WHERE slug = $1 ORDER BY revision DESC`, args,
   );
   const { card, revision, ...fields } = row;
@@ -232,11 +232,20 @@ export async function save(tx: Client, problem: Problem, change: Update, now = n
   }
 
   let solutionId = null;
-  if (solution) {
+  if (change.editSolutionId) {
+    if (!solution) throw new ConflictError();
     const { rows } = await tx.query<{ id: string }>(
-      `INSERT INTO tracker_solutions (slug, revision, created_at, code, language, notes)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [slug, state.revision, now, solution.code, solution.language, solution.notes],
+      `UPDATE tracker_solutions SET code = $3, language = $4, notes = $5
+       WHERE slug = $1 AND id = $2 RETURNING id`,
+      [slug, change.editSolutionId, solution.code, solution.language, solution.notes],
+    );
+    if (!rows.length) throw new ConflictError();
+    solutionId = rows[0].id;
+  } else if (solution) {
+    const { rows } = await tx.query<{ id: string }>(
+      `INSERT INTO tracker_solutions (slug, revision, created_at, code, language, notes, duration_seconds)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [slug, state.revision, now, solution.code, solution.language, solution.notes, change.durationSeconds ?? null],
     );
     solutionId = rows[0].id;
   } else if (grade !== undefined && change.solutionId !== undefined) {

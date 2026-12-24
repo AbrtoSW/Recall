@@ -6,6 +6,7 @@ import { ComplexityText } from "@/components/complexity-text";
 import { Button } from "@/components/ui/button";
 import { prettyComplexityInText } from "@/lib/complexity";
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
+import { ChatGPTTutor } from "./chatgpt-tutor";
 import styles from "./problem.module.css";
 
 type Payload = { code: string; language: string; notes: string };
@@ -66,6 +67,7 @@ async function askTutor(slug: string, payload: Payload): Promise<TutorAskResult>
 }
 
 export function TutorPanel({
+  localTutor,
   chatPrompt,
   slug,
   payload,
@@ -77,6 +79,7 @@ export function TutorPanel({
   onClose,
   onAskAgain,
 }: {
+  localTutor?: boolean;
   chatPrompt?: string;
   slug: string;
   payload: Payload | null;
@@ -89,13 +92,19 @@ export function TutorPanel({
   onAskAgain: (run: Promise<TutorAskResult>) => void;
 }) {
   const ready = !!(payload && (payload.code.trim() || payload.notes.trim()));
+  const [plan, setPlan] = useState(false);
 
   return (
     <div className={styles.tutor} aria-label="Tutor">
       <div className={styles.row}>
         <h2><GraduationCap /> Tutor</h2>
         <div className={styles.actions}>
-          {!pending && (
+          {localTutor && (
+            <Button variant="outline" size="sm" onClick={() => setPlan(!plan)}>
+              {plan ? "Offline tutor" : "ChatGPT"}
+            </Button>
+          )}
+          {!pending && !plan && (
             <Button
               variant="outline"
               size="sm"
@@ -114,6 +123,9 @@ export function TutorPanel({
           </Button>
         </div>
       </div>
+      {plan && localTutor ? (
+        <ChatGPTTutor slug={slug} language={payload?.language ?? ""} code={payload?.code ?? ""} />
+      ) : <>
       {pending && (
         <p className={styles.tutorHint} role="status">
           <LoaderCircle className={styles.spin} /> Reviewing…
@@ -128,6 +140,7 @@ export function TutorPanel({
       {review && !pending && <>
         {chatPrompt && <CopyPrompt key={chatPrompt} prompt={chatPrompt} />}
         <TutorResult review={review} />
+      </>}
       </>}
     </div>
   );

@@ -550,7 +550,47 @@ test("ratings can reference a prior version only on the same problem", async (t)
   assert.equal(rated.due, before.previews[3]);
 });
 
-test("migration and disk reopen preserve immutable solutions, pins and FSRS state", async (t) => {
+test("editing a timed version preserves its original date, links, pin, duration and schedule", async t => {
+  const db = await embedded();
+  t.after(() => db.close());
+  await migrate(db);
+  const read = () => db.transaction(tx => readDetail(tx, problem, now));
+  await db.transaction(tx => save(tx, problem, {
+    revision: 0, solution, mode: "full_code", durationSeconds: 611,
+  }, now));
+  const saved = await read();
+  const original = saved.solutions[0];
+  assert.equal(original.durationSeconds, 611);
+  assert.equal(saved.attempts, 0);
+  await db.transaction(tx => save(tx, problem, { revision: 1, bestId: original.id }, now));
+  const updated = { ...solution, code: "return 42;", language: "C++", notes: "Corrected" };
+  await db.transaction(tx => save(tx, problem, {
+    revision: 2, grade: 2, editSolutionId: original.id, solution: updated, mode: "full_code", durationSeconds: 611,
+  }, now));
+  const rated = await read();
+  assert.equal(rated.versions, 1);
+  assert.equal(rated.history[0].solutionId, original.id);
+  assert.equal(rated.history[0].durationSeconds, 611);
+  await db.transaction(tx => save(tx, problem, { revision: 3, solution, mode: "full_code", durationSeconds: 303 }, now));
+  const before = await read();
+  const edit = { revision: 4, solution: { ...updated, notes: "Final" }, editSolutionId: original.id };
+  await assert.rejects(db.transaction(tx => save(tx, problem, { ...edit, revision: 3 }, now)), ConflictError);
+  await assert.rejects(db.transaction(tx => save(tx, problem, { ...edit, editSolutionId: crypto.randomUUID() }, now)), ConflictError);
+  await db.transaction(tx => save(tx, catalog[1], { revision: 0, solution }, now));
+  await assert.rejects(db.transaction(tx => save(tx, catalog[1], { ...edit, revision: 1 }, now)), ConflictError);
+  assert.deepEqual(await read(), before);
+  await db.transaction(tx => save(tx, problem, edit, new Date("2026-11-05T12:00Z")));
+  await migrate(db);
+  const after = await read();
+  assert.equal(after.versions, 2);
+  assert.equal(after.bestId, original.id);
+  assert.equal(after.due, before.due);
+  assert.deepEqual(after.history, before.history);
+  assert.deepEqual(after.solutions, [before.solutions[0], { ...original, ...edit.solution }]);
+  assert.equal(after.solutions[0].durationSeconds, 303);
+});
+
+test("migration and disk reopen preserve solutions, pins and FSRS state", async (t) => {
   const path = await mkdtemp(join(tmpdir(), "recall-test-"));
   let db = await embedded(path);
   t.after(async () => {

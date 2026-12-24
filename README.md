@@ -12,8 +12,8 @@ Source: [github.com/AbrtoSW/Recall](https://github.com/AbrtoSW/Recall). Releases
 **Today** shows every active review due by the current New York day. Pick any row. The queue lists cards with more lapses first, then older due dates. The default target is one new problem. With five or more reviews due, **Reviews only today** pauses new suggestions until the next New York day. You can undo it or keep practicing through the roadmap at any time.
 
 - **I know these** on the roadmap counts prior work immediately. Imports add no attempts, streak days or new-problem completions. Newly scheduled checks use separate dates, starting with Hards from day 7, Mediums from day 21 and Easies from day 45. Recall prefers lighter days and preserves existing schedules. Later intervals come from your actual ratings. Previously imported Easy ratings are left intact.
-- **History** opens the version linked to the selected date. Ratings without a linked version say so. Deleting a rating also removes the code, notes and pin when no other rating uses that version. Unlinked versions can be deleted separately.
-- **Full-code** starts with a blank draft. Mediums and full-code reviews warn at 25 minutes and mark the 30-minute target. The timer keeps counting until you rate, including time in the LeetCode tab. Reloading or navigating away discards a running timer. **Input solution** also supports pasting an untimed solve.
+- **History** groups entries by New York date. Pick a version from the dropdown when a day has several entries. **Edit** updates the selected solution in place, keeping its date, solve time, pin and links to any attempts that share it. Choose **New** for a separate version. Deleting a rating also removes its code, notes and pin when no other rating uses that version. Unlinked versions can be deleted separately.
+- **Full-code** starts with a blank draft. Mediums and full-code reviews warn at 25 minutes and mark the 30-minute target. The timer runs while you work in LeetCode and stops when you paste code, choose **Finish**, save or rate. You can adjust the minutes and seconds before saving or choose **Resume** after a partial paste. **Input solution** lets you add a time manually. Reloading or navigating away discards an unsaved timer. Saved times appear in History even before you rate.
 - **Suspend / Mastered** takes an Easy card off the schedule until you resume it from the problem page. Its due date and history stay intact. A timed Good or Easy under 10 minutes offers this action automatically.
 - **Cold Medium pass rate** appears after you tag a timed first attempt as unseen. Check the optimal-solve box if you solved it optimally without help. A passing attempt needs that confirmation, a rating above Again and a time under 30 minutes. The goal is 70%.
 
@@ -31,7 +31,15 @@ References are read-only and separate from your own saved versions. New drafts d
 
 ## Tutor
 
-**Ask tutor** runs an offline comparison on the Recall server. It estimates the pattern and complexity from the code, notes and bundled references. It cannot check correctness or execute code. It makes no requests to AI providers and requires no API key.
+**Ask tutor** starts with an offline comparison. It estimates the pattern and complexity from the code, notes and bundled references. It cannot check correctness or execute code. The offline review makes no requests to AI providers.
+
+### Optional ChatGPT feedback on Windows
+
+1. Run Recall locally with `npm run dev`. Open a solution and choose **Ask tutor → ChatGPT → Continue with ChatGPT**. Complete the browser sign-in and grant plan access. Recall uses OpenAI’s [local sign-in kit](https://developers.openai.com/siwc/token-sharing-open-source) and Windows DPAPI to protect credentials under your Windows account, outside the project.
+2. In [ChatGPT Usage](https://chatgpt.com/settings/usage), turn off credit use for apps or set Recall’s app limit below 100%. [OpenAI controls credit use](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites). Recall cannot read this setting. Confirm it in the tutor before requesting feedback.
+3. Select **Review with ChatGPT**. Recall uses GPT-6 Luna automatically. If Luna is unavailable, use the offline tutor. Recall never switches to a higher-priced model. The review shares the problem slug, language and current code with OpenAI. Your notes, reference solutions, dates and ratings stay local. Feedback appears in the panel and isn't saved to History. Use **Disconnect** to sign out.
+
+The tutor never uses a Platform API key or switches to paid API billing. At a plan limit, wait for a reset or use the offline tutor. Vercel, production builds and non-Windows environments keep the offline tutor only.
 
 **Copy for ChatGPT** places a review prompt with the submission, notes and references on your clipboard. You choose whether to paste and send it in ChatGPT. Nothing is submitted automatically.
 

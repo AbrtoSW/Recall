@@ -798,6 +798,7 @@
 }
 .historyRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   width: 100%;
@@ -807,6 +808,17 @@
 .historyRow + .historyRow { border-top: 1px solid #eff2f0; border-radius: 0; }
 .historyRow:hover { background: #f5f8f7; }
 .historyRowActive { background: #edf8f2; color: #046b48; }
+.versionPicker {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 2px 4px 5px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  font-size: 12px;
+  cursor: pointer;
+}
 .historySelect {
   display: flex;
   flex: 1;
@@ -872,8 +884,9 @@
 }
 .versionChip svg { width: 11px; height: 11px; }
 .list time {
+  flex-basis: 100%;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   text-align: left;
   white-space: nowrap;
@@ -923,6 +936,24 @@
 .copyPrompt { margin-top: 12px; }
 .copyPrompt p { margin-top: 5px; font-size: 12px; }
 .copyPrompt textarea { width: 100%; }
+.planTutor, .planWelcome {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid #dceae3;
+  background: #f7fbf9;
+  color: #1f3a30;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.planTutor { display: grid; gap: 12px; }
+.planTutor [role="alert"] { color: #9b1c1c; }
+.planCheck { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.planCheck input { margin-top: 3px; accent-color: var(--accent); }
+.planFeedback { border-top: 1px solid #dceae3; padding-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.planWelcome { margin: auto; max-width: min(360px, 90vw); padding: 22px; }
+.planWelcome p { margin: 12px 0; }
+.planWelcome::backdrop { background: #102b2366; }
 .tutorUsed {
   padding: 10px 12px;
   border-radius: 10px;
