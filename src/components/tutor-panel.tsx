@@ -1,21 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Copy, GraduationCap, LoaderCircle, Sparkles, X } from "lucide-react";
 import { ComplexityText } from "@/components/complexity-text";
 import { Button } from "@/components/ui/button";
 import { prettyComplexityInText } from "@/lib/complexity";
 import type { TutorNotice, TutorReview } from "@/lib/tutor";
-import { ChatGPTTutor } from "./chatgpt-tutor";
+import { ChatGPTTutor, type Feedback } from "./chatgpt-tutor";
+import { LocalTutorLink } from "./local-tutor-link";
 import styles from "./problem.module.css";
 
 type Payload = { code: string; language: string; notes: string };
 
-export function TutorAskButton({ slug, payload, disabled, onStarted }: {
-  slug: string;
+export function TutorAskButton({ payload, disabled, onOpen }: {
   payload: Payload | null;
   disabled?: boolean;
-  onStarted: (run: Promise<TutorAskResult>) => void;
+  onOpen: () => void;
 }) {
   const ready = !!(payload && (payload.code.trim() || payload.notes.trim()));
   return (
@@ -25,10 +25,7 @@ export function TutorAskButton({ slug, payload, disabled, onStarted }: {
       className={styles.tutorToggle}
       disabled={disabled || !ready}
       title={ready ? "Ask tutor about this solution" : "Add code or notes first"}
-      onClick={() => {
-        if (!payload || !ready) return;
-        onStarted(askTutor(slug, payload));
-      }}
+      onClick={onOpen}
     >
       <Sparkles /> Ask tutor
     </Button>
@@ -66,84 +63,57 @@ async function askTutor(slug: string, payload: Payload): Promise<TutorAskResult>
   }
 }
 
-export function TutorPanel({
-  localTutor,
-  chatPrompt,
-  slug,
-  payload,
-  disabled,
-  pending,
-  review,
-  notice,
-  error,
-  onClose,
-  onAskAgain,
-}: {
+export function TutorPanel({ localTutor, slug, payload, disabled, onClose, previous, onReview }: {
+  previous?: Feedback;
+  onReview: (item: Feedback) => void;
   localTutor?: boolean;
-  chatPrompt?: string;
   slug: string;
   payload: Payload | null;
   disabled?: boolean;
-  pending: boolean;
-  review: TutorReview | null;
-  notice: TutorNotice | null;
-  error: string | null;
   onClose: () => void;
-  onAskAgain: (run: Promise<TutorAskResult>) => void;
 }) {
-  const ready = !!(payload && (payload.code.trim() || payload.notes.trim()));
-  const [plan, setPlan] = useState(false);
-
+  const [plan, setPlan] = useState(!!payload?.code.trim());
+  const submission = { slug, language: payload?.language ?? "", code: payload?.code ?? "", previous, onReview };
   return (
     <div className={styles.tutor} aria-label="Tutor">
       <div className={styles.row}>
         <h2><GraduationCap /> Tutor</h2>
         <div className={styles.actions}>
-          {localTutor && (
-            <Button variant="outline" size="sm" onClick={() => setPlan(!plan)}>
-              {plan ? "Offline tutor" : "ChatGPT"}
-            </Button>
-          )}
-          {!pending && !plan && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled || !ready}
-              title={ready ? undefined : "Add code or notes first"}
-              onClick={() => {
-                if (!payload || !ready) return;
-                onAskAgain(askTutor(slug, payload));
-              }}
-            >
-              <Sparkles /> Ask again
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" aria-label="Close tutor" onClick={onClose}>
-            <X />
-          </Button>
+          <Button variant={plan ? "default" : "outline"} size="sm" aria-pressed={plan}
+            disabled={!submission.code.trim()} onClick={() => setPlan(true)}>ChatGPT</Button>
+          <Button variant={!plan ? "default" : "outline"} size="sm" aria-pressed={!plan}
+            onClick={() => setPlan(false)}>Offline</Button>
+          <Button variant="ghost" size="sm" aria-label="Close tutor" onClick={onClose}><X /></Button>
         </div>
       </div>
-      {plan && localTutor ? (
-        <ChatGPTTutor slug={slug} language={payload?.language ?? ""} code={payload?.code ?? ""} />
-      ) : <>
-      {pending && (
-        <p className={styles.tutorHint} role="status">
-          <LoaderCircle className={styles.spin} /> Reviewing…
-        </p>
-      )}
-      {error && <div className={styles.alert} role="alert">{error}</div>}
-      {notice && (
-        <div className={styles.tutorNotice} role="status">
-          <p>{notice.message}</p>
-        </div>
-      )}
-      {review && !pending && <>
-        {chatPrompt && <CopyPrompt key={chatPrompt} prompt={chatPrompt} />}
-        <TutorResult review={review} />
-      </>}
-      </>}
+      {plan ? localTutor ? <ChatGPTTutor {...submission} /> : <LocalTutorLink {...submission} />
+        : payload && <OfflineTutor slug={slug} payload={payload} disabled={disabled} />}
     </div>
   );
+}
+
+function OfflineTutor({ slug, payload, disabled }: { slug: string; payload: Payload; disabled?: boolean }) {
+  const [result, setResult] = useState<(TutorAskResult & { input: string })>();
+  const [retry, setRetry] = useState(0);
+  const input = JSON.stringify(payload);
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      const response = await askTutor(slug, JSON.parse(input));
+      if (active) setResult({ ...response, input });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [slug, input, retry]);
+  if (!payload.code.trim() && !payload.notes.trim()) return <p>Add code or notes to review.</p>;
+  if (!result || result.input !== input) return <p className={styles.tutorHint} role="status">
+    <LoaderCircle className={styles.spin} /> Comparing…</p>;
+  if (result.error) return <div role="alert">{result.error}
+    <Button variant="link" disabled={disabled} onClick={() => setRetry(retry + 1)}>Retry</Button></div>;
+  return <>
+    {result.review && <TutorResult review={result.review} />}
+    {result.notice && <p className={styles.tutorNotice}>{result.notice.message}</p>}
+    {result.chatPrompt && <CopyPrompt key={result.chatPrompt} prompt={result.chatPrompt} />}
+  </>;
 }
 
 function CopyPrompt({ prompt }: { prompt: string }) {
@@ -167,6 +137,10 @@ function TutorResult({ review }: { review: TutorReview }) {
 
   return (
     <div className={styles.tutorResult} data-verdict={review.verdict}>
+      <div className={styles.row}>
+        <strong>Offline estimate · {review.score}/10</strong>
+        <span>{{ solid: "Solid", minor_gaps: "Minor gaps", needs_work: "Needs work" }[review.verdict]}</span>
+      </div>
       <div className={styles.tutorUsed} aria-label="Your attempt">
         <h3>Estimated approach</h3>
         <dl className={styles.tutorMeta}>

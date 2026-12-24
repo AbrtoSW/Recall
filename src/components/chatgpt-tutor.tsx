@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { PlanRequest, PlanStatus } from "@/lib/chatgpt-plan";
 import { Button } from "./ui/button";
 import styles from "./problem.module.css";
@@ -8,15 +8,17 @@ import styles from "./problem.module.css";
 const usage = <a className="underline" href="https://chatgpt.com/settings/usage"
   target="_blank" rel="noopener noreferrer">Manage usage</a>;
 
-type Submission = { slug: string; language: string; code: string };
+export type Submission = { slug: string; language: string; code: string };
+export type Feedback = Submission & { text: string };
+export type ReviewProps = Submission & { previous?: Feedback; onReview?: (item: Feedback) => void };
 type Result = PlanStatus | { feedback: string } | { error: string };
 
-export function ChatGPTTutor({ slug, code, language }: Submission) {
+export function ChatGPTTutor({ slug, code, language, previous, onReview }: ReviewProps) {
   const [account, setAccount] = useState<PlanStatus>();
   const [pending, setPending] = useState<PlanRequest["action"] | null>("status");
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
-  const [review, setReview] = useState<Submission & { text: string }>();
+  const [review, setReview] = useState<Feedback | undefined>(previous);
   const request = useRef<AbortController | null>(null);
   const welcome = useRef<HTMLDialogElement>(null);
 
@@ -25,7 +27,7 @@ export function ChatGPTTutor({ slug, code, language }: Submission) {
     request.current = controller;
     setPending(input.action);
     setError("");
-    setReview(undefined);
+    if (input.action === "disconnect") setReview(undefined);
     if (input.action !== "review") setConfirmed(false);
     try {
       const send = async (body: PlanRequest): Promise<Result | { connecting: true }> => (await fetch("/api/chatgpt", {
@@ -43,8 +45,11 @@ export function ChatGPTTutor({ slug, code, language }: Submission) {
       if ("error" in result) {
         setError(result.error);
       } else if ("feedback" in result) {
-        if (input.action === "review") setReview({ code: input.code, language: input.language,
-          slug: input.slug, text: result.feedback });
+        if (input.action === "review") {
+          const item = { code: input.code, language: input.language, slug: input.slug, text: result.feedback };
+          setReview(item);
+          onReview?.(item);
+        }
       } else {
         setAccount(result);
         if (result.profile && !localStorage.getItem("recall-plan-welcome")) welcome.current?.showModal();
@@ -59,9 +64,10 @@ export function ChatGPTTutor({ slug, code, language }: Submission) {
     }
   }
 
+  const checkStatus = useEffectEvent(() => void run({ action: "status" }));
   useEffect(() => {
     // Defer until mount settles so Strict Mode doesn't start two model lookups.
-    const load = window.setTimeout(() => void run({ action: "status" }), 0);
+    const load = window.setTimeout(() => checkStatus(), 0);
     return () => {
       window.clearTimeout(load);
       request.current?.abort();
@@ -78,7 +84,7 @@ export function ChatGPTTutor({ slug, code, language }: Submission) {
       <Button size="sm" onClick={() => welcome.current?.close()}>Got it</Button>
     </dialog>
     <div className={styles.row}>
-      <strong>{profile ? "Using ChatGPT plan" : "ChatGPT feedback"}</strong>
+      <strong>{profile ? "Using ChatGPT plan · GPT-6 Luna" : "ChatGPT feedback"}</strong>
       {usage}
     </div>
     {pending && <p role="status">{pending === "connect" ? "Complete sign-in in your browser…"

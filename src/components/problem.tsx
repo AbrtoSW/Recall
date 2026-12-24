@@ -14,8 +14,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { TutorAskButton, TutorPanel, type TutorAskResult } from "@/components/tutor-panel";
-import type { TutorNotice, TutorReview } from "@/lib/tutor";
+import { TutorAskButton, TutorPanel } from "@/components/tutor-panel";
+import type { Feedback } from "@/components/chatgpt-tutor";
 import type { Detail, Grade, ReviewMode, Update } from "@/lib/types";
 import type { CppExample } from "@/lib/cpp";
 import { aimMinutes, elapsedLabel, parseElapsed, timerPhase } from "@/lib/study";
@@ -260,11 +260,7 @@ function Attempt({ problem, nextSlug, review, today, example, localTutor }: Prop
   const [suggestSuspend, setSuggestSuspend] = useState(false);
   const [view, setView] = useState<View>("mine");
   const [tutorOpen, setTutorOpen] = useState(false);
-  const [tutorPending, setTutorPending] = useState(false);
-  const [tutorReview, setTutorReview] = useState<TutorReview | null>(null);
-  const [chatPrompt, setChatPrompt] = useState<string>();
-  const [tutorNotice, setTutorNotice] = useState<TutorNotice | null>(null);
-  const [tutorError, setTutorError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [approachKey, setApproachKey] = useState("interview");
   const [selected, setSelected] = useState<string | null>(problem.bestId);
   const [historyKey, setHistoryKey] = useState<string>();
@@ -359,36 +355,6 @@ function Attempt({ problem, nextSlug, review, today, example, localTutor }: Prop
     if (!draft) startFullCode();
     else if (!editing && !timed && finished === null && !draft.code.trim()) setTimed(Date.now());
     window.open(`https://leetcode.com/problems/${slug}/`, "_blank", "noopener,noreferrer");
-  }
-
-  function closeTutor() {
-    setTutorOpen(false);
-    setTutorPending(false);
-    setTutorError(null);
-  }
-
-  function runTutor(run: Promise<TutorAskResult>) {
-    setView("mine");
-    if (!solution && !draft) {
-      setEditing(false);
-      setDraft(emptyDraft);
-    }
-    setTutorOpen(true);
-    setTutorPending(true);
-    setTutorError(null);
-    setTutorNotice(null);
-    setTutorReview(null);
-    setChatPrompt(undefined);
-    run.then(result => {
-      setTutorPending(false);
-      if (result.error) {
-        setTutorError(result.error);
-        return;
-      }
-      setChatPrompt(result.chatPrompt);
-      setTutorReview(result.review ?? null);
-      setTutorNotice(result.notice ?? null);
-    });
   }
 
   async function save(update: Omit<Update, "revision">) {
@@ -585,12 +551,7 @@ function Attempt({ problem, nextSlug, review, today, example, localTutor }: Prop
                 </div>
                 <div className={styles.toolbarActions}>
                   {!tutorOpen && view === "mine" && (
-                    <TutorAskButton
-                      slug={slug}
-                      payload={tutorPayload}
-                      disabled={busy || tutorPending}
-                      onStarted={runTutor}
-                    />
+                    <TutorAskButton payload={tutorPayload} disabled={busy} onOpen={() => setTutorOpen(true)} />
                   )}
                   <div className={styles.ratingSlot}>
                     {showRatings ? (
@@ -740,17 +701,15 @@ function Attempt({ problem, nextSlug, review, today, example, localTutor }: Prop
                 >
                   {tutorOpen && (
                     <TutorPanel
+                      previous={feedback.find(item => item.slug === slug && item.code === tutorPayload?.code &&
+                        item.language === tutorPayload.language)}
+                      onReview={item => setFeedback(items => [item, ...items.filter(old =>
+                        old.code !== item.code || old.language !== item.language)].slice(0, 20))}
                       localTutor={localTutor}
                       slug={slug}
                       payload={tutorPayload}
-                      disabled={busy || tutorPending}
-                      pending={tutorPending}
-                      review={tutorReview}
-                      notice={tutorNotice}
-                      error={tutorError}
-                      chatPrompt={chatPrompt}
-                      onClose={closeTutor}
-                      onAskAgain={runTutor}
+                      disabled={busy}
+                      onClose={() => setTutorOpen(false)}
                     />
                   )}
                 </aside>
