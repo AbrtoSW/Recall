@@ -5,6 +5,14 @@ All notable changes to Recall are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.1] - 2026-12-23
+
+### Fixed
+
+- Review the selected solution directly in the hosted Tutor panel without opening another window or requiring a local server.
+- Explain the approach with a code excerpt and reference comparison in place of generic verdicts and study suggestions.
+- Switch the Windows development tutor to offline feedback when ChatGPT reports an exhausted subscription allowance.
+
 ## [0.17.0] - 2026-12-23
 
 ### Changed
@@ -205,3 +213,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.15.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.15.0
 [0.16.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.16.0
 [0.17.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.17.0
+[0.17.1]: https://github.com/AbrtoSW/Recall/releases/tag/v0.17.1
