@@ -5,6 +5,14 @@ All notable changes to Recall are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-12-23
+
+### Changed
+
+- Edit a saved solution in place and browse multiple versions under one study date.
+- Record solve times when saving or rating. Stop on paste, adjust the time or resume before saving.
+- Review code with GPT-6 Luna through optional ChatGPT plan sign-in on local Windows installations. Hosted Recall continues to use the offline tutor.
+
 ## [0.15.0] - 2026-12-23
 
 ### Changed
@@ -187,3 +195,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.14.5]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.5
 [0.14.6]: https://github.com/AbrtoSW/Recall/releases/tag/v0.14.6
 [0.15.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.15.0
+[0.16.0]: https://github.com/AbrtoSW/Recall/releases/tag/v0.16.0
